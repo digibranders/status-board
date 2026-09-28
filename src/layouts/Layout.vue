@@ -1,0 +1,524 @@
+<template>
+    <div class="ui-shell" :class="{ 'ui-shell--mobile': $root.isMobile }">
+        <div v-if="!$root.socket.connected && !$root.socket.firstConnect" class="ui-conn-banner">
+            {{ $root.connectionErrorMsg }}
+            <span v-if="$root.showReverseProxyGuide">
+                {{ $t("Using a Reverse Proxy?") }}
+                <a href="https://github.com/louislam/uptime-kuma/wiki/Reverse-Proxy" target="_blank">
+                    {{ $t("Check how to config it for WebSocket") }}
+                </a>
+            </span>
+        </div>
+
+        <!-- Desktop sidebar -->
+        <aside
+            v-if="!$root.isMobile && $root.loggedIn"
+            class="ui-sidebar"
+            :class="{ 'ui-sidebar--collapsed': sidebarCollapsed }"
+        >
+            <div class="ui-sidebar__brand-row">
+                <router-link to="/dashboard" class="ui-sidebar__brand">
+                    <object class="ui-sidebar__logo" width="26" height="26" data="/icon.svg" />
+                    <span class="ui-sidebar__brand-text">{{ $t("Status Board") }}</span>
+                </router-link>
+                <button
+                    class="ui-sidebar__collapse-btn"
+                    :title="sidebarCollapsed ? $t('Expand') : $t('Collapse')"
+                    @click="toggleSidebarCollapsed"
+                >
+                    <font-awesome-icon :icon="sidebarCollapsed ? 'chevron-right' : 'chevron-left'" />
+                </button>
+            </div>
+
+            <nav class="ui-sidebar__nav">
+                <router-link
+                    to="/dashboard"
+                    class="ui-sidebar__link"
+                    active-class="ui-sidebar__link--active"
+                    :title="sidebarCollapsed ? $t('Dashboard') : null"
+                >
+                    <font-awesome-icon icon="tachometer-alt" />
+                    <span class="ui-sidebar__link-text">{{ $t("Dashboard") }}</span>
+                </router-link>
+                <router-link
+                    to="/list"
+                    class="ui-sidebar__link"
+                    active-class="ui-sidebar__link--active"
+                    :title="sidebarCollapsed ? $t('Monitors') : null"
+                >
+                    <font-awesome-icon icon="list" />
+                    <span class="ui-sidebar__link-text">{{ $t("Monitors") }}</span>
+                </router-link>
+                <router-link
+                    to="/manage-status-page"
+                    class="ui-sidebar__link"
+                    active-class="ui-sidebar__link--active"
+                    :title="sidebarCollapsed ? $t('Status Pages') : null"
+                >
+                    <font-awesome-icon icon="stream" />
+                    <span class="ui-sidebar__link-text">{{ $t("Status Pages") }}</span>
+                </router-link>
+                <router-link
+                    to="/maintenance"
+                    class="ui-sidebar__link"
+                    active-class="ui-sidebar__link--active"
+                    :title="sidebarCollapsed ? $t('Maintenance') : null"
+                >
+                    <font-awesome-icon icon="wrench" />
+                    <span class="ui-sidebar__link-text">{{ $t("Maintenance") }}</span>
+                </router-link>
+            </nav>
+
+            <div class="ui-sidebar__footer">
+                <a
+                    v-if="hasNewVersion"
+                    target="_blank"
+                    href="https://github.com/louislam/uptime-kuma/releases"
+                    class="ui-sidebar__update"
+                    :title="sidebarCollapsed ? $t('New Update') : null"
+                >
+                    <font-awesome-icon icon="arrow-alt-circle-up" />
+                    <span class="ui-sidebar__link-text">{{ $t("New Update") }}</span>
+                </a>
+
+                <AppDropdownMenu align="end">
+                    <template #trigger>
+                        <button class="ui-sidebar__user">
+                            <span class="ui-sidebar__avatar">{{ $root.usernameFirstChar }}</span>
+                            <span class="ui-sidebar__username ui-sidebar__link-text">{{ $root.username ?? $t("signedInDispDisabled") }}</span>
+                            <font-awesome-icon icon="angle-down" class="ui-sidebar__user-chevron ui-sidebar__link-text" />
+                        </button>
+                    </template>
+
+                    <AppMenuItem icon="cog" @select="$router.push('/settings/general')">
+                        {{ $t("Settings") }}
+                    </AppMenuItem>
+                    <AppMenuItem icon="info-circle" @select="openHelp">
+                        {{ $t("Help") }}
+                    </AppMenuItem>
+                    <AppMenuItem icon="sign-out-alt" danger @select="$root.logout">
+                        {{ $t("Logout") }}
+                    </AppMenuItem>
+                </AppDropdownMenu>
+            </div>
+        </aside>
+
+        <!-- Mobile header -->
+        <header v-else-if="$root.isMobile" class="ui-mobile-header">
+            <router-link to="/dashboard" class="ui-sidebar__brand">
+                <object class="ui-sidebar__logo" width="24" height="24" data="/icon.svg" />
+                <span>{{ $t("Status Board") }}</span>
+            </router-link>
+        </header>
+
+        <main class="ui-main">
+            <router-view v-if="$root.loggedIn" />
+            <Login v-if="!$root.loggedIn && $root.allowLoginDialog" />
+        </main>
+
+        <!-- Mobile bottom nav -->
+        <div v-if="$root.isMobile" style="width: 100%; height: calc(60px + env(safe-area-inset-bottom))" />
+        <nav v-if="$root.isMobile && $root.loggedIn" class="ui-bottom-nav">
+            <router-link to="/dashboard" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
+                <font-awesome-icon icon="tachometer-alt" />
+                <span>{{ $t("Home") }}</span>
+            </router-link>
+            <router-link to="/list" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
+                <font-awesome-icon icon="list" />
+                <span>{{ $t("List") }}</span>
+            </router-link>
+            <router-link to="/add" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
+                <font-awesome-icon icon="plus" />
+                <span>{{ $t("Add") }}</span>
+            </router-link>
+            <router-link to="/settings" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
+                <font-awesome-icon icon="cog" />
+                <span>{{ $t("Settings") }}</span>
+            </router-link>
+        </nav>
+
+        <AppButton
+            v-if="numActiveToasts != 0"
+            variant="secondary"
+            icon-only
+            class="ui-clear-toasts"
+            @click="clearToasts"
+        >
+            <template #icon>
+                <font-awesome-icon icon="times" />
+            </template>
+        </AppButton>
+    </div>
+</template>
+
+<script>
+import Login from "../components/Login.vue";
+import compareVersions from "compare-versions";
+import { useToast } from "vue-toastification";
+const toast = useToast();
+
+export default {
+    components: {
+        Login,
+    },
+
+    data() {
+        return {
+            toastContainer: null,
+            numActiveToasts: 0,
+            toastContainerObserver: null,
+            sidebarCollapsed: false,
+        };
+    },
+
+    computed: {
+        hasNewVersion() {
+            if (this.$root.info.latestVersion && this.$root.info.version) {
+                return compareVersions(this.$root.info.latestVersion, this.$root.info.version) >= 1;
+            } else {
+                return false;
+            }
+        },
+    },
+
+    mounted() {
+        try {
+            this.sidebarCollapsed = localStorage.getItem("sidebarCollapsed") === "true";
+        } catch (error) {
+            // localStorage may be unavailable (private browsing, blocked storage); default to expanded.
+        }
+
+        this.toastContainer = document.querySelector(".bottom-right.toast-container");
+
+        this.toastContainerObserver = new MutationObserver((mutations) => {
+            for (const mutation of mutations) {
+                if (mutation.type === "childList") {
+                    this.numActiveToasts = mutation.target.children.length;
+                }
+            }
+        });
+
+        if (this.toastContainer != null) {
+            this.toastContainerObserver.observe(this.toastContainer, { childList: true });
+        }
+    },
+
+    beforeUnmount() {
+        this.toastContainerObserver.disconnect();
+    },
+
+    methods: {
+        /**
+         * Toggle the desktop sidebar between expanded and icon-only, persisting the choice.
+         * @returns {void}
+         */
+        toggleSidebarCollapsed() {
+            this.sidebarCollapsed = !this.sidebarCollapsed;
+            try {
+                localStorage.setItem("sidebarCollapsed", String(this.sidebarCollapsed));
+            } catch (error) {
+                // localStorage may be unavailable; the toggle still works for this session.
+            }
+        },
+
+        /**
+         * Clear all toast notifications.
+         * @returns {void}
+         */
+        clearToasts() {
+            toast.clear();
+        },
+
+        /**
+         * Open the project wiki in a new tab.
+         * @returns {void}
+         */
+        openHelp() {
+            window.open("https://github.com/louislam/uptime-kuma/wiki", "_blank");
+        },
+    },
+};
+</script>
+
+<style scoped>
+.ui-shell {
+    display: flex;
+    min-height: 100dvh;
+}
+
+.ui-shell--mobile {
+    display: block;
+}
+
+.ui-conn-banner {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 200;
+    padding: 0.5rem 1rem;
+    background-color: var(--color-down);
+    color: white;
+    font-size: 0.8125rem;
+    text-align: center;
+}
+
+.ui-conn-banner a {
+    color: white;
+    text-decoration: underline;
+}
+
+/* Sidebar */
+.ui-sidebar {
+    display: flex;
+    flex-direction: column;
+    width: 15.5rem;
+    flex-shrink: 0;
+    background-color: var(--surface-raised);
+    border-right: 1px solid var(--border-subtle);
+    height: 100dvh;
+    position: sticky;
+    top: 0;
+    transition: width 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ui-sidebar--collapsed {
+    width: 4.25rem;
+}
+
+.ui-sidebar__brand-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.25rem 0.75rem 1rem 1.25rem;
+}
+
+.ui-sidebar--collapsed .ui-sidebar__brand-row {
+    padding: 1.25rem 0.6875rem 1rem;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.ui-sidebar__brand {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    font-weight: 600;
+    font-size: 0.9375rem;
+    color: var(--text-primary);
+    text-decoration: none;
+    min-width: 0;
+}
+
+.ui-sidebar__logo {
+    border-radius: 6px;
+    flex-shrink: 0;
+}
+
+.ui-sidebar__brand-text {
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.ui-sidebar__collapse-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    flex-shrink: 0;
+    border-radius: var(--radius-control);
+    background-color: transparent;
+    border: none;
+    color: var(--text-tertiary);
+    cursor: pointer;
+    font-size: 0.75rem;
+    transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ui-sidebar__collapse-btn:hover {
+    background-color: var(--surface-hover);
+    color: var(--text-primary);
+}
+
+.ui-sidebar--collapsed .ui-sidebar__link-text,
+.ui-sidebar--collapsed .ui-sidebar__brand-text {
+    display: none;
+}
+
+.ui-sidebar--collapsed .ui-sidebar__link,
+.ui-sidebar--collapsed .ui-sidebar__update,
+.ui-sidebar--collapsed .ui-sidebar__user {
+    justify-content: center;
+}
+
+.ui-sidebar__nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    padding: 0.5rem 0.75rem;
+}
+
+.ui-sidebar__link {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius-control);
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    text-decoration: none;
+    transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ui-sidebar__link svg {
+    width: 0.9375rem;
+    color: var(--text-tertiary);
+}
+
+.ui-sidebar__link:hover {
+    background-color: var(--surface-hover);
+    color: var(--text-primary);
+}
+
+.ui-sidebar__link--active {
+    background-color: color-mix(in srgb, var(--color-accent-500) 14%, transparent);
+    color: var(--color-accent-400);
+}
+
+.ui-sidebar__link--active svg {
+    color: var(--color-accent-400);
+}
+
+.ui-sidebar__footer {
+    margin-top: auto;
+    padding: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    border-top: 1px solid var(--border-subtle);
+}
+
+.ui-sidebar__update {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius-control);
+    background-color: color-mix(in srgb, var(--color-accent-500) 14%, transparent);
+    color: var(--color-accent-400);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.ui-sidebar__user {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    width: 100%;
+    padding: 0.5rem;
+    border-radius: var(--radius-control);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ui-sidebar__user:hover {
+    background-color: var(--surface-hover);
+}
+
+.ui-sidebar__avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 999px;
+    background-color: var(--color-accent-500);
+    color: white;
+    font-size: 0.75rem;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.ui-sidebar__username {
+    flex: 1;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ui-sidebar__user-chevron {
+    font-size: 0.6875rem;
+    color: var(--text-tertiary);
+}
+
+/* Mobile header */
+.ui-mobile-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.875rem 1rem;
+    border-bottom: 1px solid var(--border-subtle);
+    background-color: var(--surface-raised);
+}
+
+/* Main */
+.ui-main {
+    flex: 1;
+    min-width: 0;
+    padding: 1.75rem 2rem;
+}
+
+.ui-shell--mobile .ui-main {
+    padding: 1.25rem 1rem;
+}
+
+/* Mobile bottom nav */
+.ui-bottom-nav {
+    z-index: 1000;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: calc(60px + env(safe-area-inset-bottom));
+    display: flex;
+    background-color: var(--surface-raised);
+    border-top: 1px solid var(--border-subtle);
+    padding-bottom: env(safe-area-inset-bottom);
+}
+
+.ui-bottom-nav__link {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    font-size: 0.6875rem;
+    color: var(--text-tertiary);
+    text-decoration: none;
+}
+
+.ui-bottom-nav__link svg {
+    font-size: 1.0625rem;
+}
+
+.ui-bottom-nav__link--active {
+    color: var(--color-accent-400);
+}
+
+.ui-clear-toasts {
+    position: fixed;
+    right: 1.25rem;
+    bottom: 1.25rem;
+    z-index: 100;
+}
+</style>

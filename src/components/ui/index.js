@@ -1,0 +1,46 @@
+import AppButton from "./AppButton.vue";
+import AppInput from "./AppInput.vue";
+import AppTextarea from "./AppTextarea.vue";
+import AppSelect from "./AppSelect.vue";
+import AppCombobox from "./AppCombobox.vue";
+import AppDropdownMenu from "./AppDropdownMenu.vue";
+import AppMenuItem from "./AppMenuItem.vue";
+import AppPopover from "./AppPopover.vue";
+import AppDialog from "./AppDialog.vue";
+import AppSwitch from "./AppSwitch.vue";
+import AppCheckbox from "./AppCheckbox.vue";
+import AppBadge from "./AppBadge.vue";
+import AppCard from "./AppCard.vue";
+import AppTooltip from "./AppTooltip.vue";
+import AppTabs from "./AppTabs.vue";
+
+export const uiComponents = {
+    AppButton,
+    AppInput,
+    AppTextarea,
+    AppSelect,
+    AppCombobox,
+    AppDropdownMenu,
+    AppMenuItem,
+    AppPopover,
+    AppDialog,
+    AppSwitch,
+    AppCheckbox,
+    AppBadge,
+    AppCard,
+    AppTooltip,
+    AppTabs,
+};
+
+/**
+ * Registers every ui/ component globally so any .vue file can use
+ * <AppSelect>, <AppDialog>, etc. without an explicit import during the
+ * migration sweep.
+ * @param {import("vue").App} app Vue app instance
+ * @returns {void}
+ */
+export function registerUiComponents(app) {
+    for (const [ name, component ] of Object.entries(uiComponents)) {
+        app.component(name, component);
+    }
+}
