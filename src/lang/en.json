@@ -1677,5 +1677,12 @@
     "commandPaletteHint": "Search monitors, pages and settings. Use the arrow keys and Enter.",
     "commandPalettePlaceholder": "Search monitors, pages and settings",
     "commandPaletteNoResults": "Nothing matches that search.",
-    "Go to": "Go to"
+    "Go to": "Go to",
+    "What to monitor": "What to monitor",
+    "whatToMonitorHelp": "Pick a type and enter the address to check. A name is filled in for you if you leave it empty.",
+    "How often to check": "How often to check",
+    "howOftenHelp": "Shorter intervals find problems sooner but send more requests.",
+    "Who to notify": "Who to notify",
+    "whoToNotifyHelp": "Choose where alerts go when this monitor goes down or recovers.",
+    "advancedHelp": "Timeouts, redirects, accepted status codes, TLS, request options and grouping. The defaults suit most sites."
 }

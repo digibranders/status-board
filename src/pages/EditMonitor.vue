@@ -1,12 +1,16 @@
 <template>
     <transition name="slide-fade" appear>
         <div class="ui-edit-monitor">
-            <h1 class="mb-3">{{ pageName }}</h1>
-            <form @submit.prevent="submit">
-                <div class="shadow-box shadow-box-with-fixed-bottom-bar">
-                    <div class="ui-monitor-form__row">
-                        <div class="ui-monitor-form__col">
-                            <h2 class="mb-2">{{ $t("General") }}</h2>
+            <PageHeader :title="pageName">
+                <template #breadcrumb>
+                    <router-link to="/dashboard">{{ $t("Overview") }}</router-link>
+                    <span aria-hidden="true">/</span>
+                    <span>{{ pageName }}</span>
+                </template>
+            </PageHeader>
+            <form @submit.prevent="submit" @invalid.capture="advancedOpen = true">
+                <div class="ui-monitor-form">
+                    <FormSection :title="$t('What to monitor')" :help="$t('whatToMonitorHelp')">
 
                             <i18n-t
                                 v-if="monitor.type === 'globalping'"
@@ -1354,6 +1358,9 @@
                                 class="my-3"
                             />
 
+                    </FormSection>
+
+                    <FormSection :title="$t('How often to check')" :help="$t('howOftenHelp')">
                             <!-- Interval -->
                             <div class="my-3">
                                 <AppInput
@@ -1366,6 +1373,18 @@
                                     @focus="lowIntervalConfirmation.editedValue = true"
                                     @blur="finishUpdateInterval"
                                 />
+                                <div class="ui-monitor-form__presets" role="group" :aria-label="$t('Heartbeat Interval')">
+                                    <button
+                                        v-for="preset in intervalPresets"
+                                        :key="preset.seconds"
+                                        type="button"
+                                        class="ui-monitor-form__preset"
+                                        :class="{ 'ui-monitor-form__preset--active': Number(monitor.interval) === preset.seconds }"
+                                        @click="monitor.interval = preset.seconds"
+                                    >
+                                        {{ preset.label }}
+                                    </button>
+                                </div>
 
                                 <div class="form-text">
                                     {{ monitor.humanReadableInterval }}
@@ -1405,6 +1424,38 @@
                                 </div>
                             </div>
 
+                    </FormSection>
+
+                    <FormSection :title="$t('Who to notify')" :help="$t('whoToNotifyHelp')">
+                            <p v-if="$root.notificationList.length === 0">
+                                {{ $t("Not available, please setup.") }}
+                            </p>
+
+                            <div v-for="notification in $root.notificationList" :key="notification.id" class="my-3">
+                                <AppSwitch v-model="monitor.notificationIDList[notification.id]">
+                                    {{ notification.name }}
+                                    <a href="#" @click="$refs.notificationDialog.show(notification.id)">
+                                        {{ $t("Edit") }}
+                                    </a>
+                                </AppSwitch>
+
+                                <AppBadge v-if="notification.isDefault == true" variant="accent">
+                                    {{ $t("Default") }}
+                                </AppBadge>
+                            </div>
+
+                            <AppButton variant="primary" class="me-2" @click="$refs.notificationDialog.show()">
+                                {{ $t("Setup Notification") }}
+                            </AppButton>
+
+                    </FormSection>
+
+                    <FormSection
+                        v-model:open="advancedOpen"
+                        collapsible
+                        :title="$t('Advanced')"
+                        :help="$t('advancedHelp')"
+                    >
                             <!-- Retry only on status code failure: JSON Query only -->
                             <div v-if="monitor.type === 'json-query' && monitor.maxretries > 0" class="my-3">
                                 <AppCheckbox v-model="monitor.retryOnlyOnStatusCodeFailure">
@@ -1468,7 +1519,6 @@
                                 />
                             </div>
 
-                            <h2 v-if="monitor.type !== 'push'" class="mt-5 mb-2">{{ $t("Advanced") }}</h2>
 
                             <div
                                 v-if="
@@ -1524,7 +1574,7 @@
                                     {{ $t("domainExpiryNotificationHelp") }}
                                 </div>
                                 <div
-                                    v-if="monitor.domainExpiryNotification && domainExpiryUnsupportedReason"
+                                    v-if="monitor.domainExpiryNotification && domainExpiryUnsupportedReason && hasMonitorTarget"
                                     class="form-text"
                                 >
                                     {{ domainExpiryUnsupportedReason }}
@@ -1857,34 +1907,6 @@
                             <div class="my-3">
                                 <tags-manager ref="tagsManager" :pre-selected-tags="monitor.tags"></tags-manager>
                             </div>
-                        </div>
-
-                        <div class="ui-monitor-form__col">
-                            <div v-if="$root.isMobile" class="mt-3" />
-
-                            <!-- Notifications -->
-                            <h2 class="mb-2">{{ $t("Notifications") }}</h2>
-                            <p v-if="$root.notificationList.length === 0">
-                                {{ $t("Not available, please setup.") }}
-                            </p>
-
-                            <div v-for="notification in $root.notificationList" :key="notification.id" class="my-3">
-                                <AppSwitch v-model="monitor.notificationIDList[notification.id]">
-                                    {{ notification.name }}
-                                    <a href="#" @click="$refs.notificationDialog.show(notification.id)">
-                                        {{ $t("Edit") }}
-                                    </a>
-                                </AppSwitch>
-
-                                <AppBadge v-if="notification.isDefault == true" variant="accent">
-                                    {{ $t("Default") }}
-                                </AppBadge>
-                            </div>
-
-                            <AppButton variant="primary" class="me-2" @click="$refs.notificationDialog.show()">
-                                {{ $t("Setup Notification") }}
-                            </AppButton>
-
                             <!-- WebSocket Authentication -->
                             <template v-if="monitor.type === 'websocket-upgrade'">
                                 <h2 class="mt-5 mb-2">{{ $t("Authentication") }}</h2>
@@ -2656,10 +2678,14 @@
                                     />
                                 </div>
                             </template>
-                        </div>
-                    </div>
+                    </FormSection>
 
-                    <div class="fixed-bottom-bar p-3">
+                    <div class="ui-monitor-form__bar">
+                        <router-link :to="cancelRoute">
+                            <AppButton variant="ghost" type="button">
+                                {{ $t("Cancel") }}
+                            </AppButton>
+                        </router-link>
                         <AppButton
                             id="monitor-submit-btn"
                             variant="primary"
@@ -2822,6 +2848,17 @@ export default {
                 // Do not add default value here, please check init() method
             },
             domainExpiryUnsupportedReason: null,
+            advancedOpen: false,
+            intervalPresets: [
+                { seconds: 30,
+                    label: "30 s" },
+                { seconds: 60,
+                    label: "1 min" },
+                { seconds: 300,
+                    label: "5 min" },
+                { seconds: 900,
+                    label: "15 min" },
+            ],
             checkDomainDebounce: null,
             unmounted: false,
             acceptedStatusCodeOptions: [],
@@ -2862,6 +2899,27 @@ export default {
 
         timeoutMax() {
             return this.monitor.type === "ping" ? PING_GLOBAL_TIMEOUT_MAX : undefined;
+        },
+
+        /**
+         * Whether the monitor has something to check yet (a URL with a host, or a hostname).
+         * Used to hide validation hints on a fresh, empty form.
+         * @returns {boolean} True when a target is filled in
+         */
+        hasMonitorTarget() {
+            const { url, hostname, grpcUrl } = this.monitor;
+            if (hostname || grpcUrl) {
+                return true;
+            }
+            try {
+                return Boolean(url) && new URL(url).hostname !== "";
+            } catch (e) {
+                return false;
+            }
+        },
+
+        cancelRoute() {
+            return this.isEdit ? `/dashboard/${this.$route.params.id}` : "/dashboard";
         },
 
         defaultFriendlyName() {
@@ -4021,13 +4079,6 @@ message HealthCheckResponse {
 </script>
 
 <style scoped>
-.ui-edit-monitor h1 {
-    margin: 0 0 1rem;
-    font-size: 1.375rem;
-    font-weight: 600;
-    color: var(--text-primary);
-}
-
 .ui-edit-monitor h2 {
     font-size: 1.0625rem;
     font-weight: 600;
@@ -4040,22 +4091,50 @@ message HealthCheckResponse {
     color: var(--text-primary);
 }
 
-.ui-monitor-form__row {
+.ui-monitor-form {
+    max-width: 62rem;
+}
+
+.ui-monitor-form__presets {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 2rem;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
 }
 
-.ui-monitor-form__col {
-    flex: 1 1 100%;
-    min-width: 0;
+.ui-monitor-form__preset {
+    padding: 0.1875rem 0.625rem;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    font-size: var(--text-size-caption);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
 }
 
-@media (min-width: 768px) {
-    .ui-monitor-form__col {
-        flex: 1 1 calc(50% - 1rem);
-        max-width: calc(50% - 1rem);
-    }
+.ui-monitor-form__preset:hover {
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+}
+
+.ui-monitor-form__preset--active {
+    border-color: var(--color-accent-500);
+    color: var(--color-accent-400);
+}
+
+.ui-monitor-form__bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    margin: 0 calc(var(--space-4) * -1);
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--border-subtle);
+    background-color: color-mix(in srgb, var(--surface-base) 92%, transparent);
+    backdrop-filter: blur(6px);
 }
 
 .ui-editmonitor__btn-group {

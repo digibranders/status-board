@@ -20,6 +20,7 @@ import EmptyState from "./EmptyState.vue";
 import Skeleton from "./Skeleton.vue";
 import Kbd from "./Kbd.vue";
 import SegmentedControl from "./SegmentedControl.vue";
+import FormSection from "./FormSection.vue";
 
 export const uiComponents = {
     AppButton,
@@ -44,6 +45,7 @@ export const uiComponents = {
     Skeleton,
     Kbd,
     SegmentedControl,
+    FormSection,
 };
 
 /**
