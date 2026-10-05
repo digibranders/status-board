@@ -27,7 +27,11 @@
             >
                 <div class="ui-mitem__row">
                     <div class="ui-mitem__main">
-                        <Uptime :monitor="monitor" type="24" :pill="true" />
+                        <span
+                            class="ui-mitem__dot"
+                            :class="`ui-mitem__dot--${statusVariant}`"
+                            :title="statusText"
+                        ></span>
                         <span v-if="hasChildren" class="ui-mitem__collapse" @click.prevent="changeCollapsed">
                             <font-awesome-icon
                                 icon="chevron-down"
@@ -50,11 +54,7 @@
                             </div>
                         </div>
                     </div>
-                    <span
-                        class="ui-mitem__dot"
-                        :class="`ui-mitem__dot--${statusVariant}`"
-                        :title="statusText"
-                    ></span>
+                    <Uptime :monitor="monitor" type="24" :pill="true" class="ui-mitem__uptime" />
                 </div>
             </router-link>
         </div>
@@ -420,6 +420,10 @@ export default {
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem;
+}
+
+.ui-mitem__uptime {
+    flex-shrink: 0;
 }
 
 .ui-mitem__dot {

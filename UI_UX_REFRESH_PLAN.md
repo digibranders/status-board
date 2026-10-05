@@ -251,7 +251,7 @@ Work on the `development` branch, one PR per phase, each with before and after s
 | Phase 2: new Overview | Done |
 | Phase 2: Incidents page (derived, with unit tests) | Done |
 | Phase 3: monitor detail header, tiles, events table, outage strip in the chart | Done |
-| Phase 3: monitor list row polish | Not started |
+| Phase 3: monitor list rows (status dot first, uptime pill right) | Done |
 | Phase 4: add and edit monitor form in sections, only a URL needed | Done |
 | Phase 4: type specific forms beyond HTTP, keyword, ping, TCP port reuse the same sections | Done (all types share the sections) |
 | Phase 5: status page and maintenance lists | Done |
