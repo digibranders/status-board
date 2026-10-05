@@ -146,6 +146,10 @@
                 <font-awesome-icon icon="list" />
                 <span>{{ $t("List") }}</span>
             </router-link>
+            <router-link to="/incidents" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
+                <font-awesome-icon icon="exclamation-triangle" />
+                <span>{{ $t("Incidents") }}</span>
+            </router-link>
             <router-link to="/add" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
                 <font-awesome-icon icon="plus" />
                 <span>{{ $t("Add") }}</span>

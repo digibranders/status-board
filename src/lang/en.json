@@ -1707,5 +1707,10 @@
     "Publish your first status page": "Publish your first status page",
     "statusPagesEmptyText": "Pick the monitors to show, add your branding and share one link. Visitors see live status and past incidents.",
     "maintenanceSubtitle": "Planned downtime windows. Affected monitors pause and status pages show a notice.",
-    "maintenanceEmptyText": "Schedule a window before you deploy or restart something. Alerts stay quiet while it runs."
+    "maintenanceEmptyText": "Schedule a window before you deploy or restart something. Alerts stay quiet while it runs.",
+    "Account": "Account",
+    "Monitoring": "Monitoring",
+    "System": "System",
+    "Paused": "Paused",
+    "Monitor": "Monitor"
 }

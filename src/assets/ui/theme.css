@@ -65,7 +65,7 @@
     --border-strong: rgb(255 255 255 / 0.18);
     --border-overlay: rgb(255 255 255 / 0.16);
 
-    /* Contrast on --surface-base / --surface-raised: primary 16:1, secondary 8:1, tertiary 5.6:1 (all pass AA) */
+    /* Contrast on --surface-raised: secondary 8.7:1, tertiary 6.1:1 (both pass AA) */
     --text-primary: #eceef1;
     --text-secondary: #aab1bc;
     --text-tertiary: #8b93a1;
@@ -92,6 +92,13 @@ body.light {
     --text-tertiary: #667080;
 
     --shadow-color: 220 20% 60%;
+
+    /* Darker status and accent text colours so they pass AA (4.5:1) on white and #f7f8fa */
+    --color-up: #15803d;
+    --color-down: #c81e1e;
+    --color-pending: #b45309;
+    --color-maintenance: #6d28d9;
+    --color-accent-400: #2e4fc4;
 }
 
 body {

@@ -245,11 +245,18 @@ Work on the `development` branch, one PR per phase, each with before and after s
 
 | Item | Status |
 |---|---|
-| Phase 0: contrast tokens, type and spacing scale, opacity-only route transition, 8 second error toast default | Done |
-| Phase 0: `StatusDot`, `StatTile`, `PageHeader`, `EmptyState`, `Skeleton`, `Kbd`, `SegmentedControl` | Done |
-| Phase 0: `FormSection`, `DataTable`, `RelativeTime`, stable input ids | Next |
-| Phase 1: command palette (Cmd/Ctrl+K and "/"), sidebar cleanup, Settings in the nav | Done |
-| Phase 1: breadcrumbs, keyboard shortcuts beyond the palette, mobile nav | Next |
-| Phase 2: new Overview (headline, tiles, needs attention, get started, recent events) | Done |
-| Phase 2: Incidents page | Next |
-| Phases 3 to 7 | Not started |
+| Phase 0: contrast tokens (dark and light), type, spacing and motion scales, opacity-only route transition, 8 second error toast default | Done |
+| Phase 0: StatusDot, StatTile, PageHeader, EmptyState, Skeleton, Kbd, SegmentedControl, FormSection | Done |
+| Phase 1: command palette, sidebar cleanup, Settings and Incidents in the nav, mobile bar | Done |
+| Phase 2: new Overview | Done |
+| Phase 2: Incidents page (derived, with unit tests) | Done |
+| Phase 3: monitor detail header, tiles, events table, outage strip in the chart | Done |
+| Phase 3: monitor list row polish | Not started |
+| Phase 4: add and edit monitor form in sections, only a URL needed | Done |
+| Phase 4: type specific forms beyond HTTP, keyword, ping, TCP port reuse the same sections | Done (all types share the sections) |
+| Phase 5: status page and maintenance lists | Done |
+| Phase 5: status page editor, public page, maintenance form | Not started |
+| Phase 6: settings navigation grouped | Done |
+| Phase 6: split General, notification dialog provider picker | Not started |
+| Phase 7: light theme status colours, mobile check of Overview | Done |
+| Phase 7: remove remaining Bootstrap classes (14 files), delete unused scss, Playwright smoke tests, axe scan | Not started |
