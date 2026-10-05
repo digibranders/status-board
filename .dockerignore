@@ -31,7 +31,7 @@ SECURITY.md
 /extra/healthcheck.exe
 /extra/healthcheck
 /extra/exe-builder
-/extra/uptime-kuma-push
+/extra/status-board-push
 
 # Comment the following line if you want to rebuild the healthcheck binary
 /extra/healthcheck-armv7

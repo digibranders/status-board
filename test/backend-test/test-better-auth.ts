@@ -13,8 +13,8 @@ test("Basic Auth", async (t) => {
         await auth().api.createUser({
             body: {
                 name: "admin",
-                email: "admin@noreply.uptime-kuma.internal",
-                password: "Kuma-Test-8f4Q2xR9p",
+                email: "admin@noreply.status-board.internal",
+                password: "Board-Test-8f4Q2xR9p",
                 role: "admin",
                 data: {
                     username: "admin",
@@ -29,7 +29,7 @@ test("Basic Auth", async (t) => {
     });
 
     await t.test("[Basic Auth] returns true for valid credentials", async () => {
-        const result = await checkPassword("admin", "Kuma-Test-8f4Q2xR9p");
+        const result = await checkPassword("admin", "Board-Test-8f4Q2xR9p");
         assert.strictEqual(result, true);
     });
 
@@ -44,7 +44,7 @@ test("Basic Auth", async (t) => {
             auth().api.createUser({
                 body: {
                     name,
-                    email: `${name}@noreply.uptime-kuma.internal`,
+                    email: `${name}@noreply.status-board.internal`,
                     password,
                     role: "admin",
                     data: { username: name },
@@ -72,7 +72,7 @@ test("Basic Auth", async (t) => {
     });
 
     await t.test("returns false for non-existent user", async () => {
-        const result = await checkPassword("nonexistent", "Kuma-Test-8f4Q2xR9p");
+        const result = await checkPassword("nonexistent", "Board-Test-8f4Q2xR9p");
         assert.strictEqual(result, false);
     });
 });

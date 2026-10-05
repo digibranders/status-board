@@ -32,7 +32,7 @@ class HomeAssistant extends NotificationProvider {
                             name: monitorJSON?.name,
                             status: heartbeatJSON?.status,
                             channel: "Status Board",
-                            icon_url: "https://github.com/louislam/uptime-kuma/blob/master/public/icon.png?raw=true",
+                            icon_url: "https://statusboard.fynix.digital/icon.png",
                         },
                     }),
                 },

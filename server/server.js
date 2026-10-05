@@ -57,7 +57,7 @@ if (!semver.satisfies(nodeVersion, requiredNodeVersions)) {
 const args = require("args-parser")(process.argv);
 const config = require("./config");
 
-process.title = "uptime-kuma";
+process.title = "status-board";
 
 log.debug("server", "Arguments");
 log.debug("server", args);
@@ -66,25 +66,25 @@ if (!process.env.NODE_ENV) {
     process.env.NODE_ENV = "production";
 }
 
-if (!process.env.UPTIME_KUMA_WS_ORIGIN_CHECK) {
-    process.env.UPTIME_KUMA_WS_ORIGIN_CHECK = "cors-like";
+if (!process.env.STATUS_BOARD_WS_ORIGIN_CHECK) {
+    process.env.STATUS_BOARD_WS_ORIGIN_CHECK = "cors-like";
 }
 
 log.info("server", "Env: " + process.env.NODE_ENV);
-log.debug("server", "Inside Container: " + (process.env.UPTIME_KUMA_IS_CONTAINER === "1"));
+log.debug("server", "Inside Container: " + (process.env.STATUS_BOARD_IS_CONTAINER === "1"));
 
-if (process.env.UPTIME_KUMA_WS_ORIGIN_CHECK === "bypass") {
-    log.warn("server", "WebSocket Origin Check: " + process.env.UPTIME_KUMA_WS_ORIGIN_CHECK);
+if (process.env.STATUS_BOARD_WS_ORIGIN_CHECK === "bypass") {
+    log.warn("server", "WebSocket Origin Check: " + process.env.STATUS_BOARD_WS_ORIGIN_CHECK);
 }
 
-if (isDev || process.env.UPTIME_KUMA_DEBUG_INSPECTOR === "1") {
+if (isDev || process.env.STATUS_BOARD_DEBUG_INSPECTOR === "1") {
     const inspector = require("inspector");
     let inspectorHost = "127.0.0.1";
 
     log.warn("server", "Node.js Inspector is enabled. You can connect to it via Chrome DevTools or VSCode.");
     log.warn("server", "Node.js Inspector is listening on:", inspector.url());
 
-    if (process.env.UPTIME_KUMA_IS_CONTAINER === "1") {
+    if (process.env.STATUS_BOARD_IS_CONTAINER === "1") {
         log.warn(
             "server",
             "You need to expose the port 9229:9229 in your docker command or docker compose, and ssh tunneling in order to connect to it."
@@ -110,8 +110,8 @@ const gracefulShutdown = require("http-graceful-shutdown");
 log.debug("server", "Importing prometheus-api-metrics");
 const prometheusAPIMetrics = require("prometheus-api-metrics");
 
-const { UptimeKumaServer } = require("./uptime-kuma-server");
-const server = UptimeKumaServer.getInstance();
+const { StatusBoardServer } = require("./status-board-server");
+const server = StatusBoardServer.getInstance();
 const io = (module.exports.io = server.io);
 const app = server.app;
 
@@ -153,8 +153,8 @@ if (hostname) {
 const port = config.port;
 
 const disableFrameSameOrigin =
-    !!process.env.UPTIME_KUMA_DISABLE_FRAME_SAMEORIGIN || args["disable-frame-sameorigin"] || false;
-const cloudflaredToken = args["cloudflared-token"] || process.env.UPTIME_KUMA_CLOUDFLARED_TOKEN || undefined;
+    !!process.env.STATUS_BOARD_DISABLE_FRAME_SAMEORIGIN || args["disable-frame-sameorigin"] || false;
+const cloudflaredToken = args["cloudflared-token"] || process.env.STATUS_BOARD_CLOUDFLARED_TOKEN || undefined;
 
 /**
  * Run unit test after the server is ready
@@ -269,14 +269,14 @@ app.use(function (req, res, next) {
 
         log.debug("entry", `Request Domain: ${hostname}`);
 
-        const uptimeKumaEntryPage = server.entryPage;
+        const uptimeStatusBoardEntryPage = server.entryPage;
         if (hostname in StatusPage.domainMappingList) {
             log.debug("entry", "This is a status page domain");
 
             let slug = StatusPage.domainMappingList[hostname];
             await StatusPage.handleStatusPageResponse(response, server.indexHTML, slug);
-        } else if (uptimeKumaEntryPage && uptimeKumaEntryPage.startsWith("statusPage-")) {
-            response.redirect("/status/" + uptimeKumaEntryPage.replace("statusPage-", ""));
+        } else if (uptimeStatusBoardEntryPage && uptimeStatusBoardEntryPage.startsWith("statusPage-")) {
+            response.redirect("/status/" + uptimeStatusBoardEntryPage.replace("statusPage-", ""));
         } else {
             response.redirect("/dashboard");
         }
@@ -1644,7 +1644,7 @@ gracefulShutdown(server.httpServer, {
 // Catch unexpected errors here
 let unexpectedErrorHandler = (error, promise) => {
     console.trace(error);
-    UptimeKumaServer.errorLog(error, false);
+    StatusBoardServer.errorLog(error, false);
     console.error("If you keep encountering errors, please report to https://github.com/digibranders/status-board/issues");
 };
 process.addListener("unhandledRejection", unexpectedErrorHandler);

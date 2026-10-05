@@ -1,6 +1,6 @@
-# Copilot Instructions for Uptime Kuma
+# Copilot Instructions for Status Board
 
-Warning: Only maintainers of Uptime Kuma can use this instructions, for other contributors, must read AGENTS.md and CLAUDE.md to avoid to get banned because of AI slop.
+Warning: Only maintainers of Status Board can use this instructions, for other contributors, must read AGENTS.md and CLAUDE.md to avoid to get banned because of AI slop.
 
 ## Copilot's Goals/Tasks
 
@@ -10,7 +10,7 @@ Warning: Only maintainers of Uptime Kuma can use this instructions, for other co
 
 ## Repository Overview
 
-**Uptime Kuma** is a self-hosted monitoring tool for HTTP(s), TCP, DNS, Docker, etc. Built with Vue 3 (frontend) and Node.js/Express (backend), using Socket.IO for real-time communication.
+**Status Board** is a self-hosted monitoring tool for HTTP(s), TCP, DNS, Docker, etc. Built with Vue 3 (frontend) and Node.js/Express (backend), using Socket.IO for real-time communication.
 
 - **Languages**: JavaScript, Vue 3, TypeScript (limited), HTML, CSS/SCSS
 - **Backend**: Node.js >= 20.4, Express.js, Socket.IO, SQLite
@@ -69,7 +69,7 @@ npm run dev  # Starts frontend (port 3000) and backend (port 3001)
 │   ├── routers/        Express routers
 │   ├── socket-handlers/  Socket.IO event handlers
 │   ├── server.js       Server entry point
-│   └── uptime-kuma-server.js  Main server logic
+│   └── status-board-server.js  Main server logic
 ├── src/                Frontend source code (Vue 3 SPA)
 │   ├── components/     Vue components
 │   ├── pages/          Page components
@@ -78,7 +78,7 @@ npm run dev  # Starts frontend (port 3000) and backend (port 3001)
 │   └── main.js        Frontend entry point
 ├── db/                 Database related
 │   ├── knex_migrations/  Knex migration files
-│   └── kuma.db        SQLite database (gitignored)
+│   └── status-board.db        SQLite database (gitignored)
 ├── test/               Test files
 │   ├── backend-test/  Backend unit tests
 │   └── e2e/           Playwright E2E tests
@@ -110,7 +110,7 @@ npm run dev  # Starts frontend (port 3000) and backend (port 3001)
 
 ## CI/CD Workflows
 
-**auto-test.yml** (runs on PR/push to master/1.23.X):
+**auto-test.yml** (runs on PR/push to main and development):
 
 - Linting, building, backend tests on multiple OS/Node versions (15 min timeout)
 - E2E Playwright tests
@@ -164,7 +164,7 @@ Files to modify:
 Files to modify:
 
 1. `server/monitor-types/MONITORING_TYPE.js` (backend logic)
-2. `server/uptime-kuma-server.js` (register monitor type)
+2. `server/status-board-server.js` (register monitor type)
 3. `src/pages/EditMonitor.vue` (frontend UI)
 4. `src/lang/en.json` (add translation keys)
 
@@ -172,7 +172,7 @@ Files to modify:
 
 1. **Trust these instructions** - based on testing. Search only if incomplete/incorrect
 2. **Dependencies**: 5 known vulnerabilities (3 moderate, 2 high) - acknowledged, don't fix without discussion
-3. **Git Branches**: `master` (v2 development), `1.23.X` (v1 maintenance)
+3. **Git Branches**: `main` (production), `development` (ongoing work)
 4. **Node Version**: >= 20.4.0 required
 5. **Socket.IO**: Most backend logic in `server/socket-handlers/`, not REST
 6. **Never commit**: `data/`, `dist/`, `tmp/`, `private/`, `node_modules/`

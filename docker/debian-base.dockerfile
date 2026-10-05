@@ -66,7 +66,7 @@ RUN curl -fsSL https://letsencrypt.org/certs/gen-y/root-ye.pem -o /usr/local/sha
 # Full Base Image
 # MariaDB, Chromium and fonts
 FROM base3-slim AS base3
-ENV UPTIME_KUMA_ENABLE_EMBEDDED_MARIADB=1
+ENV STATUS_BOARD_ENABLE_EMBEDDED_MARIADB=1
 RUN apt update && \
     apt --yes --no-install-recommends install chromium fonts-indic fonts-noto fonts-noto-cjk mariadb-server && \
     rm -rf /var/lib/apt/lists/* && \

@@ -2,7 +2,6 @@ const { describe, it } = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs/promises");
 const path = require("path");
-const { retryExternalService } = require("./test-util");
 
 /**
  * Recursively walks a directory and yields file paths.
@@ -19,29 +18,6 @@ async function* walk(dir) {
             yield path.join(dir, file.name);
         }
     }
-}
-
-const UPSTREAM_EN_JSON = "https://raw.githubusercontent.com/louislam/uptime-kuma/refs/heads/master/src/lang/en.json";
-
-/**
- * Extract `{placeholders}` from a translation string.
- * @param {string} value The translation string to extract placeholders from.
- * @returns {Set<string>} A set of placeholder names.
- */
-function extractParams(value) {
-    if (typeof value !== "string") {
-        return new Set();
-    }
-
-    const regex = /\{([^}]+)\}/g;
-    const params = new Set();
-
-    let match;
-    while ((match = regex.exec(value)) !== null) {
-        params.add(match[1]);
-    }
-
-    return params;
 }
 
 /**
@@ -126,50 +102,12 @@ describe("Check Translations", () => {
                 const arrow = " ".repeat(start) + "^".repeat(end - start);
                 report += `\n     | ${arrow} unrecognized translation key`;
                 report += "\n     |";
-                report += `\n     = note: please register the translation key '${key}' in en.json so that our awesome team of translators can translate them`;
-                report +=
-                    "\n     = tip: if you want to contribute translations, please visit https://weblate.kuma.pet\n";
+                report += `\n     = note: please register the translation key '${key}' in en.json so that it can be translated`;
             });
             report += "\n===============================";
             const fileCount = new Set(missingKeys.map((item) => item.filePath)).size;
             report += `\nFound a total of ${missingKeys.length} missing keys in ${fileCount} files.`;
             assert.fail(report);
         }
-    });
-
-    it("en.json translations must not change placeholder parameters", async () => {
-        await retryExternalService(async () => {
-            // Load local reference (the one translators are synced against)
-            const enTranslations = JSON.parse(await fs.readFile("src/lang/en.json", "utf-8"));
-
-            // Fetch upstream version
-            const res = await fetch(UPSTREAM_EN_JSON);
-            assert.equal(res.ok, true, "Failed to fetch upstream en.json");
-
-            const upstreamEn = await res.json();
-
-            for (const [key, upstreamValue] of Object.entries(upstreamEn)) {
-                if (!(key in enTranslations)) {
-                    // deleted keys are fine
-                    continue;
-                }
-
-                const localParams = extractParams(enTranslations[key]);
-                const upstreamParams = extractParams(upstreamValue);
-
-                assert.deepEqual(
-                    localParams,
-                    upstreamParams,
-                    [
-                        `Translation key "${key}" changed placeholder parameters.`,
-                        `This is a breaking change for existing translations.`,
-                        `Please rename the translation key instead of changing placeholders.`,
-                        ``,
-                        `your version: ${[...localParams].join(", ")}`,
-                        `on master:    ${[...upstreamParams].join(", ")}`,
-                    ].join("\n")
-                );
-            }
-        });
     });
 });

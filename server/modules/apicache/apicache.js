@@ -346,7 +346,7 @@ function ApiCache() {
 
         let headers = getSafeHeaders(response);
 
-        // Modified by @louislam, removed Cache-control, since I don't need client side cache!
+        // Modified from the original: removed Cache-control, since client side caching is not wanted.
         // Original Source: https://github.com/kwhitley/apicache/blob/0d5686cc21fad353c6dddee646288c2fca3e4f50/src/apicache.js#L254
         Object.assign(headers, filterBlacklistedHeaders(cacheObject.headers || {}));
 

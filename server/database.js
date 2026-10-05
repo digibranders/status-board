@@ -12,7 +12,7 @@ const { UptimeCalculator } = require("./uptime-calculator");
 const dayjs = require("dayjs");
 const { SimpleMigrationServer } = require("./utils/simple-migration-server");
 const BetterSqlite3Database = require("better-sqlite3");
-const KumaColumnCompiler = require("./utils/knex/lib/dialects/mysql2/schema/mysql2-columncompiler");
+const StatusBoardColumnCompiler = require("./utils/knex/lib/dialects/mysql2/schema/mysql2-columncompiler");
 const SqlString = require("sqlstring");
 const { auth } = require("./better-auth");
 
@@ -24,7 +24,7 @@ class Database {
      * Bootstrap database for SQLite
      * @type {string}
      */
-    static templatePath = "./db/kuma.db";
+    static templatePath = "./db/status-board.db";
 
     /**
      * Data Dir (Default: ./data)
@@ -45,7 +45,7 @@ class Database {
     static screenshotDir;
 
     /**
-     * SQLite file path (Default: ./data/kuma.db)
+     * SQLite file path (Default: ./data/status-board.db)
      * @type {string}
      */
     static sqlitePath;
@@ -151,7 +151,7 @@ class Database {
         // Data Directory (must be end with "/")
         Database.dataDir = process.env.DATA_DIR || args["data-dir"] || Database.getDevDataDir() || "./data/";
 
-        Database.sqlitePath = path.join(Database.dataDir, "kuma.db");
+        Database.sqlitePath = path.join(Database.dataDir, "status-board.db");
         if (!fs.existsSync(Database.dataDir)) {
             fs.mkdirSync(Database.dataDir, { recursive: true });
         }
@@ -255,7 +255,7 @@ class Database {
         const { getDialectByNameOrAlias } = require("knex/lib/dialects");
         const mysql2 = getDialectByNameOrAlias("mysql2");
         mysql2.prototype.columnCompiler = function () {
-            return new KumaColumnCompiler(this, ...arguments);
+            return new StatusBoardColumnCompiler(this, ...arguments);
         };
 
         const acquireConnectionTimeout = 120 * 1000;
@@ -272,20 +272,20 @@ class Database {
 
         let config = {};
 
-        let parsedMaxPoolConnections = parseInt(process.env.UPTIME_KUMA_DB_POOL_MAX_CONNECTIONS);
+        let parsedMaxPoolConnections = parseInt(process.env.STATUS_BOARD_DB_POOL_MAX_CONNECTIONS);
 
-        if (!process.env.UPTIME_KUMA_DB_POOL_MAX_CONNECTIONS) {
+        if (!process.env.STATUS_BOARD_DB_POOL_MAX_CONNECTIONS) {
             parsedMaxPoolConnections = 10;
         } else if (Number.isNaN(parsedMaxPoolConnections)) {
             log.warn(
                 "db",
-                "Max database connections defaulted to 10 because UPTIME_KUMA_DB_POOL_MAX_CONNECTIONS was invalid."
+                "Max database connections defaulted to 10 because STATUS_BOARD_DB_POOL_MAX_CONNECTIONS was invalid."
             );
             parsedMaxPoolConnections = 10;
         } else if (parsedMaxPoolConnections < 1) {
             log.warn(
                 "db",
-                "Max database connections defaulted to 10 because UPTIME_KUMA_DB_POOL_MAX_CONNECTIONS was less than 1."
+                "Max database connections defaulted to 10 because STATUS_BOARD_DB_POOL_MAX_CONNECTIONS was less than 1."
             );
             parsedMaxPoolConnections = 10;
         } else if (parsedMaxPoolConnections > 100) {
@@ -323,7 +323,7 @@ class Database {
 
             // Default is still single connection.
             // Multiple connection could run into "SQLITE_BUSY: database is locked" error.
-            if (process.env.UPTIME_KUMA_SQLITE_SINGLE_CONNECTION !== "false") {
+            if (process.env.STATUS_BOARD_SQLITE_SINGLE_CONNECTION !== "false") {
                 log.info("db", "Using single connection for SQLite");
                 poolConfig = {
                     min: 1,
@@ -368,7 +368,7 @@ class Database {
                     : {}),
             });
 
-            // Set to true, so for example "uptime.kuma", becomes `uptime.kuma`, not `uptime`.`kuma`
+            // Set to true, so for example "status.board", becomes `status.board`, not `status`.`board`
             // Doc: https://github.com/mysqljs/sqlstring?tab=readme-ov-file#escaping-query-identifiers
             const escapedDBName = SqlString.escapeId(dbConfig.dbName, true);
 
@@ -412,7 +412,7 @@ class Database {
                 connection: {
                     socketPath: embeddedMariaDB.socketPath,
                     user: embeddedMariaDB.username,
-                    database: "kuma",
+                    database: "status_board",
                     timezone: "Z",
                     typeCast: function (field, next) {
                         if (field.type === "DATETIME") {
@@ -571,7 +571,7 @@ class Database {
             database = mysql.createPool({
                 socketPath: embeddedMariaDB.socketPath,
                 user: embeddedMariaDB.username,
-                database: "kuma",
+                database: "status_board",
                 timezone: "Z",
             });
             Database.authMariaDB = database;
@@ -626,7 +626,7 @@ class Database {
                 await Database.close();
 
                 log.error("db", ex);
-                log.error("db", "Start Uptime-Kuma failed due to issue patching the database");
+                log.error("db", "Start Status-Board failed due to issue patching the database");
                 log.error(
                     "db",
                     "Please submit a bug report if you still encounter the problem after restart: https://github.com/digibranders/status-board/issues"
@@ -670,7 +670,7 @@ class Database {
             await Database.close();
 
             log.error("db", ex);
-            log.error("db", "Start Uptime-Kuma failed due to issue patching the database");
+            log.error("db", "Start Status-Board failed due to issue patching the database");
             log.error(
                 "db",
                 "Please submit the bug report if you still encounter the problem after restart: https://github.com/digibranders/status-board/issues"

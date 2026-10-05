@@ -98,7 +98,7 @@
 
                         <div v-if="isProvidedMariaDBSocket" class="ui-setupdb__short ui-setupdb__socket-hint text-start">
                             <i18n-t keypath="mariadbSocketPathDetectedHelptext" tag="div" class="form-text">
-                                <code>UPTIME_KUMA_DB_SOCKET</code>
+                                <code>STATUS_BOARD_DB_SOCKET</code>
                             </i18n-t>
                         </div>
 
@@ -179,7 +179,7 @@ export default {
                 hostname: "",
                 username: "",
                 password: "",
-                dbName: "kuma",
+                dbName: "status_board",
                 ssl: false,
                 ca: "",
             },

@@ -10,8 +10,8 @@
             />
             <div class="ui-notif__hint">
                 <i18n-t tag="p" keypath="Read more:" class="ui-notif__paragraph">
-                    <a class="ui-notif__link" href="https://docs.keephq.dev/providers/documentation/uptimekuma-provider" target="_blank">
-                        https://docs.keephq.dev/providers/documentation/uptimekuma-provider
+                    <a class="ui-notif__link" href="https://docs.keephq.dev/providers/documentation/statusboard-provider" target="_blank">
+                        https://docs.keephq.dev/providers/documentation/statusboard-provider
                     </a>
                 </i18n-t>
             </div>

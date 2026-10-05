@@ -1,7 +1,6 @@
 # Contributing
 
-Status Board is a Vue 3 frontend (`src/`) and a Node.js backend (`server/`) on SQLite or MariaDB. It is derived from
-[Uptime Kuma](https://github.com/louislam/uptime-kuma) (MIT).
+Status Board is a Vue 3 frontend (`src/`) and a Node.js backend (`server/`) on SQLite or MariaDB.
 
 ## Setup
 

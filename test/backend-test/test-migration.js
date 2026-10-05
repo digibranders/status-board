@@ -65,9 +65,9 @@ describe("Database Migration", () => {
             const mariadbContainer = await new GenericContainer("mariadb:12")
                 .withEnvironment({
                     MYSQL_ROOT_PASSWORD: "root",
-                    MYSQL_DATABASE: "kuma_test",
-                    MYSQL_USER: "kuma",
-                    MYSQL_PASSWORD: "kuma",
+                    MYSQL_DATABASE: "status_board_test",
+                    MYSQL_USER: "status_board",
+                    MYSQL_PASSWORD: "status_board",
                 })
                 .withExposedPorts(3306)
                 .withWaitStrategy(Wait.forLogMessage("ready for connections", 2))
@@ -83,9 +83,9 @@ describe("Database Migration", () => {
                 connection: {
                     host: mariadbContainer.getHost(),
                     port: mariadbContainer.getMappedPort(3306),
-                    user: "kuma",
-                    password: "kuma",
-                    database: "kuma_test",
+                    user: "status_board",
+                    password: "status_board",
+                    database: "status_board_test",
                     connectTimeout: 60000,
                 },
                 pool: {

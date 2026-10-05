@@ -27,8 +27,8 @@
             required
         />
         <i18n-t tag="div" class="ui-notif__help" keypath="wayToGetClickSMSIRTemplateID">
-            <template #uptkumaalert>
-                <code>#uptkumaalert#</code>
+            <template #statusboardalert>
+                <code>#statusboardalert#</code>
             </template>
             <template #here>
                 <a href="https://app.sms.ir/fast-send/template" target="_blank">{{ $t("here") }}</a>

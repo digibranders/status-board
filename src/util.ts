@@ -209,7 +209,7 @@ export function ucfirst(str: string) {
 }
 
 /**
- * @deprecated Use log.debug (https://github.com/louislam/uptime-kuma/pull/910)
+ * @deprecated Use log.debug
  * @param msg Message to write
  */
 export function debug(msg: unknown) {
@@ -218,7 +218,7 @@ export function debug(msg: unknown) {
 
 class Logger {
     /**
-     * UPTIME_KUMA_HIDE_LOG=debug_monitor,info_monitor
+     * STATUS_BOARD_HIDE_LOG=debug_monitor,info_monitor
      *
      * Example:
      *  [
@@ -237,8 +237,8 @@ class Logger {
      *
      */
     constructor() {
-        if (typeof process !== "undefined" && process.env.UPTIME_KUMA_HIDE_LOG) {
-            const list = process.env.UPTIME_KUMA_HIDE_LOG.split(",").map((v) => v.toLowerCase());
+        if (typeof process !== "undefined" && process.env.STATUS_BOARD_HIDE_LOG) {
+            const list = process.env.STATUS_BOARD_HIDE_LOG.split(",").map((v) => v.toLowerCase());
 
             for (const pair of list) {
                 // split first "_" only
@@ -249,7 +249,7 @@ class Logger {
                 }
             }
 
-            this.debug("server", "UPTIME_KUMA_HIDE_LOG is set");
+            this.debug("server", "STATUS_BOARD_HIDE_LOG is set");
             this.debug("server", this.hideLog);
         }
     }
@@ -279,7 +279,7 @@ class Logger {
             now = dayjs().format();
         }
 
-        if (process.env.UPTIME_KUMA_LOG_FORMAT === "json") {
+        if (process.env.STATUS_BOARD_LOG_FORMAT === "json") {
             const msgString = msg
                 .map((m) => {
                     if (typeof m === "string") {
