@@ -1,0 +1,93 @@
+name: Docker Publish
+
+# Builds the Status Board image (and its runtime base image) and pushes them to GitHub Container Registry.
+#   master   -> ghcr.io/digibranders/status-board:edge
+#   v* tags  -> ghcr.io/digibranders/status-board:<version> and :latest
+# After the first run, set the package visibility under the repository's "Packages" if the image should be public.
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: docker-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/digibranders/status-board
+  BASE_IMAGE: ghcr.io/digibranders/status-board-base:base3
+
+jobs:
+  publish:
+    # Only publish from the original repository, not from forks
+    if: github.repository == 'digibranders/status-board'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@1f40c72289eff860ee54a304f1438e3cff362e0a # v4.3.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4.3.0
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push the base image
+        run: |
+          docker buildx build \
+            -f docker/debian-base.dockerfile \
+            --target base3 \
+            --platform linux/amd64,linux/arm64 \
+            --cache-from "type=registry,ref=${IMAGE}:buildcache-base" \
+            --cache-to "type=registry,ref=${IMAGE}:buildcache-base,mode=max" \
+            -t "${BASE_IMAGE}" \
+            --push \
+            .
+
+      - name: Work out the image tags
+        id: tags
+        env:
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [[ "${REF}" == refs/tags/v* ]]; then
+            VERSION="${REF_NAME#v}"
+            TAGS="-t ${IMAGE}:${VERSION}"
+            # Pre-releases (3.0.0-beta.1) do not move :latest
+            if [[ "${VERSION}" != *-* ]]; then
+              TAGS="${TAGS} -t ${IMAGE}:latest"
+            fi
+          else
+            TAGS="-t ${IMAGE}:edge"
+          fi
+          echo "args=${TAGS}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push the application image
+        env:
+          TAG_ARGS: ${{ steps.tags.outputs.args }}
+        run: |
+          # shellcheck disable=SC2086
+          docker buildx build \
+            -f docker/dockerfile \
+            --target release \
+            --build-arg "BASE_IMAGE=${BASE_IMAGE}" \
+            --platform linux/amd64,linux/arm64 \
+            ${TAG_ARGS} \
+            --push \
+            .

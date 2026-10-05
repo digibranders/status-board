@@ -1,6 +1,11 @@
 services:
-  uptime-kuma:
-    image: louislam/uptime-kuma:2
+  status-board:
+    image: ghcr.io/digibranders/status-board:latest
+    # To build the image from this checkout instead: docker compose up -d --build
+    build:
+      context: .
+      dockerfile: docker/dockerfile
+      target: release
     restart: unless-stopped
     volumes:
       - ./data:/app/data
