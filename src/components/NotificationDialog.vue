@@ -501,6 +501,7 @@ export default {
     color: var(--text-secondary);
     font-size: 0.875rem;
 }
+
 .ui-notif__quick {
     display: flex;
     flex-wrap: wrap;

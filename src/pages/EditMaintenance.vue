@@ -950,7 +950,5 @@ export default {
     border-top: 1px solid var(--border-subtle);
     background-color: color-mix(in srgb, var(--surface-overlay) 92%, transparent);
     backdrop-filter: blur(4px);
-    border-top: 1px solid var(--border-subtle);
-    border-radius: 0 0 var(--radius-panel) var(--radius-panel);
 }
 </style>
