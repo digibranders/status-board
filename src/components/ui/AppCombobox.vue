@@ -1,5 +1,5 @@
 <template>
-    <div class="ui-field">
+    <div class="ui-field" v-bind="rootAttrs">
         <label v-if="label" class="ui-field__label">{{ label }}</label>
 
         <TagsInputRoot v-if="multiple" class="ui-combobox__tags" :model-value="tagDisplayValues" @update:model-value="onTagsModelUpdate">
@@ -12,6 +12,7 @@
 
             <div v-if="options.length" ref="inlineWrap" class="ui-combobox__inline-root ui-combobox__inline-wrap">
                 <TagsInputInput
+                    v-bind="controlAttrs"
                     class="ui-combobox__input"
                     :placeholder="placeholder"
                     @input="onSearchInput"
@@ -31,12 +32,12 @@
                     </div>
                 </div>
             </div>
-            <TagsInputInput v-else class="ui-combobox__input ui-combobox__inline-root" :placeholder="placeholder" />
+            <TagsInputInput v-else v-bind="controlAttrs" class="ui-combobox__input ui-combobox__inline-root" :placeholder="placeholder" />
         </TagsInputRoot>
 
         <ComboboxRoot v-else :model-value="modelValue" open-on-click open-on-focus @update:model-value="$emit('update:modelValue', $event)">
             <ComboboxAnchor class="ui-select__trigger">
-                <ComboboxInput class="ui-combobox__single-input" :placeholder="placeholder" />
+                <ComboboxInput v-bind="controlAttrs" class="ui-combobox__single-input" :placeholder="placeholder" />
                 <ComboboxTrigger>
                     <font-awesome-icon icon="chevron-down" class="ui-select__chevron" />
                 </ComboboxTrigger>
@@ -58,6 +59,7 @@
 </template>
 
 <script>
+import forwardAttrs from "./forward-attrs";
 import {
     ComboboxRoot, ComboboxAnchor, ComboboxInput, ComboboxTrigger, ComboboxPortal,
     ComboboxContent, ComboboxViewport, ComboboxEmpty, ComboboxItem,
@@ -83,6 +85,7 @@ export default {
         ComboboxContent, ComboboxViewport, ComboboxEmpty, ComboboxItem,
         TagsInputRoot, TagsInputItem, TagsInputItemText, TagsInputItemDelete, TagsInputInput,
     },
+    mixins: [ forwardAttrs ],
     props: {
         modelValue: {
             type: [ String, Number, Array, null ],

@@ -1,6 +1,7 @@
 <template>
-    <label class="ui-checkbox-row">
+    <label class="ui-checkbox-row" v-bind="rootAttrs">
         <CheckboxRoot
+            v-bind="controlAttrs"
             class="ui-checkbox"
             :model-value="modelValue"
             :disabled="disabled"
@@ -15,11 +16,13 @@
 </template>
 
 <script>
+import forwardAttrs from "./forward-attrs";
 import { CheckboxRoot, CheckboxIndicator } from "reka-ui";
 
 export default {
     name: "AppCheckbox",
     components: { CheckboxRoot, CheckboxIndicator },
+    mixins: [ forwardAttrs ],
     props: {
         modelValue: Boolean,
         disabled: Boolean,

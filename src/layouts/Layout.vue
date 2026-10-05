@@ -4,7 +4,7 @@
             {{ $root.connectionErrorMsg }}
             <span v-if="$root.showReverseProxyGuide">
                 {{ $t("Using a Reverse Proxy?") }}
-                <a href="https://github.com/louislam/uptime-kuma/wiki/Reverse-Proxy" target="_blank">
+                <a href="https://github.com/digibranders/status-board/blob/master/docs/reverse-proxy.md" target="_blank">
                     {{ $t("Check how to config it for WebSocket") }}
                 </a>
             </span>
@@ -234,7 +234,7 @@ export default {
          * @returns {void}
          */
         openHelp() {
-            window.open("https://github.com/louislam/uptime-kuma/wiki", "_blank");
+            window.open("https://github.com/digibranders/status-board/tree/master/docs", "_blank");
         },
     },
 };

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, restoreSqliteSnapshot, screenshot } from "../util-test";
+import { login, restoreSqliteSnapshot, screenshot, selectOption } from "../util-test";
 
 test.describe("Example Spec", () => {
     test.beforeEach(async ({ page }) => {
@@ -17,7 +17,7 @@ test.describe("Example Spec", () => {
         await login(page);
 
         await expect(page.getByTestId("monitor-type-select")).toBeVisible();
-        await page.getByTestId("monitor-type-select").selectOption("http");
+        await selectOption(page, "monitor-type-select", "http");
         await page.getByTestId("friendly-name-input").fill("example.com");
         await page.getByTestId("url-input").fill("https://www.example.com/");
         await page.getByTestId("save-button").click();

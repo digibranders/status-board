@@ -98,7 +98,7 @@ test.describe("Incident History", () => {
         const pastIncidentsSection = page.locator(".past-incidents-section");
         await expect(pastIncidentsSection).toBeVisible({ timeout: 15000 });
 
-        const resolvedIncidentTitle = pastIncidentsSection.locator(".incident-title");
+        const resolvedIncidentTitle = pastIncidentsSection.locator(".ui-incident-history__title");
         await expect(resolvedIncidentTitle).toContainText("Resolved Incident", { timeout: 15000 });
 
         await screenshot(testInfo, page);

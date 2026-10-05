@@ -36,16 +36,16 @@
 
                 <div class="ui-auth__stats">
                     <div>
-                        <strong>99.98%</strong>
-                        <span>{{ $t("Uptime") }}</span>
+                        <strong>20+</strong>
+                        <span>{{ $t("Monitor types") }}</span>
                     </div>
                     <div>
-                        <strong>&lt;30s</strong>
-                        <span>{{ $t("Alerts") }}</span>
+                        <strong>100+</strong>
+                        <span>{{ $t("Notification services") }}</span>
                     </div>
                     <div>
-                        <strong>&infin;</strong>
-                        <span>{{ $t("Monitors") }}</span>
+                        <strong>MIT</strong>
+                        <span>{{ $t("Open source") }}</span>
                     </div>
                 </div>
             </div>

@@ -66,7 +66,7 @@
         </div>
 
         <div class="ui-apikeys__learn-more">
-            <a href="https://github.com/louislam/uptime-kuma/wiki/Prometheus-API-Keys" target="_blank">
+            <a href="https://github.com/digibranders/status-board/blob/master/docs/prometheus-api-keys.md" target="_blank">
                 {{ $t("Learn More") }}
             </a>
         </div>

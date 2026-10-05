@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, restoreSqliteSnapshot, screenshot } from "../util-test";
+import { login, restoreSqliteSnapshot, screenshot, selectOption } from "../util-test";
 
 test.describe("Friendly Name Tests", () => {
     test.beforeEach(async ({ page }) => {
@@ -12,7 +12,7 @@ test.describe("Friendly Name Tests", () => {
         await login(page);
         await screenshot(testInfo, page);
 
-        await page.getByTestId("monitor-type-select").selectOption("dns");
+        await selectOption(page, "monitor-type-select", "dns");
         await page.getByTestId("hostname-input").fill("example.com");
         await screenshot(testInfo, page);
 
@@ -29,7 +29,7 @@ test.describe("Friendly Name Tests", () => {
         await login(page);
         await screenshot(testInfo, page);
 
-        await page.getByTestId("monitor-type-select").selectOption("http");
+        await selectOption(page, "monitor-type-select", "http");
         await page.getByTestId("url-input").fill("https://www.example.com/");
         await screenshot(testInfo, page);
 
@@ -46,7 +46,7 @@ test.describe("Friendly Name Tests", () => {
         await login(page);
         await screenshot(testInfo, page);
 
-        await page.getByTestId("monitor-type-select").selectOption("http");
+        await selectOption(page, "monitor-type-select", "http");
         await page.getByTestId("url-input").fill("https://www.example.com/");
 
         // Check if the friendly name placeholder is set to the hostname
@@ -71,7 +71,7 @@ test.describe("Friendly Name Tests", () => {
         await login(page);
         await screenshot(testInfo, page);
 
-        await page.getByTestId("monitor-type-select").selectOption("group");
+        await selectOption(page, "monitor-type-select", "group");
         await screenshot(testInfo, page);
 
         await page.getByTestId("save-button").click();

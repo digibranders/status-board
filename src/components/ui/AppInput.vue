@@ -1,6 +1,6 @@
 <template>
-    <div class="ui-field">
-        <label v-if="label" :for="id" class="ui-field__label">
+    <div class="ui-field" v-bind="rootAttrs">
+        <label v-if="label" :for="inputId" class="ui-field__label">
             {{ label }}
             <span v-if="required" class="ui-field__required">*</span>
         </label>
@@ -15,7 +15,8 @@
                 <slot name="prefix" />
             </span>
             <input
-                :id="id"
+                v-bind="controlAttrs"
+                :id="inputId"
                 ref="input"
                 class="ui-field__control"
                 :class="{ 'ui-field__control--error': !!error, 'has-prefix': !!$slots.prefix, 'has-suffix': !!$slots.suffix }"
@@ -48,10 +49,12 @@
 </template>
 
 <script>
+import forwardAttrs from "./forward-attrs";
 let uid = 0;
 
 export default {
     name: "AppInput",
+    mixins: [ forwardAttrs ],
     props: {
         modelValue: {
             type: [ String, Number ],
@@ -81,6 +84,11 @@ export default {
         return {
             id: `ui-input-${uid++}`,
         };
+    },
+    computed: {
+        inputId() {
+            return this.$attrs.id || this.id;
+        },
     },
     methods: {
         focus() {
