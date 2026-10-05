@@ -3,6 +3,8 @@
         <!-- Sidebar for edit mode -->
         <div v-if="enableEditMode" class="sidebar" data-testid="edit-sidebar">
             <div class="sidebar-body">
+                <section class="ui-sb-group">
+                    <h2 class="ui-sb-group__title">{{ $t("Page") }}</h2>
                 <div class="my-3">
                     <AppInput id="slug" v-model="config.slug" type="text" :label="$t('Slug')">
                         <template #prefix>/status/</template>
@@ -35,6 +37,10 @@
                     />
                 </div>
 
+                </section>
+
+                <section class="ui-sb-group">
+                    <h2 class="ui-sb-group__title">{{ $t("Display") }}</h2>
                 <div class="my-3">
                     <AppInput
                         id="auto-refresh-interval"
@@ -88,6 +94,10 @@
                     </AppSwitch>
                 </div>
 
+                </section>
+
+                <details class="ui-sb-group ui-sb-details">
+                    <summary class="ui-sb-details__summary">{{ $t("Advanced") }}</summary>
                 <!-- Domain Name List -->
                 <div class="my-3">
                     <label class="form-label">
@@ -183,6 +193,8 @@
                     ></prism-editor>
                 </div>
 
+                </details>
+
                 <div class="danger-zone">
                     <AppButton variant="danger" @click="deleteDialog">
                         <template #icon>
@@ -202,7 +214,7 @@
                     {{ $t("Save") }}
                 </AppButton>
 
-                <AppButton variant="danger" @click="discard">
+                <AppButton variant="secondary" @click="discard">
                     <template #icon>
                         <font-awesome-icon icon="undo" />
                     </template>
@@ -258,7 +270,7 @@
                     </AppButton>
 
                     <a href="/manage-status-page">
-                        <AppButton variant="primary">
+                        <AppButton variant="secondary">
                             <template #icon>
                                 <font-awesome-icon icon="tachometer-alt" />
                             </template>
@@ -302,9 +314,9 @@
                 <!-- Display mode for this incident -->
                 <div
                     v-else
-                    class="shadow-box alert mb-4 p-4 incident"
+                    class="ui-notice mb-4 incident"
                     role="alert"
-                    :class="'bg-' + activeIncident.style"
+                    :class="`ui-notice--${noticeTone(activeIncident.style)}`"
                     data-testid="incident"
                 >
                     <h4 class="alert-heading" data-testid="incident-title">{{ activeIncident.title }}</h4>
@@ -363,9 +375,9 @@
             </template>
 
             <!-- Overall Status -->
-            <AppCard class="overall-status mb-4">
+            <AppCard class="overall-status mb-4" :class="`ui-status-page__banner--${overallTone}`">
                 <div v-if="Object.keys($root.publicMonitorList).length === 0 && loadedData" class="ui-status-page__overall">
-                    <font-awesome-icon icon="question-circle" class="ok" />
+                    <font-awesome-icon icon="question-circle" class="unknown" />
                     {{ $t("No Services") }}
                 </div>
 
@@ -401,7 +413,7 @@
                 <div
                     v-for="maintenance in maintenanceList"
                     :key="maintenance.id"
-                    class="shadow-box alert mb-4 p-3 bg-maintenance mt-4 position-relative"
+                    class="ui-notice ui-notice--maintenance mb-4 mt-4"
                     role="alert"
                 >
                     <h4 class="alert-heading">{{ maintenance.title }}</h4>
@@ -458,10 +470,11 @@
             </div>
 
             <div class="mb-4">
-                <div v-if="$root.publicGroupList.length === 0 && loadedData" class="text-center">
-                    <!-- 👀 Nothing here, please add a group or a monitor. -->
-                    👀 {{ $t("statusPageNothing") }}
-                </div>
+                <EmptyState
+                    v-if="$root.publicGroupList.length === 0 && loadedData"
+                    icon="stream"
+                    :title="$t('statusPageNothing')"
+                />
 
                 <PublicGroupList
                     :edit-mode="enableEditMode"
@@ -680,6 +693,26 @@ export default {
         };
     },
     computed: {
+        /**
+         * Tone of the overall status banner.
+         * @returns {string} up | warn | down | maintenance | unknown
+         */
+        overallTone() {
+            if (Object.keys(this.$root.publicMonitorList).length === 0) {
+                return "unknown";
+            }
+            if (this.allUp) {
+                return "up";
+            }
+            if (this.partialDown) {
+                return "warn";
+            }
+            if (this.allDown) {
+                return "down";
+            }
+            return this.isMaintenance ? "maintenance" : "unknown";
+        },
+
         logoURL() {
             if (this.imgDataUrl.startsWith("data:")) {
                 return this.imgDataUrl;
@@ -1018,6 +1051,18 @@ export default {
         }
     },
     methods: {
+        /**
+         * Map an incident style (the old Bootstrap colour names) to a notice tone.
+         * @param {string} style Incident style: info, primary, warning, danger, light or dark
+         * @returns {string} accent | pending | down | neutral
+         */
+        noticeTone(style) {
+            return { info: "accent",
+                primary: "accent",
+                warning: "pending",
+                danger: "down" }[style] || "neutral";
+        },
+
         /**
          * Get status page data
          * It should be preloaded in window.preloadData
@@ -1471,8 +1516,85 @@ export default {
 
 <style scoped>
 .overall-status {
-    font-weight: bold;
-    font-size: 25px;
+    font-weight: 600;
+    font-size: 1.5rem;
+}
+
+.ui-status-page__banner--up {
+    border-color: color-mix(in srgb, var(--color-up) 40%, transparent);
+    background-color: color-mix(in srgb, var(--color-up) 10%, var(--surface-raised));
+}
+
+.ui-status-page__banner--warn {
+    border-color: color-mix(in srgb, var(--color-pending) 40%, transparent);
+    background-color: color-mix(in srgb, var(--color-pending) 10%, var(--surface-raised));
+}
+
+.ui-status-page__banner--down {
+    border-color: color-mix(in srgb, var(--color-down) 40%, transparent);
+    background-color: color-mix(in srgb, var(--color-down) 10%, var(--surface-raised));
+}
+
+.ui-status-page__banner--maintenance {
+    border-color: color-mix(in srgb, var(--color-maintenance) 40%, transparent);
+    background-color: color-mix(in srgb, var(--color-maintenance) 10%, var(--surface-raised));
+}
+
+.ui-notice {
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-panel);
+    background-color: var(--surface-raised);
+    color: var(--text-primary);
+}
+
+.ui-notice--accent {
+    border-color: color-mix(in srgb, var(--color-accent-500) 40%, transparent);
+    background-color: color-mix(in srgb, var(--color-accent-500) 10%, var(--surface-raised));
+}
+
+.ui-notice--pending {
+    border-color: color-mix(in srgb, var(--color-pending) 40%, transparent);
+    background-color: color-mix(in srgb, var(--color-pending) 10%, var(--surface-raised));
+}
+
+.ui-notice--down {
+    border-color: color-mix(in srgb, var(--color-down) 40%, transparent);
+    background-color: color-mix(in srgb, var(--color-down) 10%, var(--surface-raised));
+}
+
+.ui-notice--maintenance {
+    border-color: color-mix(in srgb, var(--color-maintenance) 40%, transparent);
+    background-color: color-mix(in srgb, var(--color-maintenance) 10%, var(--surface-raised));
+}
+
+.ui-notice .alert-heading {
+    margin: 0 0 0.375rem;
+    font-size: var(--text-size-section);
+    font-weight: 600;
+}
+
+.ui-sb-group {
+    padding: var(--space-4) 0;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.ui-sb-group__title,
+.ui-sb-details__summary {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-size-caption);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--text-tertiary);
+}
+
+.ui-sb-details__summary {
+    margin: 0;
+    cursor: pointer;
+}
+
+.ui-sb-details[open] > .ui-sb-details__summary {
+    margin-bottom: var(--space-2);
 }
 
 .ui-status-page__overall {
@@ -1751,10 +1873,6 @@ footer {
 
 .domain-name-list li .domain-input::placeholder {
     color: var(--text-tertiary);
-}
-
-.bg-maintenance .alert-heading {
-    font-weight: bold;
 }
 
 .refresh-info {

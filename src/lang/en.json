@@ -1712,5 +1712,7 @@
     "Monitoring": "Monitoring",
     "System": "System",
     "Paused": "Paused",
-    "Monitor": "Monitor"
+    "Monitor": "Monitor",
+    "Page": "Page",
+    "Display": "Display"
 }
