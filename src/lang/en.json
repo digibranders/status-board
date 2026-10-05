@@ -1687,5 +1687,19 @@
     "advancedHelp": "Timeouts, redirects, accepted status codes, TLS, request options and grouping. The defaults suit most sites.",
     "Current state": "Current state",
     "Last checked": "Last checked",
-    "Send test notification": "Send test notification"
+    "Send test notification": "Send test notification",
+    "Incidents": "Incidents",
+    "Search incidents": "Search incidents",
+    "Filter incidents": "Filter incidents",
+    "No incidents yet": "No incidents yet",
+    "noIncidentsText": "When a monitor goes down it shows up here with the cause and how long it lasted.",
+    "Nothing matches": "Nothing matches",
+    "noIncidentMatchText": "No incident matches that search or filter.",
+    "Cause": "Cause",
+    "Started": "Started",
+    "Length": "Length",
+    "Ongoing": "Ongoing",
+    "All": "All",
+    "incidentsSummary": "{ongoing} ongoing, {total} in total",
+    "incidentsNote": "Built from the last {count} recorded status changes. Older incidents may not appear."
 }

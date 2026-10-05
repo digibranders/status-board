@@ -51,6 +51,16 @@
                     <span class="ui-sidebar__link-text">{{ $t("Overview") }}</span>
                 </router-link>
                 <router-link
+                    to="/incidents"
+                    class="ui-sidebar__link"
+                    active-class="ui-sidebar__link--active"
+                    :title="sidebarCollapsed ? $t('Incidents') : null"
+                >
+                    <font-awesome-icon icon="exclamation-triangle" />
+                    <span class="ui-sidebar__link-text">{{ $t("Incidents") }}</span>
+                    <span v-if="$root.stats.down > 0" class="ui-sidebar__count ui-sidebar__link-text">{{ $root.stats.down }}</span>
+                </router-link>
+                <router-link
                     to="/manage-status-page"
                     class="ui-sidebar__link"
                     active-class="ui-sidebar__link--active"
@@ -435,6 +445,19 @@ export default {
 
 .ui-sidebar__search svg {
     width: 0.9375rem;
+}
+
+.ui-sidebar__count {
+    margin-left: auto;
+    min-width: 1.25rem;
+    padding: 0 0.375rem;
+    border-radius: var(--radius-pill);
+    background-color: color-mix(in srgb, var(--color-down) 18%, transparent);
+    font-size: var(--text-size-caption);
+    font-weight: 600;
+    line-height: 1.25rem;
+    text-align: center;
+    color: var(--color-down);
 }
 
 .ui-sidebar__search-text {
