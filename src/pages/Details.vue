@@ -1,13 +1,70 @@
 <template>
     <transition name="slide-fade" appear>
         <div v-if="monitor" class="ui-detail">
-            <router-link v-if="group !== ''" class="ui-detail__group-link" :to="monitorURL(monitor.parent)">
-                {{ group }}
-            </router-link>
-            <h1 class="ui-detail__title">
+            <PageHeader>
+                <template #breadcrumb>
+                    <router-link to="/dashboard">{{ $t("Overview") }}</router-link>
+                    <span aria-hidden="true">/</span>
+                    <template v-if="group !== ''">
+                        <router-link :to="monitorURL(monitor.parent)">{{ group }}</router-link>
+                        <span aria-hidden="true">/</span>
+                    </template>
+                    <span>{{ monitor.name }}</span>
+                </template>
+                <template #leading>
+                    <StatusDot :state="dotState" />
+                </template>
                 {{ monitor.name }}
                 <span class="ui-detail__id">#{{ monitor.id }}</span>
-            </h1>
+                <template #meta>
+                    {{ stateLine }}
+                </template>
+                <template #actions>
+                    <AppButton v-if="monitor.active" variant="secondary" @click="pauseDialog">
+                        <template #icon>
+                            <font-awesome-icon icon="pause" />
+                        </template>
+                        {{ $t("Pause") }}
+                    </AppButton>
+                    <AppButton
+                        v-if="!monitor.active"
+                        variant="primary"
+                        :disabled="monitor.forceInactive"
+                        @click="resumeMonitor"
+                    >
+                        <template #icon>
+                            <font-awesome-icon icon="play" />
+                        </template>
+                        {{ $t("Resume") }}
+                    </AppButton>
+                    <router-link :to="'/edit/' + monitor.id">
+                        <AppButton variant="secondary">
+                            <template #icon>
+                                <font-awesome-icon icon="edit" />
+                            </template>
+                            {{ $t("Edit") }}
+                        </AppButton>
+                    </router-link>
+                    <AppDropdownMenu align="end">
+                        <template #trigger>
+                            <span>
+                                <AppButton variant="secondary" :aria-label="$t('More actions')">
+                                    <font-awesome-icon icon="ellipsis-h" />
+                                </AppButton>
+                            </span>
+                        </template>
+                        <AppMenuItem icon="bell" @select="testNotification">
+                            {{ $t("Send test notification") }}
+                        </AppMenuItem>
+                        <AppMenuItem icon="clone" @select="$router.push('/clone/' + monitor.id)">
+                            {{ $t("Clone") }}
+                        </AppMenuItem>
+                        <AppMenuItem icon="trash" danger @select="deleteDialog">
+                            {{ $t("Delete") }}
+                        </AppMenuItem>
+                    </AppDropdownMenu>
+                </template>
+            </PageHeader>
             <!-- eslint-disable-next-line vue/no-v-html-->
             <p v-if="monitor.description" class="ui-detail__description" v-html="descriptionHTML"></p>
             <div v-if="monitor.tags.length > 0" class="ui-detail__tags">
@@ -110,48 +167,6 @@
                 </span>
             </p>
 
-            <div class="ui-detail__actions">
-                <AppButton v-if="monitor.active" variant="secondary" @click="pauseDialog">
-                    <template #icon>
-                        <font-awesome-icon icon="pause" />
-                    </template>
-                    {{ $t("Pause") }}
-                </AppButton>
-                <AppButton
-                    v-if="!monitor.active"
-                    variant="primary"
-                    :disabled="monitor.forceInactive"
-                    @click="resumeMonitor"
-                >
-                    <template #icon>
-                        <font-awesome-icon icon="play" />
-                    </template>
-                    {{ $t("Resume") }}
-                </AppButton>
-                <router-link :to="'/edit/' + monitor.id">
-                    <AppButton variant="secondary">
-                        <template #icon>
-                            <font-awesome-icon icon="edit" />
-                        </template>
-                        {{ $t("Edit") }}
-                    </AppButton>
-                </router-link>
-                <router-link :to="'/clone/' + monitor.id">
-                    <AppButton variant="secondary">
-                        <template #icon>
-                            <font-awesome-icon icon="clone" />
-                        </template>
-                        {{ $t("Clone") }}
-                    </AppButton>
-                </router-link>
-                <AppButton variant="danger" @click="deleteDialog">
-                    <template #icon>
-                        <font-awesome-icon icon="trash" />
-                    </template>
-                    {{ $t("Delete") }}
-                </AppButton>
-            </div>
-
             <AppCard class="ui-detail__status-card">
                 <div class="ui-detail__status-row">
                     <div class="ui-detail__hb">
@@ -208,76 +223,47 @@
             </AppCard>
 
             <!-- Stats -->
-            <AppCard class="ui-detail__section">
-                <div class="ui-detail__stats">
-                    <div v-if="monitor.type !== 'group'" class="ui-detail__stat">
-                        <h4>{{ pingTitle() }}</h4>
-                        <p>({{ $t("Current") }})</p>
-                        <span class="ui-detail__stat-value">
-                            <a href="#" class="ui-detail__link" @click.prevent="showPingChartBox = !showPingChartBox">
-                                <CountUp :value="ping" />
-                            </a>
-                        </span>
-                    </div>
-                    <div v-if="monitor.type !== 'group'" class="ui-detail__stat">
-                        <h4>{{ pingTitle(true) }}</h4>
-                        <p>({{ $t("hours", 24) }})</p>
-                        <span class="ui-detail__stat-value">
-                            <CountUp :value="avgPing" />
-                        </span>
-                    </div>
-
-                    <!-- Uptime (24-hour) -->
-                    <div class="ui-detail__stat">
-                        <h4>{{ $t("Uptime") }}</h4>
-                        <p>({{ $t("hours", 24) }})</p>
-                        <span class="ui-detail__stat-value">
-                            <Uptime :monitor="monitor" type="24" />
-                        </span>
-                    </div>
-
-                    <!-- Uptime (30-day) -->
-                    <div class="ui-detail__stat">
-                        <h4>{{ $t("Uptime") }}</h4>
-                        <p>({{ $t("days", 30) }})</p>
-                        <span class="ui-detail__stat-value">
-                            <Uptime :monitor="monitor" type="720" />
-                        </span>
-                    </div>
-
-                    <!-- Uptime (1-year) -->
-                    <div class="ui-detail__stat">
-                        <h4>{{ $t("Uptime") }}</h4>
-                        <p>({{ $t("years", 1) }})</p>
-                        <span class="ui-detail__stat-value">
-                            <Uptime :monitor="monitor" type="1y" />
-                        </span>
-                    </div>
-
-                    <div v-if="tlsInfo" class="ui-detail__stat">
-                        <h4>{{ $t("Cert Exp.") }}</h4>
-                        <p>(<Datetime :value="tlsInfo.certInfo.validTo" date-only />)</p>
-                        <span class="ui-detail__stat-value">
-                            <a href="#" class="ui-detail__link" @click.prevent="toggleCertInfoBox = !toggleCertInfoBox">
-                                {{ $t("days", tlsInfo.certInfo.daysRemaining) }}
-                            </a>
-                            <font-awesome-icon
-                                v-if="tlsInfo.hostnameMatchMonitorUrl === false"
-                                class="ui-detail__cert-warn"
-                                icon="exclamation-triangle"
-                                :title="$t('certHostnameMismatch')"
-                            />
-                        </span>
-                    </div>
-                    <div v-if="domainInfo" class="ui-detail__stat">
-                        <h4>{{ $t("labelDomainExpiry") }}</h4>
-                        <p>(<Datetime :value="domainInfo.expiresOn" date-only />)</p>
-                        <span class="ui-detail__stat-value">
-                            {{ $t("days", domainInfo.daysRemaining) }}
-                        </span>
-                    </div>
-                </div>
-            </AppCard>
+            <div class="ui-detail__stats">
+                <StatTile :label="$t('Current state')" :tone="stateTone" :value="stateDuration" />
+                <StatTile :label="$t('Last checked')" :value="lastCheckedText" />
+                <StatTile v-if="monitor.type !== 'group'" :label="pingTitle()" :hint="'(' + $t('Current') + ')'">
+                    <a href="#" class="ui-detail__link" @click.prevent="showPingChartBox = !showPingChartBox">
+                        <CountUp :value="ping" />
+                    </a>
+                </StatTile>
+                <StatTile v-if="monitor.type !== 'group'" :label="pingTitle(true)" :hint="'(' + $t('hours', 24) + ')'">
+                    <CountUp :value="avgPing" />
+                </StatTile>
+                <StatTile :label="$t('Uptime')" :hint="'(' + $t('hours', 24) + ')'">
+                    <Uptime :monitor="monitor" type="24" />
+                </StatTile>
+                <StatTile :label="$t('Uptime')" :hint="'(' + $t('days', 30) + ')'">
+                    <Uptime :monitor="monitor" type="720" />
+                </StatTile>
+                <StatTile :label="$t('Uptime')" :hint="'(' + $t('years', 1) + ')'">
+                    <Uptime :monitor="monitor" type="1y" />
+                </StatTile>
+                <StatTile v-if="tlsInfo" :label="$t('Cert Exp.')">
+                    <a href="#" class="ui-detail__link" @click.prevent="toggleCertInfoBox = !toggleCertInfoBox">
+                        {{ $t("days", tlsInfo.certInfo.daysRemaining) }}
+                    </a>
+                    <font-awesome-icon
+                        v-if="tlsInfo.hostnameMatchMonitorUrl === false"
+                        class="ui-detail__cert-warn"
+                        icon="exclamation-triangle"
+                        :title="$t('certHostnameMismatch')"
+                    />
+                    <template #hint>
+                        (<Datetime :value="tlsInfo.certInfo.validTo" date-only />)
+                    </template>
+                </StatTile>
+                <StatTile v-if="domainInfo" :label="$t('labelDomainExpiry')">
+                    {{ $t("days", domainInfo.daysRemaining) }}
+                    <template #hint>
+                        (<Datetime :value="domainInfo.expiresOn" date-only />)
+                    </template>
+                </StatTile>
+            </div>
 
             <!-- Cert Info Box -->
             <transition name="slide-fade" appear>
@@ -306,21 +292,19 @@
 
             <AppCard class="ui-detail__section ui-detail__table-card">
                 <div class="ui-detail__table-header">
+                    <h2 class="ui-detail__table-title">{{ $t("Events") }}</h2>
                     <AppDropdownMenu align="end">
                         <template #trigger>
                             <span>
-                                <AppButton variant="danger" size="sm">
-                                    <template #icon>
-                                        <font-awesome-icon icon="trash" />
-                                    </template>
-                                    {{ $t("Clear Data") }}
+                                <AppButton variant="ghost" size="sm" :aria-label="$t('More actions')">
+                                    <font-awesome-icon icon="ellipsis-h" />
                                 </AppButton>
                             </span>
                         </template>
-                        <AppMenuItem @select="clearEventsDialog">
+                        <AppMenuItem icon="trash" danger @select="clearEventsDialog">
                             {{ $t("Events") }}
                         </AppMenuItem>
-                        <AppMenuItem @select="clearHeartbeatsDialog">
+                        <AppMenuItem icon="trash" danger @select="clearHeartbeatsDialog">
                             {{ $t("Heartbeats") }}
                         </AppMenuItem>
                     </AppDropdownMenu>
@@ -329,17 +313,15 @@
                     <thead>
                         <tr>
                             <th>{{ $t("Status") }}</th>
-                            <th>{{ $t("DateTime") }}</th>
+                            <th>{{ $t("When") }}</th>
                             <th>{{ $t("Message") }}</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr v-for="(beat, index) in displayedRecords" :key="index">
                             <td><Status :status="beat.status" /></td>
-                            <td>
-                                <Datetime :value="beat.time" />
-                            </td>
-                            <td>{{ beat.msg }}</td>
+                            <td :title="$root.datetime(beat.time)">{{ relativeTime(beat.time) }}</td>
+                            <td class="ui-detail__msg">{{ beat.msg }}</td>
                         </tr>
 
                         <tr v-if="importantHeartBeatListLength === 0">
@@ -409,6 +391,7 @@
 
 <script>
 import { defineAsyncComponent } from "vue";
+import dayjs from "dayjs";
 import { useToast } from "vue-toastification";
 const toast = useToast();
 import Confirm from "../components/Confirm.vue";
@@ -469,9 +452,72 @@ export default {
                 code: "",
             },
             deleteChildrenMonitors: false,
+            now: dayjs(),
+            nowTimer: null,
         };
     },
     computed: {
+        /**
+         * State shown by the dot in the page header.
+         * @returns {string} up | down | pending | maintenance | paused | unknown
+         */
+        dotState() {
+            if (!this.monitor.active) {
+                return "paused";
+            }
+            const map = { 0: "down",
+                1: "up",
+                2: "pending",
+                3: "maintenance" };
+            return map[this.$root.lastHeartbeatList[this.monitor.id]?.status] ?? "unknown";
+        },
+
+        stateTone() {
+            return this.dotState === "paused" || this.dotState === "unknown" ? "" : this.dotState;
+        },
+
+        /**
+         * Start of the current status run, taken from the heartbeats held in memory.
+         * @returns {{since: dayjs.Dayjs|null, truncated: boolean}} Start time and whether the run reaches the oldest loaded beat
+         */
+        stateRun() {
+            const beats = this.$root.heartbeatList[this.monitor.id] || [];
+            const last = beats[beats.length - 1];
+            if (!last) {
+                return { since: null,
+                    truncated: false };
+            }
+            let index = beats.length - 1;
+            while (index > 0 && beats[index - 1].status === last.status) {
+                index--;
+            }
+            return { since: this.$root.toDayjs(beats[index].time),
+                truncated: index === 0 && beats.length >= 100 };
+        },
+
+        stateDuration() {
+            if (!this.monitor.active) {
+                return this.$t("Paused");
+            }
+            const { since, truncated } = this.stateRun;
+            if (!since) {
+                return "-";
+            }
+            return this.now.from(since, true) + (truncated ? "+" : "");
+        },
+
+        lastCheckedText() {
+            const beats = this.$root.heartbeatList[this.monitor.id] || [];
+            const last = beats[beats.length - 1];
+            return last ? this.$root.toDayjs(last.time).from(this.now) : "-";
+        },
+
+        stateLine() {
+            const parts = [ this.dotState === "paused" ? this.$t("Paused") : this.status.text ];
+            parts.push(this.$t("checkEverySecond", [ this.monitor.interval ]));
+            return parts.filter(Boolean).join(" · ");
+        },
+
         monitor() {
             let id = this.$route.params.id;
             return this.$root.monitorList[id];
@@ -609,6 +655,9 @@ export default {
     },
 
     mounted() {
+        this.nowTimer = setInterval(() => {
+            this.now = dayjs();
+        }, 30000);
         this.getImportantHeartbeatListLength();
 
         this.$root.emitter.on("newImportantHeartbeat", this.onNewImportantHeartbeat);
@@ -622,11 +671,22 @@ export default {
     },
 
     beforeUnmount() {
+        clearInterval(this.nowTimer);
         this.$root.emitter.off("newImportantHeartbeat", this.onNewImportantHeartbeat);
     },
 
     methods: {
         getResBaseURL,
+
+        /**
+         * Human readable age of a heartbeat time ("5 minutes ago").
+         * @param {string} time Heartbeat time
+         * @returns {string} Relative time
+         */
+        relativeTime(time) {
+            return this.$root.toDayjs(time).from(this.now);
+        },
+
         /**
          * Request a test notification be sent for this monitor
          * @returns {void}
@@ -856,23 +916,9 @@ export default {
 </script>
 
 <style scoped>
-.ui-detail__group-link {
-    font-size: 0.8125rem;
-    color: var(--text-secondary);
-}
-
-.ui-detail__title {
-    display: flex;
-    align-items: baseline;
-    gap: 0.5rem;
-    font-size: 1.375rem;
-    font-weight: 600;
-    color: var(--text-primary);
-    margin: 0.25rem 0 0.5rem;
-}
-
 .ui-detail__id {
-    font-size: 0.75rem;
+    margin-left: 0.5rem;
+    font-size: var(--text-size-body-sm);
     font-weight: 400;
     color: var(--text-tertiary);
 }
@@ -903,13 +949,6 @@ export default {
 .ui-detail__url .keyword {
     color: var(--text-primary);
     font-weight: 400;
-}
-
-.ui-detail__actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-bottom: 1.25rem;
 }
 
 .ui-detail__section {
@@ -965,29 +1004,9 @@ export default {
 
 .ui-detail__stats {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
-    gap: 1.25rem;
-    text-align: center;
-}
-
-.ui-detail__stat h4 {
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: var(--text-secondary);
-    margin: 0;
-}
-
-.ui-detail__stat p {
-    font-size: 0.75rem;
-    color: var(--text-tertiary);
-    margin: 0.125rem 0 0.375rem;
-}
-
-.ui-detail__stat-value {
-    font-size: 1.375rem;
-    font-weight: 600;
-    color: var(--text-primary);
-    font-variant-numeric: tabular-nums;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: 0.875rem;
+    margin-top: var(--space-4);
 }
 
 .ui-detail__cert-warn {
@@ -1012,8 +1031,20 @@ export default {
 
 .ui-detail__table-header {
     display: flex;
-    justify-content: flex-end;
+    align-items: center;
+    justify-content: space-between;
     margin-bottom: 0.75rem;
+}
+
+.ui-detail__table-title {
+    margin: 0;
+    font-size: var(--text-size-section);
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.ui-detail__msg {
+    color: var(--text-secondary);
 }
 
 .ui-detail__table {
@@ -1051,13 +1082,4 @@ export default {
     margin-top: 0.75rem;
 }
 
-@media (max-width: 450px) {
-    .ui-detail__actions {
-        width: 100%;
-    }
-
-    .ui-detail__actions > * {
-        flex: 1;
-    }
-}
 </style>

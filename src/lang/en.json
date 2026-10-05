@@ -1684,5 +1684,8 @@
     "howOftenHelp": "Shorter intervals find problems sooner but send more requests.",
     "Who to notify": "Who to notify",
     "whoToNotifyHelp": "Choose where alerts go when this monitor goes down or recovers.",
-    "advancedHelp": "Timeouts, redirects, accepted status codes, TLS, request options and grouping. The defaults suit most sites."
+    "advancedHelp": "Timeouts, redirects, accepted status codes, TLS, request options and grouping. The defaults suit most sites.",
+    "Current state": "Current state",
+    "Last checked": "Last checked",
+    "Send test notification": "Send test notification"
 }
