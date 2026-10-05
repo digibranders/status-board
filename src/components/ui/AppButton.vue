@@ -79,6 +79,7 @@ export default {
     background-color: var(--color-accent-500);
     color: white;
 }
+
 .ui-btn--primary:hover:not(:disabled) {
     background-color: var(--color-accent-600);
 }
@@ -88,6 +89,7 @@ export default {
     border-color: var(--border-default);
     color: var(--text-primary);
 }
+
 .ui-btn--secondary:hover:not(:disabled) {
     background-color: var(--surface-hover);
     border-color: var(--border-strong);
@@ -97,6 +99,7 @@ export default {
     background-color: transparent;
     color: var(--text-secondary);
 }
+
 .ui-btn--ghost:hover:not(:disabled) {
     background-color: var(--surface-hover);
     color: var(--text-primary);
@@ -107,6 +110,7 @@ export default {
     border-color: var(--border-default);
     color: var(--color-down);
 }
+
 .ui-btn--danger:hover:not(:disabled) {
     background-color: color-mix(in srgb, var(--color-down) 12%, transparent);
     border-color: var(--color-down);

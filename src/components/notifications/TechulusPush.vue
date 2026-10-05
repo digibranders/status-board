@@ -73,10 +73,10 @@
 import HiddenInput from "../HiddenInput.vue";
 
 export default {
-    inject: [ "notificationForm" ],
     components: {
         HiddenInput,
     },
+    inject: [ "notificationForm" ],
     mounted() {
         if (typeof this.notificationForm.notification.pushTitle === "undefined") {
             this.notificationForm.notification.pushTitle = "Status Board";

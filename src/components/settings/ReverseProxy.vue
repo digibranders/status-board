@@ -152,11 +152,11 @@ import Confirm from "../Confirm.vue";
 const prefix = "cloudflared_";
 
 export default {
-    inject: [ "settingsPage" ],
     components: {
         HiddenInput,
         Confirm,
     },
+    inject: [ "settingsPage" ],
     data() {
         // See /src/mixins/socket.js
         return this.$root.cloudflared;

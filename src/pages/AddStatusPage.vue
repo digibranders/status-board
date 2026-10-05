@@ -132,6 +132,16 @@ export default {
     padding-left: 1.25rem;
 }
 
+.ui-add-status-page__help mark {
+    padding: 0.0625rem 0.375rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--text-primary);
+    background-color: var(--surface-hover);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-control);
+}
+
 .ui-add-status-page__default-mark {
     margin-right: 0.25rem;
 }

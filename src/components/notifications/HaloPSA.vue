@@ -103,10 +103,10 @@
 import HiddenInput from "../HiddenInput.vue";
 
 export default {
-    inject: [ "notificationForm" ],
     components: {
         HiddenInput,
     },
+    inject: [ "notificationForm" ],
 };
 </script>
 

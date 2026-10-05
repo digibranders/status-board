@@ -132,12 +132,12 @@ import TemplatedInput from "../TemplatedInput.vue";
 import TemplatedTextarea from "../TemplatedTextarea.vue";
 
 export default {
-    inject: [ "notificationForm" ],
     components: {
         HiddenInput,
         TemplatedInput,
         TemplatedTextarea,
     },
+    inject: [ "notificationForm" ],
     computed: {
         authenticationMethods() {
             return {

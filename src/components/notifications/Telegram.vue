@@ -118,11 +118,11 @@ import TemplatedTextarea from "../TemplatedTextarea.vue";
 import axios from "axios";
 
 export default {
-    inject: [ "notificationForm" ],
     components: {
         HiddenInput,
         TemplatedTextarea,
     },
+    inject: [ "notificationForm" ],
     computed: {
         telegramTemplatedTextareaPlaceholder() {
             return this.$t("Example:", [
@@ -188,7 +188,7 @@ Status Board Alert{% if monitorJSON %} - {{ monitorJSON['name'] }}{% endif %}
 </script>
 
 <style lang="scss" scoped>
-textarea {
+:deep(textarea) {
     min-height: 150px;
 }
 </style>

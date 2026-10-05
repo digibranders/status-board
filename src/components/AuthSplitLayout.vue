@@ -4,7 +4,7 @@
             <div class="ui-auth__brand-glow" />
             <div class="ui-auth__brand-content">
                 <div class="ui-auth__logo">
-                    <object width="34" height="34" data="/icon.svg" />
+                    <img width="34" height="34" src="/icon.svg" alt="" />
                     <span>{{ $t("Status Board") }}</span>
                 </div>
 
@@ -140,14 +140,14 @@ export default {
 .ui-auth__copy p {
     font-size: 0.9375rem;
     line-height: 1.5;
-    color: rgb(255 255 255 / 0.6);
+    color: rgba(255, 255, 255, 0.6);
     margin: 0;
 }
 
 .ui-auth__preview {
     margin-top: 2.5rem;
-    background-color: rgb(255 255 255 / 0.04);
-    border: 1px solid rgb(255 255 255 / 0.08);
+    background-color: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: var(--radius-panel);
     padding: 1rem;
     max-width: 22rem;
@@ -180,7 +180,7 @@ export default {
 .ui-auth__preview-name {
     flex: 1;
     font-size: 0.8125rem;
-    color: rgb(255 255 255 / 0.85);
+    color: rgba(255, 255, 255, 0.85);
     font-family: var(--font-mono);
 }
 
@@ -206,7 +206,7 @@ export default {
     gap: 0.1875rem;
     margin-top: 0.75rem;
     padding-top: 0.75rem;
-    border-top: 1px solid rgb(255 255 255 / 0.08);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .ui-auth__bar {
@@ -242,7 +242,7 @@ export default {
 
 .ui-auth__stats span {
     font-size: 0.75rem;
-    color: rgb(255 255 255 / 0.5);
+    color: rgba(255, 255, 255, 0.5);
 }
 
 .ui-auth__panel {

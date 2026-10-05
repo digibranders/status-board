@@ -237,12 +237,12 @@ import TemplatedTextarea from "../TemplatedTextarea.vue";
 import ToggleSection from "../ToggleSection.vue";
 
 export default {
-    inject: [ "notificationForm" ],
     components: {
         TemplatedInput,
         TemplatedTextarea,
         ToggleSection,
     },
+    inject: [ "notificationForm" ],
     data() {
         return {
             showAdditionalHeadersField: this.notificationForm.notification.smtpAdditionalHeaders != null,

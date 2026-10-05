@@ -46,7 +46,7 @@ export default {
 .ui-dialog__overlay {
     position: fixed;
     inset: 0;
-    background-color: rgb(0 0 0 / 0.55);
+    background-color: rgba(0, 0, 0, 0.55);
     z-index: 70;
     animation: ui-fade-in 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }

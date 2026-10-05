@@ -35,7 +35,7 @@
             :model-value="notificationForm.notification.mentioning"
             :label="$t('Mentioning')"
             :options="[
-                { value: 'nobody', label: $t('Don\'t mention people') },
+                { value: 'nobody', label: $t(`Don't mention people`) },
                 { value: 'everyone', label: $t('Mention group', { group: '@everyone' }) },
                 { value: 'specify-mobiles', label: $t('Mention Mobile List') },
                 { value: 'specify-users', label: $t('Mention User List') },

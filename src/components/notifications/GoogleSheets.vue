@@ -67,10 +67,10 @@ const GOOGLE_APPS_SCRIPT_CODE = `function doPost(e) {
 }`;
 
 export default {
-    inject: [ "notificationForm" ],
     components: {
         ToggleSection,
     },
+    inject: [ "notificationForm" ],
     computed: {
         scriptCode() {
             return GOOGLE_APPS_SCRIPT_CODE;

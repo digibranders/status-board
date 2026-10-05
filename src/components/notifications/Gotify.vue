@@ -37,10 +37,10 @@
 import HiddenInput from "../HiddenInput.vue";
 
 export default {
-    inject: [ "notificationForm" ],
     components: {
         HiddenInput,
     },
+    inject: [ "notificationForm" ],
     mounted() {
         if (typeof this.notificationForm.notification.gotifyPriority === "undefined") {
             this.notificationForm.notification.gotifyPriority = 8;

@@ -129,11 +129,11 @@ import TwoFADialog from "../../components/TwoFADialog.vue";
 import { authClient } from "../../auth-client";
 
 export default {
-    inject: [ "settingsPage" ],
     components: {
         Confirm,
         TwoFADialog,
     },
+    inject: [ "settingsPage" ],
 
     data() {
         return {

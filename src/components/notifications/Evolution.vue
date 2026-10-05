@@ -73,10 +73,10 @@
 import TemplatedTextarea from "../TemplatedTextarea.vue";
 
 export default {
-    inject: [ "notificationForm" ],
     components: {
         TemplatedTextarea,
     },
+    inject: [ "notificationForm" ],
     computed: {
         customMessagePlaceholder() {
             return this.$t("Example:", [`[{{ name }}] [{{ status }}]\n{{ msg }}`]);

@@ -72,10 +72,10 @@
 import HiddenInput from "../HiddenInput.vue";
 
 export default {
-    inject: [ "notificationForm" ],
     components: {
         HiddenInput,
     },
+    inject: [ "notificationForm" ],
     mounted() {
         if (typeof this.notificationForm.notification.turbosmtpRegion === "undefined") {
             this.notificationForm.notification.turbosmtpRegion = "us";

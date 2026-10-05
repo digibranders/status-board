@@ -64,10 +64,10 @@
 import TemplatedTextarea from "../TemplatedTextarea.vue";
 
 export default {
-    inject: [ "notificationForm" ],
     components: {
         TemplatedTextarea,
     },
+    inject: [ "notificationForm" ],
     computed: {
         signalTemplatedTextareaPlaceholder() {
             return this.$t("Example:", [

@@ -23,10 +23,10 @@
 import DockerHostDialog from "../../components/DockerHostDialog.vue";
 
 export default {
-    inject: [ "settingsPage" ],
     components: {
         DockerHostDialog,
     },
+    inject: [ "settingsPage" ],
 
     data() {
         return {};

@@ -69,10 +69,10 @@ occ talk:bot:setup &lt;BotId&gt; &lt;ConversationToken&gt;
 import HiddenInput from "../HiddenInput.vue";
 
 export default {
-    inject: [ "notificationForm" ],
     components: {
         HiddenInput,
     },
+    inject: [ "notificationForm" ],
 };
 </script>
 

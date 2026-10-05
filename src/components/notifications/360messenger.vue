@@ -75,10 +75,10 @@
 import TemplatedTextarea from "../TemplatedTextarea.vue";
 
 export default {
-    inject: [ "notificationForm" ],
     components: {
         TemplatedTextarea,
     },
+    inject: [ "notificationForm" ],
     data() {
         return {
             isOptionsEnabled: false,
@@ -268,7 +268,7 @@ Uptime Kuma Alert{% if monitorJSON %} - {{ monitorJSON['name'] }}{% endif %}
 </script>
 
 <style lang="scss" scoped>
-textarea {
+:deep(textarea) {
     min-height: 150px;
 }
 

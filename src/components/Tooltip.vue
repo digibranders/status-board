@@ -134,10 +134,12 @@ export default {
     border: 1px solid var(--border-overlay);
     border-radius: var(--radius-control);
     padding: 8px 12px;
+    /* stylelint-disable color-function-notation -- hsl() fed by the --shadow-color channel triplet token */
     box-shadow:
         0 1px 1px hsl(var(--shadow-color) / 0.06),
         0 8px 24px -4px hsl(var(--shadow-color) / 0.35),
         0 2px 8px -2px hsl(var(--shadow-color) / 0.25);
+    /* stylelint-enable color-function-notation */
     min-width: 120px;
     text-align: center;
     position: relative;

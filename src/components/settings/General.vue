@@ -190,10 +190,10 @@ import dayjs from "dayjs";
 import { timezoneList } from "../../util-frontend";
 
 export default {
-    inject: [ "settingsPage" ],
     components: {
         HiddenInput,
     },
+    inject: [ "settingsPage" ],
 
     data() {
         return {

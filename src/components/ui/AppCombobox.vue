@@ -34,7 +34,7 @@
             <TagsInputInput v-else class="ui-combobox__input ui-combobox__inline-root" :placeholder="placeholder" />
         </TagsInputRoot>
 
-        <ComboboxRoot v-else :model-value="modelValue" @update:model-value="$emit('update:modelValue', $event)">
+        <ComboboxRoot v-else :model-value="modelValue" open-on-click open-on-focus @update:model-value="$emit('update:modelValue', $event)">
             <ComboboxAnchor class="ui-select__trigger">
                 <ComboboxInput class="ui-combobox__single-input" :placeholder="placeholder" />
                 <ComboboxTrigger>
@@ -301,6 +301,11 @@ export default {
     font-family: var(--font-sans);
     width: 100%;
     padding: 0.25rem;
+}
+
+/* Single mode sits inside .ui-select__trigger, which already provides the padding */
+.ui-combobox__single-input {
+    padding: 0;
 }
 
 .ui-select__trigger {

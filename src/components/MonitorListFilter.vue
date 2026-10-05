@@ -308,10 +308,6 @@ export default {
     }
 }
 
-.btn-collapse-all {
-    transition: none !important;
-}
-
 .tags-dropdown-scroll {
     max-height: min(50vh, 320px);
     max-width: 45vw;

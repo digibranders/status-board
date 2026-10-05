@@ -56,12 +56,12 @@ import Tag from "../Tag.vue";
 import Confirm from "../Confirm.vue";
 
 export default {
-    inject: [ "settingsPage" ],
     components: {
         Confirm,
         TagEditDialog,
         Tag,
     },
+    inject: [ "settingsPage" ],
 
     data() {
         return {

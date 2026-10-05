@@ -36,10 +36,10 @@
 import RemoteBrowserDialog from "../../components/RemoteBrowserDialog.vue";
 
 export default {
-    inject: [ "settingsPage" ],
     components: {
         RemoteBrowserDialog,
     },
+    inject: [ "settingsPage" ],
 
     data() {
         return {};

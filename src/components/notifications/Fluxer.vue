@@ -59,10 +59,10 @@
 import TemplatedTextarea from "../TemplatedTextarea.vue";
 
 export default {
-    inject: [ "notificationForm" ],
     components: {
         TemplatedTextarea,
     },
+    inject: [ "notificationForm" ],
     mounted() {
         if (!this.notificationForm.notification.fluxerChannelType) {
             this.notificationForm.notification.fluxerChannelType = "channel";

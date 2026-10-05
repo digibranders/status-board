@@ -35,7 +35,9 @@
             </div>
 
             <!-- form body -->
-            <component :is="currentForm" />
+            <div class="ui-notif__body">
+                <component :is="currentForm" />
+            </div>
 
             <div class="ui-notif__toggles">
                 <hr class="ui-notif__divider" />
@@ -87,6 +89,9 @@ import Confirm from "./Confirm.vue";
 import NotificationFormList from "./notifications";
 
 export default {
+    components: {
+        Confirm,
+    },
     // The individual notification-provider forms (Telegram.vue, Slack.vue,
     // etc.) previously reached this dialog's `notification` object via
     // `$parent`, which worked because they used to be nested directly inside
@@ -100,9 +105,6 @@ export default {
         return {
             notificationForm: this,
         };
-    },
-    components: {
-        Confirm,
     },
     props: {},
     emits: ["added"],
@@ -450,6 +452,12 @@ export default {
 <style scoped>
 .ui-notif__field {
     margin-bottom: 1rem;
+}
+
+/* Provider forms stack fields without wrappers, keep consecutive fields apart */
+.ui-notif__body :deep(.ui-field + .ui-field),
+.ui-notif__body :deep(.form-text + .ui-field) {
+    margin-top: 1rem;
 }
 
 .ui-notif__toggles {

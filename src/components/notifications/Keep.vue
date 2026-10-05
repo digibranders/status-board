@@ -28,10 +28,10 @@
 import HiddenInput from "../HiddenInput.vue";
 
 export default {
-    inject: [ "notificationForm" ],
     components: {
         HiddenInput,
     },
+    inject: [ "notificationForm" ],
     mounted() {
         this.notificationForm.notification.webhookURL ||= "";
     },

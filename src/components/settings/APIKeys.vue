@@ -88,11 +88,11 @@ import APIKeyDialog from "../../components/APIKeyDialog.vue";
 import Confirm from "../Confirm.vue";
 
 export default {
-    inject: [ "settingsPage" ],
     components: {
         APIKeyDialog,
         Confirm,
     },
+    inject: [ "settingsPage" ],
     data() {
         return {
             selectedKeyID: null,

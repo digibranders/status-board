@@ -81,10 +81,10 @@
 import TemplatedTextarea from "../TemplatedTextarea.vue";
 
 export default {
-    inject: [ "notificationForm" ],
     components: {
         TemplatedTextarea,
     },
+    inject: [ "notificationForm" ],
     computed: {
         slackTemplatedTextareaPlaceholder() {
             return this.$t("Example:", [

@@ -18,7 +18,7 @@
         >
             <div class="ui-sidebar__brand-row">
                 <router-link to="/dashboard" class="ui-sidebar__brand">
-                    <object class="ui-sidebar__logo" width="26" height="26" data="/icon.svg" />
+                    <img class="ui-sidebar__logo" width="26" height="26" src="/icon.svg" alt="" />
                     <span class="ui-sidebar__brand-text">{{ $t("Status Board") }}</span>
                 </router-link>
                 <button
@@ -73,7 +73,7 @@
                 <a
                     v-if="hasNewVersion"
                     target="_blank"
-                    href="https://github.com/louislam/uptime-kuma/releases"
+                    href="https://github.com/digibranders/status-board/releases"
                     class="ui-sidebar__update"
                     :title="sidebarCollapsed ? $t('New Update') : null"
                 >
@@ -106,7 +106,7 @@
         <!-- Mobile header -->
         <header v-else-if="$root.isMobile" class="ui-mobile-header">
             <router-link to="/dashboard" class="ui-sidebar__brand">
-                <object class="ui-sidebar__logo" width="24" height="24" data="/icon.svg" />
+                <img class="ui-sidebar__logo" width="24" height="24" src="/icon.svg" alt="" />
                 <span>{{ $t("Status Board") }}</span>
             </router-link>
         </header>
