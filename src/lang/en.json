@@ -1645,5 +1645,7 @@
     "Open source": "Open source",
     "Expand": "Expand",
     "Collapse": "Collapse",
-    "Back": "Back"
+    "Back": "Back",
+    "Show password": "Show password",
+    "Hide password": "Hide password"
 }

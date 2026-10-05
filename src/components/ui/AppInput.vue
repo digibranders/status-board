@@ -7,7 +7,7 @@
         <div
             class="ui-field__control-wrap"
             :class="{
-                'ui-field__control-wrap--affixed': !!$slots.prefix || !!$slots.suffix,
+                'ui-field__control-wrap--affixed': !!$slots.prefix || hasSuffix(),
                 'ui-field__control-wrap--error': !!error,
             }"
         >
@@ -19,8 +19,8 @@
                 :id="inputId"
                 ref="input"
                 class="ui-field__control"
-                :class="{ 'ui-field__control--error': !!error, 'has-prefix': !!$slots.prefix, 'has-suffix': !!$slots.suffix }"
-                :type="type"
+                :class="{ 'ui-field__control--error': !!error, 'has-prefix': !!$slots.prefix, 'has-suffix': hasSuffix() }"
+                :type="inputType()"
                 :placeholder="placeholder"
                 :disabled="disabled"
                 :required="required"
@@ -35,8 +35,20 @@
                 :autocomplete="autocomplete"
                 @input="$emit('update:modelValue', type === 'number' ? $event.target.valueAsNumber : $event.target.value)"
             >
-            <span v-if="$slots.suffix" class="ui-field__affix ui-field__affix--suffix">
-                <slot name="suffix" />
+            <span v-if="hasSuffix()" class="ui-field__affix ui-field__affix--suffix">
+                <slot name="suffix">
+                    <button
+                        type="button"
+                        class="ui-field__toggle"
+                        :aria-label="revealed ? $t('Hide password') : $t('Show password')"
+                        :aria-pressed="revealed"
+                        :title="revealed ? $t('Hide password') : $t('Show password')"
+                        @mousedown.prevent
+                        @click="revealed = !revealed"
+                    >
+                        <font-awesome-icon :icon="revealed ? 'eye-slash' : 'eye'" />
+                    </button>
+                </slot>
             </span>
         </div>
         <p v-if="error" class="ui-field__error">
@@ -83,6 +95,8 @@ export default {
     data() {
         return {
             id: `ui-input-${uid++}`,
+            /** Whether a password field is currently shown as plain text */
+            revealed: false,
         };
     },
     computed: {
@@ -91,6 +105,26 @@ export default {
         },
     },
     methods: {
+        /**
+         * Password fields get a built-in show/hide toggle, unless the parent supplies its own suffix
+         * (HiddenInput does).
+         * @returns {boolean} True if the built-in toggle should be rendered
+         */
+        showToggle() {
+            return this.type === "password" && !this.$slots.suffix;
+        },
+        /**
+         * @returns {boolean} True if anything is rendered after the input
+         */
+        hasSuffix() {
+            return !!this.$slots.suffix || this.showToggle();
+        },
+        /**
+         * @returns {string} The type to put on the native input
+         */
+        inputType() {
+            return this.showToggle() && this.revealed ? "text" : this.type;
+        },
         focus() {
             this.$refs.input.focus();
         },
@@ -195,6 +229,28 @@ export default {
     align-items: center;
     color: var(--text-tertiary);
     font-size: 0.8125rem;
+}
+
+.ui-field__toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.25rem;
+    background: none;
+    border: 0;
+    border-radius: var(--radius-control);
+    color: var(--text-tertiary);
+    cursor: pointer;
+    transition: color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ui-field__toggle:hover {
+    color: var(--text-primary);
+}
+
+.ui-field__toggle:focus-visible {
+    outline: 2px solid var(--color-accent-500);
+    outline-offset: 1px;
 }
 
 .ui-field__affix--prefix { padding-left: 0.75rem; }
