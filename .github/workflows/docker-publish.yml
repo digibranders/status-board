@@ -1,13 +1,13 @@
 name: Docker Publish
 
 # Builds the Status Board image (and its runtime base image) and pushes them to GitHub Container Registry.
-#   master   -> ghcr.io/digibranders/status-board:edge
+#   main     -> ghcr.io/digibranders/status-board:edge
 #   v* tags  -> ghcr.io/digibranders/status-board:<version> and :latest
 # After the first run, set the package visibility under the repository's "Packages" if the image should be public.
 
 on:
   push:
-    branches: [master]
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
 

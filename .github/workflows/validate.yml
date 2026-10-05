@@ -2,12 +2,12 @@ name: validate
 on:
   push:
     branches:
-      - master
+      - main
+      - development
   pull_request:
     branches:
-      - master
-      - 1.23.X
-      - 3.0.X
+      - main
+      - development
   workflow_dispatch:
 permissions: {}
 

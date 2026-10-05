@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [master, 1.23.X, 3.0.X]
+    branches: [main, development]
   pull_request:
 permissions: {}
 
