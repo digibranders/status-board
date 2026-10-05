@@ -4,7 +4,7 @@
             {{ $root.connectionErrorMsg }}
             <span v-if="$root.showReverseProxyGuide">
                 {{ $t("Using a Reverse Proxy?") }}
-                <a href="https://github.com/louislam/uptime-kuma/wiki/Reverse-Proxy" target="_blank">
+                <a href="https://github.com/digibranders/status-board/blob/master/docs/reverse-proxy.md" target="_blank">
                     {{ $t("Check how to config it for WebSocket") }}
                 </a>
             </span>
@@ -18,7 +18,7 @@
         >
             <div class="ui-sidebar__brand-row">
                 <router-link to="/dashboard" class="ui-sidebar__brand">
-                    <object class="ui-sidebar__logo" width="26" height="26" data="/icon.svg" />
+                    <img class="ui-sidebar__logo" width="26" height="26" src="/icon.svg" alt="" />
                     <span class="ui-sidebar__brand-text">{{ $t("Status Board") }}</span>
                 </router-link>
                 <button
@@ -73,7 +73,7 @@
                 <a
                     v-if="hasNewVersion"
                     target="_blank"
-                    href="https://github.com/louislam/uptime-kuma/releases"
+                    href="https://github.com/digibranders/status-board/releases"
                     class="ui-sidebar__update"
                     :title="sidebarCollapsed ? $t('New Update') : null"
                 >
@@ -106,7 +106,7 @@
         <!-- Mobile header -->
         <header v-else-if="$root.isMobile" class="ui-mobile-header">
             <router-link to="/dashboard" class="ui-sidebar__brand">
-                <object class="ui-sidebar__logo" width="24" height="24" data="/icon.svg" />
+                <img class="ui-sidebar__logo" width="24" height="24" src="/icon.svg" alt="" />
                 <span>{{ $t("Status Board") }}</span>
             </router-link>
         </header>
@@ -234,7 +234,7 @@ export default {
          * @returns {void}
          */
         openHelp() {
-            window.open("https://github.com/louislam/uptime-kuma/wiki", "_blank");
+            window.open("https://github.com/digibranders/status-board/tree/master/docs", "_blank");
         },
     },
 };

@@ -1,7 +1,7 @@
 ---
 name: ❓ Ask for help
 description: |
-  Submit any question related to Uptime Kuma
+  Submit any question related to Status Board
 #title: "[Help]"
 labels: ["help"]
 body:
@@ -16,10 +16,10 @@ body:
       label: ⚠️ Please verify that your question has not already been reported
       description: |
         To avoid duplicate reports, please search for any existing issues before submitting a new one.
-        You can find the list of existing issues **[HERE](https://github.com/louislam/uptime-kuma/issues?q=is%3Aissue%20sort%3Acreated-desc%20)**.
+        You can find the list of existing issues **[HERE](https://github.com/digibranders/status-board/issues?q=is%3Aissue%20sort%3Acreated-desc%20)**.
       options:
         - label: |
-            I have searched the [existing issues](https://github.com/louislam/uptime-kuma/issues?q=is%3Aissue%20sort%3Acreated-desc%20) and found no similar reports.
+            I have searched the [existing issues](https://github.com/digibranders/status-board/issues?q=is%3Aissue%20sort%3Acreated-desc%20) and found no similar reports.
           required: true
 
   - type: checkboxes
@@ -28,10 +28,10 @@ body:
       label: 🛡️ Security Policy
       description: |
         Please review and acknowledge the Security Policy before reporting any security-related issues or bugs.
-        You can find the full Security Policy **[HERE](https://github.com/louislam/uptime-kuma/security/policy)**.
+        You can find the full Security Policy **[HERE](https://github.com/digibranders/status-board/security/policy)**.
       options:
         - label: |
-            I have read and agree to Uptime Kuma's [Security Policy](https://github.com/louislam/uptime-kuma/security/policy).
+            I have read and agree to Status Board's [Security Policy](https://github.com/digibranders/status-board/security/policy).
           required: true
 
   - type: textarea
@@ -117,7 +117,7 @@ body:
             - macOS: APFS/ HFS+
             - Windows: NTFS/ReFS
           - **Storage Medium**: HDD/eMMC/SSD/NVMe
-        - **Uptime Kuma Setup**:
+        - **Status Board Setup**:
           - Number of monitors: `X`
     validations:
       required: true

@@ -67,11 +67,11 @@ import HiddenInput from "../HiddenInput.vue";
 import TemplatedTextarea from "../TemplatedTextarea.vue";
 
 export default {
-    inject: [ "notificationForm" ],
     components: {
         HiddenInput,
         TemplatedTextarea,
     },
+    inject: [ "notificationForm" ],
     mounted() {
         this.notificationForm.notification.maxApiUrl ||= "https://platform-api.max.ru";
         this.notificationForm.notification.maxTemplateFormat ||= "plain";

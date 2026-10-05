@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, restoreSqliteSnapshot, screenshot } from "../util-test";
+import { login, restoreSqliteSnapshot, screenshot, selectOption } from "../util-test";
 
 /**
  * Selects the monitor type from the dropdown.
@@ -10,10 +10,11 @@ import { login, restoreSqliteSnapshot, screenshot } from "../util-test";
 async function selectMonitorType(page, monitorType = "dns") {
     const monitorTypeSelect = page.getByTestId("monitor-type-select");
     await expect(monitorTypeSelect).toBeVisible();
-    await monitorTypeSelect.selectOption(monitorType);
+    await selectOption(page, "monitor-type-select", monitorType);
 
-    const selectedValue = await monitorTypeSelect.evaluate((select) => select.value);
-    expect(selectedValue).toBe(monitorType);
+    // The dropdown closes after choosing and the trigger shows the chosen type
+    await expect(monitorTypeSelect).toHaveAttribute("data-state", "closed");
+    await expect(page.locator(`[data-testid="monitor-type-select"] [data-placeholder]`)).toHaveCount(0);
 }
 
 test.describe("Monitor Form", () => {
@@ -57,7 +58,7 @@ test.describe("Monitor Form", () => {
 
         const resolveTypeSelect = page.getByTestId("resolve-type-select");
         await resolveTypeSelect.click();
-        await resolveTypeSelect.getByRole("option", { name: "NS" }).click();
+        await page.getByRole("option", { name: "NS" }).click();
 
         await page.getByTestId("add-condition-button").click();
         expect(await page.getByTestId("condition").count()).toEqual(1); // 1 explicitly added
@@ -66,7 +67,8 @@ test.describe("Monitor Form", () => {
         expect(await page.getByTestId("condition").count()).toEqual(2); // 2 explicitly added
 
         await page.getByTestId("condition-value").nth(0).fill("carl.ns.cloudflare.com");
-        await page.getByTestId("condition-and-or").nth(0).selectOption("or");
+        await page.getByTestId("condition-and-or").nth(0).click();
+        await page.locator(`[role="option"][data-value="or"]`).click();
         await page.getByTestId("condition-value").nth(1).fill("jean.ns.cloudflare.com");
 
         await screenshot(testInfo, page);
@@ -90,7 +92,7 @@ test.describe("Monitor Form", () => {
 
         const resolveTypeSelect = page.getByTestId("resolve-type-select");
         await resolveTypeSelect.click();
-        await resolveTypeSelect.getByRole("option", { name: "NS" }).click();
+        await page.getByRole("option", { name: "NS" }).click();
 
         await page.getByTestId("add-condition-button").click();
         expect(await page.getByTestId("condition").count()).toEqual(1); // 1 explicitly added

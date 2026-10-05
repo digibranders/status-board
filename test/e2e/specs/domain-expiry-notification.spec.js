@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, restoreSqliteSnapshot, screenshot } from "../util-test";
+import { login, restoreSqliteSnapshot, screenshot, selectOption } from "../util-test";
 
 test.describe("Domain Expiry Notification", () => {
     test.beforeEach(async ({ page }) => {
@@ -10,8 +10,7 @@ test.describe("Domain Expiry Notification", () => {
         await page.goto("./add");
         await login(page);
 
-        const monitorTypeSelect = page.getByTestId("monitor-type-select");
-        await monitorTypeSelect.selectOption("http");
+        await selectOption(page, "monitor-type-select", "http");
 
         await page.getByTestId("url-input").fill("https://example.com");
 

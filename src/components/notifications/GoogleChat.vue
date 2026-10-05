@@ -55,11 +55,11 @@
 import TemplatedTextarea from "../TemplatedTextarea.vue";
 
 export default {
-    inject: [ "notificationForm" ],
     name: "GoogleChat",
     components: {
         TemplatedTextarea,
     },
+    inject: [ "notificationForm" ],
     computed: {
         googleChatTemplatePlaceholder() {
             return this.$t("Example:", [

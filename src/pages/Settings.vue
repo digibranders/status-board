@@ -371,6 +371,7 @@ export default {
 
 .ui-settings__content-body {
     padding: 1.25rem;
+    font-size: 0.875rem;
 }
 
 @media (max-width: 991px) {

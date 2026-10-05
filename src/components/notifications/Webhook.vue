@@ -77,10 +77,10 @@
 import TemplatedTextarea from "../TemplatedTextarea.vue";
 
 export default {
-    inject: [ "notificationForm" ],
     components: {
         TemplatedTextarea,
     },
+    inject: [ "notificationForm" ],
     data() {
         return {
             showAdditionalHeadersField: this.notificationForm.notification.webhookAdditionalHeaders != null,

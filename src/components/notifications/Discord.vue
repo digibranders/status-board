@@ -119,10 +119,10 @@
 import TemplatedTextarea from "../TemplatedTextarea.vue";
 
 export default {
-    inject: [ "notificationForm" ],
     components: {
         TemplatedTextarea,
     },
+    inject: [ "notificationForm" ],
     mounted() {
         if (!this.notificationForm.notification.discordChannelType) {
             this.notificationForm.notification.discordChannelType = "channel";

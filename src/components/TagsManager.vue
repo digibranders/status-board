@@ -365,7 +365,7 @@ export default {
             if (option.color) {
                 return "white";
             } else {
-                return this.$root.theme === "light" ? "var(--bs-body-color)" : "inherit";
+                return this.$root.theme === "light" ? "var(--text-primary)" : "inherit";
             }
         },
         /**

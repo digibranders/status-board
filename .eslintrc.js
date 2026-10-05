@@ -98,6 +98,22 @@ module.exports = {
         "jsdoc/require-param-description": "warn",
     },
     overrides: [
+        // Design-system primitives: optional props are intentionally undefined by default, and the styles of
+        // popper/portal content must be global because it renders outside of the component root
+        {
+            files: ["src/components/ui/**/*.vue", "src/components/PingChart.vue"],
+            rules: {
+                "vue/require-default-prop": "off",
+                "vue-scoped-css/enforce-style-type": "off",
+            },
+        },
+        // Active classes are applied dynamically by <router-link active-class="...">, which the linter cannot see
+        {
+            files: ["src/layouts/Layout.vue", "src/pages/Settings.vue", "src/components/PublicGroupList.vue", "src/components/settings/General.vue"],
+            rules: {
+                "vue-scoped-css/no-unused-selector": "off",
+            },
+        },
         // Override for TypeScript
         {
             files: ["**/*.ts"],

@@ -109,6 +109,11 @@ body {
     color: var(--text-tertiary);
 }
 
+.form-text a {
+    color: var(--color-accent-500);
+    text-decoration: underline;
+}
+
 .form-label {
     display: block;
     margin-bottom: 0.375rem;

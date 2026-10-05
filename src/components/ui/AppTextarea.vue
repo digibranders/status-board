@@ -1,11 +1,12 @@
 <template>
-    <div class="ui-field">
-        <label v-if="label" :for="id" class="ui-field__label">
+    <div class="ui-field" v-bind="rootAttrs">
+        <label v-if="label" :for="inputId" class="ui-field__label">
             {{ label }}
             <span v-if="required" class="ui-field__required">*</span>
         </label>
         <textarea
-            :id="id"
+            v-bind="controlAttrs"
+            :id="inputId"
             ref="textarea"
             class="ui-field__control ui-field__control--textarea"
             :class="{ 'ui-field__control--error': !!error }"
@@ -28,10 +29,12 @@
 </template>
 
 <script>
+import forwardAttrs from "./forward-attrs";
 let uid = 0;
 
 export default {
     name: "AppTextarea",
+    mixins: [ forwardAttrs ],
     props: {
         modelValue: {
             type: String,
@@ -55,6 +58,11 @@ export default {
         return {
             id: `ui-textarea-${uid++}`,
         };
+    },
+    computed: {
+        inputId() {
+            return this.$attrs.id || this.id;
+        },
     },
     methods: {
         focus() {

@@ -41,7 +41,9 @@ export default defineConfig({
         trace: "on-first-retry",
 
         launchOptions: {
-            args: ["--start-minimized"],
+            args: ["--start-minimized", ...(process.env.PLAYWRIGHT_NO_SANDBOX ? ["--no-sandbox"] : [])],
+            // Use an already installed Chromium instead of the one Playwright downloads
+            executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
         },
     },
 

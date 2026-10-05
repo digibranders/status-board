@@ -1,6 +1,6 @@
 <template>
     <transition name="slide-fade" appear>
-        <div>
+        <div class="ui-edit-monitor">
             <h1 class="mb-3">{{ pageName }}</h1>
             <form @submit.prevent="submit">
                 <div class="shadow-box shadow-box-with-fixed-bottom-bar">
@@ -2823,6 +2823,7 @@ export default {
             },
             domainExpiryUnsupportedReason: null,
             checkDomainDebounce: null,
+            unmounted: false,
             acceptedStatusCodeOptions: [],
             acceptedWebsocketCodeOptions: [],
             dnsresolvetypeOptions: [],
@@ -3404,6 +3405,11 @@ message HealthCheckResponse {
             }
         },
     },
+    beforeUnmount() {
+        // The domain check is debounced and answered asynchronously, so it must not outlive the page
+        this.unmounted = true;
+        clearTimeout(this.checkDomainDebounce);
+    },
     mounted() {
         this.init();
 
@@ -3979,7 +3985,6 @@ message HealthCheckResponse {
         // Check Domain
         // Do nothing if not checked
         checkDomain() {
-            console.log("checkDomain called");
             if (this.checkDomainDebounce != null) {
                 clearTimeout(this.checkDomainDebounce);
             }
@@ -3999,7 +4004,10 @@ message HealthCheckResponse {
                 };
 
                 this.$root.getSocket().emit("checkDomain", data, (res) => {
-                    console.log(data);
+                    if (this.unmounted) {
+                        return;
+                    }
+
                     if (!res.ok) {
                         this.domainExpiryUnsupportedReason = res.msgi18n ? this.$t(res.msg, res.meta) : res.msg;
                     } else {
@@ -4013,6 +4021,25 @@ message HealthCheckResponse {
 </script>
 
 <style scoped>
+.ui-edit-monitor h1 {
+    margin: 0 0 1rem;
+    font-size: 1.375rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.ui-edit-monitor h2 {
+    font-size: 1.0625rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.ui-edit-monitor h4 {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
 .ui-monitor-form__row {
     display: flex;
     flex-wrap: wrap;

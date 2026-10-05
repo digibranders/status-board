@@ -68,11 +68,11 @@ import HiddenInput from "../HiddenInput.vue";
 import TemplatedTextarea from "../TemplatedTextarea.vue";
 
 export default {
-    inject: [ "notificationForm" ],
     components: {
         HiddenInput,
         TemplatedTextarea,
     },
+    inject: [ "notificationForm" ],
     computed: {
         customMessagePlaceholder() {
             return this.$t("Example:", [`[{{ name }}] [{{ status }}]\n{{ msg }}`]);

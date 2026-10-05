@@ -52,10 +52,10 @@ import Confirm from "../../components/Confirm.vue";
 import { log } from "../../util.ts";
 
 export default {
-    inject: [ "settingsPage" ],
     components: {
         Confirm,
     },
+    inject: [ "settingsPage" ],
 
     data() {
         return {

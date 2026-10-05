@@ -142,11 +142,11 @@ import NotificationDialog from "../../components/NotificationDialog.vue";
 import ActionInput from "../ActionInput.vue";
 
 export default {
-    inject: [ "settingsPage" ],
     components: {
         NotificationDialog,
         ActionInput,
     },
+    inject: [ "settingsPage" ],
 
     data() {
         return {

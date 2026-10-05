@@ -1,5 +1,5 @@
 /*
- * Uptime Kuma Server
+ * Status Board Server
  * node "server/server.js"
  * DO NOT require("./server") in other modules, it likely creates circular dependency!
  */
@@ -10,7 +10,7 @@ import { betterAuthSocketHandler } from "./socket-handlers/better-auth-socket-ha
 import { loadEnvFile } from "node:process";
 import * as fs from "node:fs";
 
-console.log("Welcome to Uptime Kuma");
+console.log("Welcome to Status Board");
 
 // As the log function need to use dayjs, it should be very top
 const dayjs = require("dayjs");
@@ -37,7 +37,7 @@ const requiredNodeVersionsComma = requiredNodeVersions
     .map((version) => version.trim())
     .join(", ");
 
-// Exit Uptime Kuma immediately if the Node.js version is banned
+// Exit Status Board immediately if the Node.js version is banned
 if (semver.satisfies(nodeVersion, bannedNodeVersions)) {
     console.error(
         "\x1b[31m%s\x1b[0m",
@@ -96,7 +96,7 @@ if (isDev || process.env.UPTIME_KUMA_DEBUG_INSPECTOR === "1") {
 }
 
 const checkVersion = require("./check-version");
-log.info("server", "Uptime Kuma Version:", checkVersion.version);
+log.info("server", "Status Board Version:", checkVersion.version);
 
 log.info("server", "Loading modules");
 
@@ -198,9 +198,25 @@ app.use(express.json());
 
 // Global Middleware
 app.use(function (req, res, next) {
+    // A full script/style CSP is not possible: status pages may inject custom analytics scripts and CSS.
+    // These directives are the subset that is safe for every page.
+    const csp = ["base-uri 'self'", "object-src 'none'", "form-action 'self'"];
+
     if (!disableFrameSameOrigin) {
         res.setHeader("X-Frame-Options", "SAMEORIGIN");
+        csp.push("frame-ancestors 'self'");
     }
+
+    res.setHeader("Content-Security-Policy", csp.join("; "));
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+
+    // Only meaningful (and only honoured by browsers) over HTTPS, e.g. behind a TLS-terminating reverse proxy
+    if (req.secure || req.headers["x-forwarded-proto"] === "https") {
+        res.setHeader("Strict-Transport-Security", "max-age=15552000");
+    }
+
     res.removeHeader("X-Powered-By");
     next();
 });
@@ -345,7 +361,7 @@ app.use(function (req, res, next) {
     app.use("/upload", express.static(Database.uploadDir));
 
     app.get("/.well-known/change-password", async (_, response) => {
-        response.redirect("https://github.com/louislam/uptime-kuma/wiki/Reset-Password-via-CLI");
+        response.redirect("/settings/security");
     });
 
     // API Router
@@ -1629,7 +1645,7 @@ gracefulShutdown(server.httpServer, {
 let unexpectedErrorHandler = (error, promise) => {
     console.trace(error);
     UptimeKumaServer.errorLog(error, false);
-    console.error("If you keep encountering errors, please report to https://github.com/louislam/uptime-kuma/issues");
+    console.error("If you keep encountering errors, please report to https://github.com/digibranders/status-board/issues");
 };
 process.addListener("unhandledRejection", unexpectedErrorHandler);
 process.addListener("uncaughtException", unexpectedErrorHandler);

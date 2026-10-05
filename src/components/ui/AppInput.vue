@@ -1,15 +1,22 @@
 <template>
-    <div class="ui-field">
-        <label v-if="label" :for="id" class="ui-field__label">
+    <div class="ui-field" v-bind="rootAttrs">
+        <label v-if="label" :for="inputId" class="ui-field__label">
             {{ label }}
             <span v-if="required" class="ui-field__required">*</span>
         </label>
-        <div class="ui-field__control-wrap">
+        <div
+            class="ui-field__control-wrap"
+            :class="{
+                'ui-field__control-wrap--affixed': !!$slots.prefix || !!$slots.suffix,
+                'ui-field__control-wrap--error': !!error,
+            }"
+        >
             <span v-if="$slots.prefix" class="ui-field__affix ui-field__affix--prefix">
                 <slot name="prefix" />
             </span>
             <input
-                :id="id"
+                v-bind="controlAttrs"
+                :id="inputId"
                 ref="input"
                 class="ui-field__control"
                 :class="{ 'ui-field__control--error': !!error, 'has-prefix': !!$slots.prefix, 'has-suffix': !!$slots.suffix }"
@@ -42,10 +49,12 @@
 </template>
 
 <script>
+import forwardAttrs from "./forward-attrs";
 let uid = 0;
 
 export default {
     name: "AppInput",
+    mixins: [ forwardAttrs ],
     props: {
         modelValue: {
             type: [ String, Number ],
@@ -75,6 +84,11 @@ export default {
         return {
             id: `ui-input-${uid++}`,
         };
+    },
+    computed: {
+        inputId() {
+            return this.$attrs.id || this.id;
+        },
     },
     methods: {
         focus() {
@@ -119,8 +133,38 @@ export default {
     transition: border-color 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.ui-field__control.has-prefix { padding-left: 2.25rem; }
-.ui-field__control.has-suffix { padding-right: 2.25rem; }
+/*
+ * With a prefix/suffix the wrapper draws the field chrome and the affixes sit in
+ * the flex flow, so text affixes of any width never overlap the typed value.
+ */
+.ui-field__control-wrap--affixed {
+    background-color: var(--surface-raised);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-control);
+    transition: border-color 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ui-field__control-wrap--affixed:focus-within {
+    border-color: var(--color-accent-500);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-500) 20%, transparent);
+}
+
+.ui-field__control-wrap--affixed.ui-field__control-wrap--error {
+    border-color: var(--color-down);
+}
+
+.ui-field__control-wrap--affixed.ui-field__control-wrap--error:focus-within {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-down) 20%, transparent);
+}
+
+.ui-field__control-wrap--affixed .ui-field__control {
+    flex: 1;
+    min-width: 0;
+    background-color: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
 
 .ui-field__control::placeholder {
     color: var(--text-tertiary);
@@ -146,15 +190,15 @@ export default {
 }
 
 .ui-field__affix {
-    position: absolute;
     display: flex;
+    flex-shrink: 0;
     align-items: center;
     color: var(--text-tertiary);
     font-size: 0.8125rem;
 }
 
-.ui-field__affix--prefix { left: 0.75rem; }
-.ui-field__affix--suffix { right: 0.75rem; }
+.ui-field__affix--prefix { padding-left: 0.75rem; }
+.ui-field__affix--suffix { padding-right: 0.75rem; }
 
 .ui-field__error {
     font-size: 0.75rem;

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, restoreSqliteSnapshot, screenshot } from "../util-test";
+import { login, restoreSqliteSnapshot, screenshot, selectOption } from "../util-test";
 
 test.describe("Status Page", () => {
     test.beforeEach(async ({ page }) => {
@@ -39,7 +39,7 @@ test.describe("Status Page", () => {
         await page.goto("./add");
         await login(page);
         await expect(page.getByTestId("monitor-type-select")).toBeVisible();
-        await page.getByTestId("monitor-type-select").selectOption("http");
+        await selectOption(page, "monitor-type-select", "http");
         await page.getByTestId("friendly-name-input").fill(monitorName);
         await page.getByTestId("url-input").fill(monitorUrl);
 
@@ -47,8 +47,8 @@ test.describe("Status Page", () => {
         await page.getByTestId("add-tag-button").click();
         await page.getByTestId("tag-name-input").fill(tagName);
         await page.getByTestId("tag-value-input").fill(tagValue);
-        await page.getByTestId("tag-color-select").click(); // Vue-Multiselect component
-        await page.getByTestId("tag-color-select").getByRole("option", { name: "Orange" }).click();
+        await page.getByTestId("tag-color-select").click();
+        await page.getByRole("option", { name: "Orange" }).click();
 
         // Add another tag instead of submitting directly
         await page.getByRole("button", { name: "Add Another Tag" }).click();
@@ -57,7 +57,7 @@ test.describe("Status Page", () => {
         await page.getByTestId("tag-name-input").fill(tagName2);
         await page.getByTestId("tag-value-input").fill(tagValue2);
         await page.getByTestId("tag-color-select").click();
-        await page.getByTestId("tag-color-select").getByRole("option", { name: "Blue" }).click();
+        await page.getByRole("option", { name: "Blue" }).click();
 
         // Submit both tags
         await page.getByTestId("add-tags-final-button").click();
@@ -78,11 +78,11 @@ test.describe("Status Page", () => {
         await page.getByTestId("description-input").fill(descriptionText);
         await page.getByTestId("footer-text-input").fill(footerText);
         await page.getByTestId("refresh-interval-input").fill(String(refreshInterval));
-        await page.getByTestId("theme-select").selectOption(theme);
+        await selectOption(page, "theme-select", theme);
         await page.getByTestId("show-tags-checkbox").uncheck();
         await page.getByTestId("show-powered-by-checkbox").uncheck();
         await page.getByTestId("show-certificate-expiry-checkbox").uncheck();
-        await page.getByTestId("analytics-type-select").selectOption("google");
+        await selectOption(page, "analytics-type-select", "google");
         await page.getByTestId("analytics-id-input").fill(googleAnalyticsId);
         await page.getByTestId("custom-css-input").getByTestId("textarea").fill(customCss); // Prism
 
@@ -99,8 +99,8 @@ test.describe("Status Page", () => {
         await page.getByTestId("group-name").fill(groupName);
 
         // Add the monitor
-        await page.getByTestId("monitor-select").click(); // Vue-Multiselect component
-        await page.getByTestId("monitor-select").getByRole("option", { name: monitorName }).click();
+        await page.getByTestId("monitor-select").click();
+        await page.getByRole("option", { name: monitorName }).click();
         await expect(page.getByTestId("monitor")).toHaveCount(1);
         await expect(page.getByTestId("monitor-name")).toContainText(monitorName);
         await expect(page.getByTestId("monitor-name")).not.toHaveAttribute("href");
@@ -143,8 +143,10 @@ test.describe("Status Page", () => {
         );
         expect(await page.locator("head").innerHTML()).toContain(googleAnalyticsId);
 
-        const backgroundColor = await page.evaluate(() => window.getComputedStyle(document.body).backgroundColor);
-        expect(backgroundColor).toEqual("rgb(0, 128, 128)");
+        // The custom CSS is applied once the saved status page has been loaded
+        await expect
+            .poll(() => page.evaluate(() => window.getComputedStyle(document.body).backgroundColor), { timeout: 10000 })
+            .toEqual("rgb(0, 128, 128)");
 
         await screenshot(testInfo, page);
         expect(await page.locator("head").innerHTML()).toContain(googleAnalyticsId);
@@ -158,7 +160,7 @@ test.describe("Status Page", () => {
         await screenshot(testInfo, page);
 
         // Fill in umami analytics after editing
-        await page.getByTestId("analytics-type-select").selectOption("umami");
+        await selectOption(page, "analytics-type-select", "umami");
         await page.getByTestId("analytics-script-url-input").fill(umamiAnalyticsScriptUrl);
         await page.getByTestId("analytics-id-input").fill(umamiAnalyticsWebsiteId);
         await page.getByTestId("save-button").click();
@@ -172,12 +174,16 @@ test.describe("Status Page", () => {
 
         await screenshot(testInfo, page);
 
+        // The analytics script is injected asynchronously after saving
+        await page.waitForFunction((scriptUrl) => document.head.innerHTML.includes(scriptUrl), umamiAnalyticsScriptUrl, {
+            timeout: 5000,
+        });
         expect(await page.locator("head").innerHTML()).toContain(umamiAnalyticsScriptUrl);
         expect(await page.locator("head").innerHTML()).toContain(umamiAnalyticsWebsiteId);
 
         await page.getByTestId("edit-button").click();
         // Fill in plausible analytics after editing
-        await page.getByTestId("analytics-type-select").selectOption("plausible");
+        await selectOption(page, "analytics-type-select", "plausible");
         await page.getByTestId("analytics-script-url-input").fill(plausibleAnalyticsScriptUrl);
         await page.getByTestId("analytics-id-input").fill(plausibleAnalyticsDomainsUrls);
         await page.getByTestId("save-button").click();
@@ -194,7 +200,7 @@ test.describe("Status Page", () => {
 
         await page.getByTestId("edit-button").click();
         // Fill in matomo analytics after editing
-        await page.getByTestId("analytics-type-select").selectOption("matomo");
+        await selectOption(page, "analytics-type-select", "matomo");
         await page.getByTestId("analytics-script-url-input").fill(matomoUrl);
         await page.getByTestId("analytics-id-input").fill(matomoSiteId);
         await page.getByTestId("save-button").click();
@@ -226,7 +232,7 @@ test.describe("Status Page", () => {
 
         // Create first monitor with script tag payload
         await expect(page.getByTestId("monitor-type-select")).toBeVisible();
-        await page.getByTestId("monitor-type-select").selectOption("http");
+        await selectOption(page, "monitor-type-select", "http");
         await page.getByTestId("friendly-name-input").fill(maliciousMonitorName1);
         await page.getByTestId("url-input").fill("https://malicious1.example.com");
         await page.getByTestId("save-button").click();
@@ -234,7 +240,7 @@ test.describe("Status Page", () => {
 
         // Create second monitor with title breakout payload
         await page.goto("./add");
-        await page.getByTestId("monitor-type-select").selectOption("http");
+        await selectOption(page, "monitor-type-select", "http");
         await page.getByTestId("friendly-name-input").fill(maliciousMonitorName2);
         await page.getByTestId("url-input").fill("https://malicious2.example.com");
         await page.getByTestId("save-button").click();
@@ -242,7 +248,7 @@ test.describe("Status Page", () => {
 
         // Create third monitor with normal name
         await page.goto("./add");
-        await page.getByTestId("monitor-type-select").selectOption("http");
+        await selectOption(page, "monitor-type-select", "http");
         await page.getByTestId("friendly-name-input").fill(normalMonitorName);
         await page.getByTestId("url-input").fill("https://normal.example.com");
         await page.getByTestId("save-button").click();
@@ -261,11 +267,11 @@ test.describe("Status Page", () => {
 
         // Add all three monitors
         await page.getByTestId("monitor-select").click();
-        await page.getByTestId("monitor-select").getByRole("option", { name: maliciousMonitorName1 }).click();
+        await page.getByRole("option", { name: maliciousMonitorName1 }).click();
         await page.getByTestId("monitor-select").click();
-        await page.getByTestId("monitor-select").getByRole("option", { name: maliciousMonitorName2 }).click();
+        await page.getByRole("option", { name: maliciousMonitorName2 }).click();
         await page.getByTestId("monitor-select").click();
-        await page.getByTestId("monitor-select").getByRole("option", { name: normalMonitorName }).click();
+        await page.getByRole("option", { name: normalMonitorName }).click();
 
         await page.getByTestId("save-button").click();
         await expect(page.getByTestId("edit-sidebar")).toHaveCount(0);

@@ -60,7 +60,7 @@
 
 <script>
 import { checkFetch } from "../util";
-import { authClient, baseURL, login } from "../auth-client";
+import { baseURL, login } from "../auth-client";
 import AuthSplitLayout from "../components/AuthSplitLayout.vue";
 
 export default {

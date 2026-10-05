@@ -7,7 +7,7 @@
         <i18n-t keypath="Badge Link Generator Helptext" tag="p" class="ui-badge-gen__helptext">
             <template #documentation>
                 <a
-                    href="https://github.com/louislam/uptime-kuma/wiki/Badge"
+                    href="https://github.com/digibranders/status-board/blob/master/docs/badges.md"
                     target="_blank"
                     rel="noopener noreferrer"
                 >

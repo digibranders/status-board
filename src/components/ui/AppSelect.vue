@@ -1,8 +1,8 @@
 <template>
-    <div class="ui-field">
+    <div class="ui-field" v-bind="rootAttrs">
         <label v-if="label" class="ui-field__label">{{ label }}</label>
         <SelectRoot :model-value="modelValue" @update:model-value="$emit('update:modelValue', $event)">
-            <SelectTrigger class="ui-select__trigger" :disabled="disabled">
+            <SelectTrigger v-bind="controlAttrs" class="ui-select__trigger" :disabled="disabled">
                 <SelectValue :placeholder="placeholder" />
                 <font-awesome-icon icon="chevron-down" class="ui-select__chevron" />
             </SelectTrigger>
@@ -16,7 +16,7 @@
                             <div v-if="opt.group" class="ui-select__group-label">
                                 {{ opt.group }}
                             </div>
-                            <SelectItem :value="opt.value" class="ui-select__item" :disabled="opt.disabled">
+                            <SelectItem :value="opt.value" :data-value="opt.value" class="ui-select__item" :disabled="opt.disabled">
                                 <SelectItemText>{{ opt.label }}</SelectItemText>
                                 <SelectItemIndicator class="ui-select__indicator">
                                     <font-awesome-icon icon="check" />
@@ -34,6 +34,7 @@
 </template>
 
 <script>
+import forwardAttrs from "./forward-attrs";
 import {
     SelectRoot, SelectTrigger, SelectValue, SelectPortal, SelectContent,
     SelectViewport, SelectItem, SelectItemText, SelectItemIndicator,
@@ -52,6 +53,7 @@ export default {
         SelectViewport, SelectItem, SelectItemText, SelectItemIndicator,
         SelectScrollUpButton, SelectScrollDownButton,
     },
+    mixins: [ forwardAttrs ],
     props: {
         modelValue: {
             type: [ String, Number, Boolean, null ],

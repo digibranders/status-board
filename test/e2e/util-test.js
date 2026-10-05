@@ -60,3 +60,16 @@ export async function takeSqliteSnapshot(page = null) {
 export async function restoreSqliteSnapshot() {
     return fetch(`${serverUrl}/_e2e/restore-sqlite-snapshot`);
 }
+
+/**
+ * Choose an option of a custom select (AppSelect). The test id is on the trigger button,
+ * and options are identified by their value.
+ * @param {Page} page Page
+ * @param {string} testId data-testid of the select
+ * @param {string} value Value of the option to choose
+ * @returns {Promise<void>}
+ */
+export async function selectOption(page, testId, value) {
+    await page.getByTestId(testId).click();
+    await page.locator(`[role="option"][data-value="${value}"]`).click();
+}

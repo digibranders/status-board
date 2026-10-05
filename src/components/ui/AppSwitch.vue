@@ -1,6 +1,7 @@
 <template>
-    <label class="ui-switch-row">
+    <label class="ui-switch-row" v-bind="rootAttrs">
         <SwitchRoot
+            v-bind="controlAttrs"
             class="ui-switch"
             :model-value="modelValue"
             :disabled="disabled"
@@ -13,11 +14,13 @@
 </template>
 
 <script>
+import forwardAttrs from "./forward-attrs";
 import { SwitchRoot, SwitchThumb } from "reka-ui";
 
 export default {
     name: "AppSwitch",
     components: { SwitchRoot, SwitchThumb },
+    mixins: [ forwardAttrs ],
     props: {
         modelValue: Boolean,
         disabled: Boolean,

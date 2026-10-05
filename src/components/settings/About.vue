@@ -1,7 +1,7 @@
 <template>
     <div class="ui-about">
         <div class="ui-about__logo">
-            <object class="ui-about__icon" width="200" height="200" data="/icon.svg" />
+            <img class="ui-about__icon" width="200" height="200" src="/icon.svg" alt="" />
             <div class="ui-about__name">{{ $t("Status Board") }}</div>
             <div>{{ $t("versionIs", { version: $root.info.version }) }}</div>
             <div class="ui-about__frontend-version">{{ $t("frontendVersionIs", { version: $root.frontendVersion }) }}</div>
@@ -11,7 +11,7 @@
             </div>
 
             <div class="ui-about__update-link">
-                <a href="https://github.com/louislam/uptime-kuma/releases" target="_blank" rel="noopener">
+                <a href="https://github.com/digibranders/status-board/releases" target="_blank" rel="noopener">
                     {{ $t("Check Update On GitHub") }}
                 </a>
             </div>

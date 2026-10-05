@@ -38,6 +38,39 @@ test("Basic Auth", async (t) => {
         assert.strictEqual(result, false);
     });
 
+    await t.test("password hook rejects a breached password and fails open when offline", async () => {
+        const realFetch = globalThis.fetch;
+        const create = (name: string, password: string) =>
+            auth().api.createUser({
+                body: {
+                    name,
+                    email: `${name}@noreply.uptime-kuma.internal`,
+                    password,
+                    role: "admin",
+                    data: { username: name },
+                },
+            });
+
+        try {
+            // Every suffix is listed as breached
+            globalThis.fetch = (async (url: string) => {
+                const prefix = String(url).split("/").pop() as string;
+                const { createHash } = await import("node:crypto");
+                const sha1 = createHash("sha1").update("Breached-Pass-1234").digest("hex").toUpperCase();
+                return new Response(prefix === sha1.substring(0, 5) ? `${sha1.substring(5)}:5\n` : "");
+            }) as typeof fetch;
+            await assert.rejects(create("breached", "Breached-Pass-1234"), /compromised/);
+
+            // Service unreachable: the account can still be created
+            globalThis.fetch = (async () => {
+                throw new Error("offline");
+            }) as typeof fetch;
+            await create("offline", "Offline-Pass-5678-xq");
+        } finally {
+            globalThis.fetch = realFetch;
+        }
+    });
+
     await t.test("returns false for non-existent user", async () => {
         const result = await checkPassword("nonexistent", "Kuma-Test-8f4Q2xR9p");
         assert.strictEqual(result, false);

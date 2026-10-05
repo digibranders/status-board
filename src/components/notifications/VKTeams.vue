@@ -68,11 +68,11 @@ import HiddenInput from "../HiddenInput.vue";
 import TemplatedTextarea from "../TemplatedTextarea.vue";
 
 export default {
-    inject: [ "notificationForm" ],
     components: {
         TemplatedTextarea,
         HiddenInput,
     },
+    inject: [ "notificationForm" ],
     mounted() {
         this.notificationForm.notification.vkteamsBaseUrl ||= "https://myteam.mail.ru";
         this.notificationForm.notification.vkteamsTemplateFormat ||= "plain";
