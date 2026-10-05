@@ -44,8 +44,8 @@
                         <span>{{ $t("Notification services") }}</span>
                     </div>
                     <div>
-                        <strong>MIT</strong>
-                        <span>{{ $t("Open source") }}</span>
+                        <strong>20 s</strong>
+                        <span>{{ $t("Shortest check interval") }}</span>
                     </div>
                 </div>
             </div>

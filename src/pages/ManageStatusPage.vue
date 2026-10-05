@@ -1,27 +1,36 @@
 <template>
     <transition name="slide-fade" appear>
         <div>
-            <h1 class="ui-status-list__title">
-                {{ $t("Status Pages") }}
-            </h1>
-
-            <router-link to="/add-status-page" class="ui-status-list__add-link">
-                <AppButton variant="primary">
-                    <template #icon>
-                        <font-awesome-icon icon="plus" />
-                    </template>
-                    {{ $t("New Status Page") }}
-                </AppButton>
-            </router-link>
+            <PageHeader :title="$t('Status Pages')" :subtitle="$t('statusPagesSubtitle')">
+                <template #actions>
+                    <router-link to="/add-status-page">
+                        <AppButton variant="primary">
+                            <template #icon>
+                                <font-awesome-icon icon="plus" />
+                            </template>
+                            {{ $t("New Status Page") }}
+                        </AppButton>
+                    </router-link>
+                </template>
+            </PageHeader>
 
             <AppCard>
                 <template v-if="$root.statusPageListLoaded">
-                    <span
+                    <EmptyState
                         v-if="Object.keys($root.statusPageList).length === 0"
-                        class="ui-status-list__empty"
+                        icon="stream"
+                        :title="$t('Publish your first status page')"
+                        :description="$t('statusPagesEmptyText')"
                     >
-                        {{ $t("No status pages") }}
-                    </span>
+                        <router-link to="/add-status-page">
+                            <AppButton variant="primary">
+                                <template #icon>
+                                    <font-awesome-icon icon="plus" />
+                                </template>
+                                {{ $t("New Status Page") }}
+                            </AppButton>
+                        </router-link>
+                    </EmptyState>
 
                     <!-- use <a> instead of <router-link>, because the heartbeat won't load. -->
                     <a
@@ -35,23 +44,24 @@
                             <div class="ui-status-list__item-title">{{ statusPage.title }}</div>
                             <div class="ui-status-list__slug">/status/{{ statusPage.slug }}</div>
                         </div>
-                        <div class="ui-status-list__actions">
-                            <AppButton
-                                variant="danger"
-                                size="sm"
-                                class="ui-status-list__delete"
-                                @click.stop.prevent="deleteDialog(statusPage.slug)"
-                            >
-                                <template #icon>
-                                    <font-awesome-icon icon="trash" />
+                        <div class="ui-status-list__actions" @click.stop.prevent>
+                            <AppDropdownMenu align="end">
+                                <template #trigger>
+                                    <span>
+                                        <AppButton variant="ghost" size="sm" :aria-label="$t('More actions')">
+                                            <font-awesome-icon icon="ellipsis-h" />
+                                        </AppButton>
+                                    </span>
                                 </template>
-                                {{ $t("Delete") }}
-                            </AppButton>
+                                <AppMenuItem icon="trash" danger @select="deleteDialog(statusPage.slug)">
+                                    {{ $t("Delete") }}
+                                </AppMenuItem>
+                            </AppDropdownMenu>
                         </div>
                     </a>
                 </template>
                 <div v-else class="ui-status-list__loading">
-                    <font-awesome-icon icon="spinner" size="2x" spin />
+                    <Skeleton v-for="n in 3" :key="n" height="3rem" />
                 </div>
             </AppCard>
         </div>
@@ -120,33 +130,9 @@ export default {
 </script>
 
 <style scoped>
-.ui-status-list__title {
-    margin: 0 0 1rem;
-    font-size: 1.375rem;
-    font-weight: 600;
-    color: var(--text-primary);
-}
-
-.ui-status-list__add-link {
-    display: inline-block;
-    margin-bottom: 1rem;
-    text-decoration: none;
-}
-
-.ui-status-list__empty {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 1.5rem 0;
-    color: var(--text-secondary);
-}
-
 .ui-status-list__loading {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 1.5rem 0;
-    color: var(--text-secondary);
+    display: grid;
+    gap: var(--space-3);
 }
 
 .ui-status-list__item {
@@ -198,10 +184,6 @@ export default {
 @media (max-width: 770px) {
     .ui-status-list__actions {
         visibility: visible;
-    }
-
-    .ui-status-list__delete :deep(.ui-btn__label) {
-        display: none;
     }
 }
 </style>

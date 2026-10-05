@@ -1,26 +1,35 @@
 <template>
     <transition name="slide-fade" appear>
         <div>
-            <h1 class="ui-maintenance__title">
-                {{ $t("Maintenance") }}
-            </h1>
-
-            <router-link to="/add-maintenance" class="ui-maintenance__add-link">
-                <AppButton variant="primary">
-                    <template #icon>
-                        <font-awesome-icon icon="plus" />
-                    </template>
-                    {{ $t("Schedule Maintenance") }}
-                </AppButton>
-            </router-link>
+            <PageHeader :title="$t('Maintenance')" :subtitle="$t('maintenanceSubtitle')">
+                <template #actions>
+                    <router-link to="/add-maintenance">
+                        <AppButton variant="primary">
+                            <template #icon>
+                                <font-awesome-icon icon="plus" />
+                            </template>
+                            {{ $t("Schedule Maintenance") }}
+                        </AppButton>
+                    </router-link>
+                </template>
+            </PageHeader>
 
             <AppCard>
-                <span
+                <EmptyState
                     v-if="Object.keys(sortedMaintenanceList).length === 0"
-                    class="ui-maintenance__empty"
+                    icon="wrench"
+                    :title="$t('No Maintenance')"
+                    :description="$t('maintenanceEmptyText')"
                 >
-                    {{ $t("No Maintenance") }}
-                </span>
+                    <router-link to="/add-maintenance">
+                        <AppButton variant="primary">
+                            <template #icon>
+                                <font-awesome-icon icon="plus" />
+                            </template>
+                            {{ $t("Schedule Maintenance") }}
+                        </AppButton>
+                    </router-link>
+                </EmptyState>
 
                 <div v-for="(item, index) in sortedMaintenanceList" :key="index" class="ui-maintenance__item" :class="item.status">
                     <div class="ui-maintenance__left">
@@ -241,27 +250,6 @@ export default {
 </script>
 
 <style scoped>
-.ui-maintenance__title {
-    margin: 0 0 1rem;
-    font-size: 1.375rem;
-    font-weight: 600;
-    color: var(--text-primary);
-}
-
-.ui-maintenance__add-link {
-    display: inline-block;
-    margin-bottom: 1rem;
-    text-decoration: none;
-}
-
-.ui-maintenance__empty {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 1.5rem 0;
-    color: var(--text-secondary);
-}
-
 .ui-maintenance__item {
     display: flex;
     align-items: center;

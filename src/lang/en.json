@@ -1701,5 +1701,11 @@
     "Ongoing": "Ongoing",
     "All": "All",
     "incidentsSummary": "{ongoing} ongoing, {total} in total",
-    "incidentsNote": "Built from the last {count} recorded status changes. Older incidents may not appear."
+    "incidentsNote": "Built from the last {count} recorded status changes. Older incidents may not appear.",
+    "Shortest check interval": "Shortest check interval",
+    "statusPagesSubtitle": "Public pages that show customers how your services are doing.",
+    "Publish your first status page": "Publish your first status page",
+    "statusPagesEmptyText": "Pick the monitors to show, add your branding and share one link. Visitors see live status and past incidents.",
+    "maintenanceSubtitle": "Planned downtime windows. Affected monitors pause and status pages show a notice.",
+    "maintenanceEmptyText": "Schedule a window before you deploy or restart something. Alerts stay quiet while it runs."
 }
