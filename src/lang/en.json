@@ -1647,5 +1647,6 @@
     "Collapse": "Collapse",
     "Back": "Back",
     "Show password": "Show password",
-    "Hide password": "Hide password"
+    "Hide password": "Hide password",
+    "usernameRules": "3 to 30 letters, numbers, dots or underscores. An email address will not work."
 }
