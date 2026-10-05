@@ -11,22 +11,23 @@
             </router-link>
         </AppCard>
 
-        <h1 v-show="show" class="ui-settings__title">
-            {{ $t("Settings") }}
-        </h1>
+        <PageHeader v-show="show" :title="$t('Settings')" />
 
         <AppCard class="ui-settings__shell">
             <div class="ui-settings__layout">
                 <nav v-if="showSubMenu" class="ui-settings__nav">
-                    <router-link
-                        v-for="(item, key) in subMenus"
-                        :key="key"
-                        :to="`/settings/${key}`"
-                        class="ui-settings__nav-link"
-                        active-class="ui-settings__nav-link--active"
-                    >
-                        {{ item.title }}
-                    </router-link>
+                    <div v-for="group in menuGroups" :key="group.title" class="ui-settings__group">
+                        <span class="ui-settings__group-title">{{ group.title }}</span>
+                        <router-link
+                            v-for="key in group.keys"
+                            :key="key"
+                            :to="`/settings/${key}`"
+                            class="ui-settings__nav-link"
+                            active-class="ui-settings__nav-link--active"
+                        >
+                            {{ subMenus[key].title }}
+                        </router-link>
+                    </div>
 
                     <!-- Logout Button -->
                     <a
@@ -103,6 +104,21 @@ export default {
             } else {
                 return true;
             }
+        },
+
+        /**
+         * Settings sections grouped by purpose. Every key must exist in subMenus.
+         * @returns {Array<{title: string, keys: string[]}>} Groups in display order
+         */
+        menuGroups() {
+            return [
+                { title: this.$t("Account"),
+                    keys: [ "general", "appearance", "security", "api-keys" ] },
+                { title: this.$t("Monitoring"),
+                    keys: [ "notifications", "monitor-history", "tags", "proxies", "docker-hosts", "remote-browsers" ] },
+                { title: this.$t("System"),
+                    keys: [ "reverse-proxy", "about" ] },
+            ];
         },
 
         subMenus() {
@@ -280,13 +296,6 @@ export default {
     font-size: 0.875rem;
 }
 
-.ui-settings__title {
-    font-size: 1.375rem;
-    font-weight: 600;
-    color: var(--text-primary);
-    margin-bottom: 0.75rem;
-}
-
 .ui-settings__shell :deep(.ui-card__body) {
     padding: 0;
 }
@@ -305,6 +314,23 @@ export default {
     flex-shrink: 0;
     padding: 1rem 0.75rem;
     border-right: 1px solid var(--border-subtle);
+}
+
+.ui-settings__group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+}
+
+.ui-settings__group + .ui-settings__group {
+    margin-top: var(--space-4);
+}
+
+.ui-settings__group-title {
+    padding: 0 0.75rem 0.25rem;
+    font-size: var(--text-size-caption);
+    font-weight: 500;
+    color: var(--text-tertiary);
 }
 
 .ui-settings__nav-link {

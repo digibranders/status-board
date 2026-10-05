@@ -32,19 +32,13 @@ export default {
     },
     computed: {
         // The monitor list sidebar only makes sense on monitor-focused pages
-        // (dashboard home, monitor detail/edit, add/clone). Settings,
+        // (dashboard home and monitor detail). The add, clone and edit forms use the full width. Settings,
         // status page management, and maintenance are unrelated to any
         // single monitor, so the sidebar is hidden there to give those
         // pages their full width instead of showing irrelevant context.
         showMonitorSidebar() {
             const path = this.$route.path;
-            return (
-                path === "/dashboard" ||
-                path.startsWith("/dashboard/") ||
-                path === "/add" ||
-                path.startsWith("/clone/") ||
-                path === "/list"
-            );
+            return path === "/dashboard" || path.startsWith("/dashboard/") || path === "/list";
         },
     },
     mounted() {

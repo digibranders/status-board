@@ -166,3 +166,43 @@ Generic popover for custom trigger/content (used for filter dropdowns etc).
 - `src/components/MonitorListFilterDropdown.vue` — AppPopover-based custom dropdown
 - `src/pages/Details.vue` — AppCard, AppBadge, AppSelect with groups, AppDialog via Confirm, table styling, stats grid
 - `src/components/Confirm.vue` — AppDialog wrapper with preserved external API
+
+## Page-level components (added in the 2026 UI refresh)
+
+Also globally registered. Prefer these over hand-built headers, tiles and empty states.
+
+### PageHeader
+Title row for every page. Slots: `breadcrumb`, `leading` (usually a `StatusDot`), default (title), `meta` (state line), `actions`.
+```vue
+<PageHeader :title="$t('Status Pages')" :subtitle="$t('statusPagesSubtitle')">
+    <template #actions><AppButton variant="primary">New</AppButton></template>
+</PageHeader>
+```
+
+### StatTile
+One metric. Props: `label`, `value`, `hint`, `tone` (`up|down|pending|maintenance`). The default slot replaces `value` for rich content (for example `<Uptime>`).
+
+### StatusDot
+Semantic state dot. Use `:status="0|1|2|3"` (heartbeat status) or `state="up|down|pending|maintenance|paused|unknown"`. Only for real state, never decoration.
+
+### EmptyState
+Icon, title, one sentence, and actions in the default slot. Every list needs one.
+
+### Skeleton
+Loading placeholder: `<Skeleton height="2.5rem" />`. Respects `prefers-reduced-motion`.
+
+### SegmentedControl
+Small radio group: `v-model`, `:options="[{ value, label }]"`.
+
+### FormSection
+Form layout used by the monitor form: title and help on the left, a card of fields on the right. `collapsible` plus `v-model:open` hides the fields with `v-show`, so values and validation keep working.
+
+### Kbd
+Keyboard hint.
+
+### Other conventions
+- Type, spacing and motion tokens live in `theme.css` (`--text-size-*`, `--space-*`, `--ease-out`, `--duration-fast`).
+- Text colours are tuned to pass WCAG AA in both themes. Do not lighten `--text-tertiary` or the light-theme status colours.
+- Route transitions are opacity only (`slide-fade`).
+- Relative times use `$root.toDayjs(time).from(now)` with the full time in a `title` attribute.
+- `Cmd/Ctrl+K` (or `/`) opens the command palette. Add new destinations in `CommandPalette.vue`.

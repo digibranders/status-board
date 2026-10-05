@@ -1,6 +1,7 @@
 <template>
     <div class="ui-general">
         <form class="ui-general__form" autocomplete="off" @submit.prevent="saveGeneral">
+            <h3 class="ui-general__group-title">{{ $t("Display and time") }}</h3>
             <!-- Client side Timezone -->
             <div class="ui-general__field">
                 <AppSelect
@@ -23,6 +24,35 @@
                         ...timezoneList.map((timezone) => ({ value: timezone.value, label: timezone.name })),
                     ]"
                 />
+            </div>
+
+            <!-- Entry Page -->
+            <div class="ui-general__field">
+                <label class="ui-general__label">{{ $t("Entry Page") }}</label>
+
+                <div class="ui-general__radio-group">
+                    <label class="ui-general__radio">
+                        <input
+                            v-model="settings.entryPage"
+                            type="radio"
+                            name="entryPage"
+                            value="dashboard"
+                            required
+                        />
+                        {{ $t("Dashboard") }}
+                    </label>
+
+                    <label v-for="statusPage in $root.statusPageList" :key="statusPage.id" class="ui-general__radio">
+                        <input
+                            v-model="settings.entryPage"
+                            type="radio"
+                            name="entryPage"
+                            :value="'statusPage-' + statusPage.slug"
+                            required
+                        />
+                        {{ $t("Status Page") }} - {{ statusPage.title }}
+                    </label>
+                </div>
             </div>
 
             <!-- Search Engine -->
@@ -55,35 +85,7 @@
                 </div>
             </div>
 
-            <!-- Entry Page -->
-            <div class="ui-general__field">
-                <label class="ui-general__label">{{ $t("Entry Page") }}</label>
-
-                <div class="ui-general__radio-group">
-                    <label class="ui-general__radio">
-                        <input
-                            v-model="settings.entryPage"
-                            type="radio"
-                            name="entryPage"
-                            value="dashboard"
-                            required
-                        />
-                        {{ $t("Dashboard") }}
-                    </label>
-
-                    <label v-for="statusPage in $root.statusPageList" :key="statusPage.id" class="ui-general__radio">
-                        <input
-                            v-model="settings.entryPage"
-                            type="radio"
-                            name="entryPage"
-                            :value="'statusPage-' + statusPage.slug"
-                            required
-                        />
-                        {{ $t("Status Page") }} - {{ statusPage.title }}
-                    </label>
-                </div>
-            </div>
-
+            <h3 class="ui-general__group-title">{{ $t("Server") }}</h3>
             <!-- Primary Base URL -->
             <div class="ui-general__field">
                 <div class="ui-general__input-group">
@@ -98,34 +100,6 @@
                         {{ $t("Auto Get") }}
                     </AppButton>
                 </div>
-            </div>
-
-            <!-- Steam API Key -->
-            <div class="ui-general__field">
-                <label class="ui-general__label" for="steamAPIKey">
-                    {{ $t("Steam API Key") }}
-                </label>
-                <HiddenInput id="steamAPIKey" v-model="settings.steamAPIKey" autocomplete="new-password" />
-                <i18n-t tag="div" keypath="steamApiKeyDescriptionAt" class="ui-general__help">
-                    <template #url>
-                        <a href="https://steamcommunity.com/dev" target="_blank">https://steamcommunity.com/dev</a>
-                    </template>
-                </i18n-t>
-            </div>
-
-            <!-- Globalping API Token -->
-            <div class="ui-general__field">
-                <label class="ui-general__label" for="globalpingApiToken">
-                    {{ $t("Globalping API Token") }}
-                </label>
-                <HiddenInput
-                    id="globalpingApiToken"
-                    v-model="settings.globalpingApiToken"
-                    autocomplete="new-password"
-                />
-                <i18n-t keypath="globalpingApiTokenDescription" tag="div" class="ui-general__help">
-                    <a href="https://dash.globalping.io" target="_blank">https://dash.globalping.io</a>
-                </i18n-t>
             </div>
 
             <!-- DNS Cache (nscd) -->
@@ -172,6 +146,35 @@
                         {{ $t("Test") }}
                     </AppButton>
                 </div>
+            </div>
+
+            <h3 class="ui-general__group-title">{{ $t("Integrations") }}</h3>
+            <!-- Steam API Key -->
+            <div class="ui-general__field">
+                <label class="ui-general__label" for="steamAPIKey">
+                    {{ $t("Steam API Key") }}
+                </label>
+                <HiddenInput id="steamAPIKey" v-model="settings.steamAPIKey" autocomplete="new-password" />
+                <i18n-t tag="div" keypath="steamApiKeyDescriptionAt" class="ui-general__help">
+                    <template #url>
+                        <a href="https://steamcommunity.com/dev" target="_blank">https://steamcommunity.com/dev</a>
+                    </template>
+                </i18n-t>
+            </div>
+
+            <!-- Globalping API Token -->
+            <div class="ui-general__field">
+                <label class="ui-general__label" for="globalpingApiToken">
+                    {{ $t("Globalping API Token") }}
+                </label>
+                <HiddenInput
+                    id="globalpingApiToken"
+                    v-model="settings.globalpingApiToken"
+                    autocomplete="new-password"
+                />
+                <i18n-t keypath="globalpingApiTokenDescription" tag="div" class="ui-general__help">
+                    <a href="https://dash.globalping.io" target="_blank">https://dash.globalping.io</a>
+                </i18n-t>
             </div>
 
             <!-- Save Button -->
@@ -256,6 +259,19 @@ export default {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
+}
+
+.ui-general__group-title {
+    margin: var(--space-5) 0 0;
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: var(--text-size-section);
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.ui-general__group-title:first-child {
+    margin-top: 0;
 }
 
 .ui-general__label {

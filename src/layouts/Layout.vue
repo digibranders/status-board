@@ -31,23 +31,34 @@
             </div>
 
             <nav class="ui-sidebar__nav">
+                <button
+                    type="button"
+                    class="ui-sidebar__search"
+                    :title="sidebarCollapsed ? $t('Search') : null"
+                    @click="paletteOpen = true"
+                >
+                    <font-awesome-icon icon="search" />
+                    <span class="ui-sidebar__link-text ui-sidebar__search-text">{{ $t("Search") }}</span>
+                    <Kbd class="ui-sidebar__link-text">{{ shortcutHint }}</Kbd>
+                </button>
                 <router-link
                     to="/dashboard"
                     class="ui-sidebar__link"
                     active-class="ui-sidebar__link--active"
-                    :title="sidebarCollapsed ? $t('Dashboard') : null"
+                    :title="sidebarCollapsed ? $t('Overview') : null"
                 >
                     <font-awesome-icon icon="tachometer-alt" />
-                    <span class="ui-sidebar__link-text">{{ $t("Dashboard") }}</span>
+                    <span class="ui-sidebar__link-text">{{ $t("Overview") }}</span>
                 </router-link>
                 <router-link
-                    to="/list"
+                    to="/incidents"
                     class="ui-sidebar__link"
                     active-class="ui-sidebar__link--active"
-                    :title="sidebarCollapsed ? $t('Monitors') : null"
+                    :title="sidebarCollapsed ? $t('Incidents') : null"
                 >
-                    <font-awesome-icon icon="list" />
-                    <span class="ui-sidebar__link-text">{{ $t("Monitors") }}</span>
+                    <font-awesome-icon icon="exclamation-triangle" />
+                    <span class="ui-sidebar__link-text">{{ $t("Incidents") }}</span>
+                    <span v-if="$root.stats.down > 0" class="ui-sidebar__count ui-sidebar__link-text">{{ $root.stats.down }}</span>
                 </router-link>
                 <router-link
                     to="/manage-status-page"
@@ -66,6 +77,15 @@
                 >
                     <font-awesome-icon icon="wrench" />
                     <span class="ui-sidebar__link-text">{{ $t("Maintenance") }}</span>
+                </router-link>
+                <router-link
+                    to="/settings/general"
+                    class="ui-sidebar__link"
+                    active-class="ui-sidebar__link--active"
+                    :title="sidebarCollapsed ? $t('Settings') : null"
+                >
+                    <font-awesome-icon icon="cog" />
+                    <span class="ui-sidebar__link-text">{{ $t("Settings") }}</span>
                 </router-link>
             </nav>
 
@@ -90,9 +110,6 @@
                         </button>
                     </template>
 
-                    <AppMenuItem icon="cog" @select="$router.push('/settings/general')">
-                        {{ $t("Settings") }}
-                    </AppMenuItem>
                     <AppMenuItem icon="info-circle" @select="openHelp">
                         {{ $t("Help") }}
                     </AppMenuItem>
@@ -111,6 +128,8 @@
             </router-link>
         </header>
 
+        <CommandPalette v-if="$root.loggedIn" v-model="paletteOpen" />
+
         <main class="ui-main">
             <router-view v-if="$root.loggedIn" />
             <Login v-if="!$root.loggedIn && $root.allowLoginDialog" />
@@ -126,6 +145,10 @@
             <router-link to="/list" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
                 <font-awesome-icon icon="list" />
                 <span>{{ $t("List") }}</span>
+            </router-link>
+            <router-link to="/incidents" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
+                <font-awesome-icon icon="exclamation-triangle" />
+                <span>{{ $t("Incidents") }}</span>
             </router-link>
             <router-link to="/add" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
                 <font-awesome-icon icon="plus" />
@@ -153,6 +176,7 @@
 
 <script>
 import Login from "../components/Login.vue";
+import CommandPalette from "../components/CommandPalette.vue";
 import compareVersions from "compare-versions";
 import { useToast } from "vue-toastification";
 const toast = useToast();
@@ -160,6 +184,7 @@ const toast = useToast();
 export default {
     components: {
         Login,
+        CommandPalette,
     },
 
     data() {
@@ -168,10 +193,15 @@ export default {
             numActiveToasts: 0,
             toastContainerObserver: null,
             sidebarCollapsed: false,
+            paletteOpen: false,
         };
     },
 
     computed: {
+        shortcutHint() {
+            return /Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318K" : "Ctrl K";
+        },
+
         hasNewVersion() {
             if (this.$root.info.latestVersion && this.$root.info.version) {
                 return compareVersions(this.$root.info.latestVersion, this.$root.info.version) >= 1;
@@ -182,6 +212,8 @@ export default {
     },
 
     mounted() {
+        window.addEventListener("keydown", this.onGlobalKeydown);
+
         try {
             this.sidebarCollapsed = localStorage.getItem("sidebarCollapsed") === "true";
         } catch (error) {
@@ -204,10 +236,33 @@ export default {
     },
 
     beforeUnmount() {
+        window.removeEventListener("keydown", this.onGlobalKeydown);
         this.toastContainerObserver.disconnect();
     },
 
     methods: {
+        /**
+         * Open the command palette with Cmd/Ctrl+K, or "/" when no text field has focus.
+         * @param {KeyboardEvent} event Keydown event
+         * @returns {void}
+         */
+        onGlobalKeydown(event) {
+            if (!this.$root.loggedIn) {
+                return;
+            }
+            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+                event.preventDefault();
+                this.paletteOpen = !this.paletteOpen;
+                return;
+            }
+            const target = event.target;
+            const typing = target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+            if (event.key === "/" && !typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
+                event.preventDefault();
+                this.paletteOpen = true;
+            }
+        },
+
         /**
          * Toggle the desktop sidebar between expanded and icon-only, persisting the choice.
          * @returns {void}
@@ -370,6 +425,53 @@ export default {
     color: var(--text-secondary);
     text-decoration: none;
     transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ui-sidebar__search {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.375rem;
+    padding: 0.4375rem 0.625rem 0.4375rem 0.75rem;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-control);
+    background-color: var(--surface-base);
+    font-size: 0.875rem;
+    color: var(--text-tertiary);
+    cursor: pointer;
+    transition: border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+
+.ui-sidebar__search:hover {
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+}
+
+.ui-sidebar__search svg {
+    width: 0.9375rem;
+}
+
+.ui-sidebar__count {
+    margin-left: auto;
+    min-width: 1.25rem;
+    padding: 0 0.375rem;
+    border-radius: var(--radius-pill);
+    background-color: color-mix(in srgb, var(--color-down) 18%, transparent);
+    font-size: var(--text-size-caption);
+    font-weight: 600;
+    line-height: 1.25rem;
+    text-align: center;
+    color: var(--color-down);
+}
+
+.ui-sidebar__search-text {
+    flex: 1;
+    text-align: left;
+}
+
+.ui-sidebar--collapsed .ui-sidebar__search {
+    justify-content: center;
+    padding: 0.5rem;
 }
 
 .ui-sidebar__link svg {

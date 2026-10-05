@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, restoreSqliteSnapshot, screenshot, selectOption } from "../util-test";
+import { login, openMonitorAdvanced, openStatusPageAdvanced, restoreSqliteSnapshot, screenshot, selectOption } from "../util-test";
 
 test.describe("Status Page", () => {
     test.beforeEach(async ({ page }) => {
@@ -43,6 +43,9 @@ test.describe("Status Page", () => {
         await page.getByTestId("friendly-name-input").fill(monitorName);
         await page.getByTestId("url-input").fill(monitorUrl);
 
+        // Tags live in the collapsed Advanced section of the monitor form
+        await openMonitorAdvanced(page);
+
         // Modified tag section to add multiple tags
         await page.getByTestId("add-tag-button").click();
         await page.getByTestId("tag-name-input").fill(tagName);
@@ -82,6 +85,7 @@ test.describe("Status Page", () => {
         await page.getByTestId("show-tags-checkbox").uncheck();
         await page.getByTestId("show-powered-by-checkbox").uncheck();
         await page.getByTestId("show-certificate-expiry-checkbox").uncheck();
+        await openStatusPageAdvanced(page);
         await selectOption(page, "analytics-type-select", "google");
         await page.getByTestId("analytics-id-input").fill(googleAnalyticsId);
         await page.getByTestId("custom-css-input").getByTestId("textarea").fill(customCss); // Prism
@@ -160,6 +164,7 @@ test.describe("Status Page", () => {
         await screenshot(testInfo, page);
 
         // Fill in umami analytics after editing
+        await openStatusPageAdvanced(page);
         await selectOption(page, "analytics-type-select", "umami");
         await page.getByTestId("analytics-script-url-input").fill(umamiAnalyticsScriptUrl);
         await page.getByTestId("analytics-id-input").fill(umamiAnalyticsWebsiteId);
@@ -183,6 +188,7 @@ test.describe("Status Page", () => {
 
         await page.getByTestId("edit-button").click();
         // Fill in plausible analytics after editing
+        await openStatusPageAdvanced(page);
         await selectOption(page, "analytics-type-select", "plausible");
         await page.getByTestId("analytics-script-url-input").fill(plausibleAnalyticsScriptUrl);
         await page.getByTestId("analytics-id-input").fill(plausibleAnalyticsDomainsUrls);
@@ -200,6 +206,7 @@ test.describe("Status Page", () => {
 
         await page.getByTestId("edit-button").click();
         // Fill in matomo analytics after editing
+        await openStatusPageAdvanced(page);
         await selectOption(page, "analytics-type-select", "matomo");
         await page.getByTestId("analytics-script-url-input").fill(matomoUrl);
         await page.getByTestId("analytics-id-input").fill(matomoSiteId);
@@ -310,6 +317,7 @@ test.describe("Status Page", () => {
         const customRssTitle = "Custom RSS Feed Title";
         await page.getByTestId("edit-button").click();
         await expect(page.getByTestId("edit-sidebar")).toHaveCount(1);
+        await openStatusPageAdvanced(page);
         await page.getByTestId("rss-title-input").fill(customRssTitle);
         await page.getByTestId("save-button").click();
         await expect(page.getByTestId("edit-sidebar")).toHaveCount(0);

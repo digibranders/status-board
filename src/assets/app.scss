@@ -173,47 +173,35 @@ optgroup {
  * Transitions
  */
 
-// page-change
-.slide-fade-enter-active {
-    transition: all 0.2s $easing-in;
-}
-
-.slide-fade-leave-active {
-    transition: all 0.2s $easing-in;
+// page-change: opacity only, short, and disabled for reduced motion.
+// The right/up variants are kept as aliases because components reference them by name.
+.slide-fade-enter-active,
+.slide-fade-leave-active,
+.slide-fade-right-enter-active,
+.slide-fade-right-leave-active,
+.slide-fade-up-enter-active,
+.slide-fade-up-leave-active {
+    transition: opacity 0.12s $easing-in;
 }
 
 .slide-fade-enter-from,
-.slide-fade-leave-to {
-    transform: translateY(50px);
-    opacity: 0;
-}
-
-.slide-fade-right-enter-active {
-    transition: all 0.2s $easing-in;
-}
-
-.slide-fade-right-leave-active {
-    transition: all 0.2s $easing-in;
-}
-
+.slide-fade-leave-to,
 .slide-fade-right-enter-from,
-.slide-fade-right-leave-to {
-    transform: translateX(50px);
-    opacity: 0;
-}
-
-.slide-fade-up-enter-active {
-    transition: all 0.2s $easing-in;
-}
-
-.slide-fade-up-leave-active {
-    transition: all 0.2s $easing-in;
-}
-
+.slide-fade-right-leave-to,
 .slide-fade-up-enter-from,
 .slide-fade-up-leave-to {
-    transform: translateY(-50px);
     opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .slide-fade-enter-active,
+    .slide-fade-leave-active,
+    .slide-fade-right-enter-active,
+    .slide-fade-right-leave-active,
+    .slide-fade-up-enter-active,
+    .slide-fade-up-leave-active {
+        transition: none;
+    }
 }
 
 .monitor-list {

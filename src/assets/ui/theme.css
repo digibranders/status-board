@@ -30,6 +30,26 @@
     --color-down-muted: #dc2626;
     --color-pending: #f59e0b;
     --color-maintenance: #8b5cf6;
+
+    /* Type scale (rem). Use these instead of ad hoc sizes in scoped styles. */
+    --text-size-caption: 0.75rem;
+    --text-size-body-sm: 0.8125rem;
+    --text-size-body: 0.875rem;
+    --text-size-section: 1rem;
+    --text-size-page: 1.375rem;
+    --text-size-stat: 1.5rem;
+
+    /* Spacing scale */
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.5rem;
+    --space-6: 2rem;
+
+    /* Motion */
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --duration-fast: 120ms;
 }
 
 :root {
@@ -45,9 +65,10 @@
     --border-strong: rgb(255 255 255 / 0.18);
     --border-overlay: rgb(255 255 255 / 0.16);
 
+    /* Contrast on --surface-raised: secondary 8.7:1, tertiary 6.1:1 (both pass AA) */
     --text-primary: #eceef1;
-    --text-secondary: #9aa1ac;
-    --text-tertiary: #6b7280;
+    --text-secondary: #aab1bc;
+    --text-tertiary: #8b93a1;
 
     --shadow-color: 220 40% 2%;
 }
@@ -65,11 +86,19 @@ body.light {
     --border-strong: rgb(15 23 42 / 0.16);
     --border-overlay: rgb(15 23 42 / 0.14);
 
+    /* Contrast on #ffffff: tertiary 4.8:1 (passes AA) */
     --text-primary: #0f1115;
-    --text-secondary: #5b6472;
-    --text-tertiary: #8b93a1;
+    --text-secondary: #4b5462;
+    --text-tertiary: #667080;
 
     --shadow-color: 220 20% 60%;
+
+    /* Darker status and accent text colours so they pass AA (4.5:1) on white and #f7f8fa */
+    --color-up: #15803d;
+    --color-down: #c81e1e;
+    --color-pending: #b45309;
+    --color-maintenance: #6d28d9;
+    --color-accent-400: #2e4fc4;
 }
 
 body {

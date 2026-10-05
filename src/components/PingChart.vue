@@ -161,7 +161,8 @@ export default {
                             drawOnChartArea: false,
                         },
                         min: 0,
-                        max: 1,
+                        // Status bars are drawn as a thin strip (about 1/7 of the plot height) so the response line stays readable during an outage.
+                        max: 7,
                         offset: false,
                     },
                 },
@@ -287,6 +288,18 @@ export default {
         }
     },
     methods: {
+        /**
+         * Flatten every non-zero status bar to height 1 so outages render as a strip, not a full-height block.
+         * @param {Array<{x: number, y: number}>} downData Status bar datapoints
+         * @returns {Array<{x: number, y: number}>} Datapoints with y of 0 or 1
+         */
+        statusStrip(downData) {
+            return downData.map((point) => ({
+                ...point,
+                y: point.y > 0 ? 1 : 0,
+            }));
+        },
+
         // Get color of bar chart for this datapoint
         getBarColorForDatapoint(datapoint) {
             if (datapoint.maintenance != null) {
@@ -425,7 +438,7 @@ export default {
                     {
                         // Bar Chart
                         type: "bar",
-                        data: downData,
+                        data: this.statusStrip(downData),
                         borderColor: "#00000000",
                         backgroundColor: colorData,
                         yAxisID: "y1",
@@ -575,7 +588,7 @@ export default {
                     {
                         // Bar Chart
                         type: "bar",
-                        data: downData,
+                        data: this.statusStrip(downData),
                         borderColor: "#00000000",
                         backgroundColor: colorData,
                         yAxisID: "y1",

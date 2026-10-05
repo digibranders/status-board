@@ -5,6 +5,19 @@
                 {{ $t("Setup Notification") }}
             </template>
 
+            <div class="ui-notif__quick" role="group" :aria-label="$t('Popular services')">
+                <button
+                    v-for="pick in quickPicks"
+                    :key="pick.value"
+                    type="button"
+                    class="ui-notif__quick-item"
+                    :class="{ 'ui-notif__quick-item--active': notification.type === pick.value }"
+                    @click="notification.type = pick.value"
+                >
+                    {{ pick.label }}
+                </button>
+            </div>
+
             <div class="ui-notif__field">
                 <AppSelect
                     id="notification-type"
@@ -132,6 +145,19 @@ export default {
                 return null;
             }
             return NotificationFormList[this.notification.type];
+        },
+
+        /**
+         * The most used services, shown as one click choices above the full list.
+         * @returns {Array<{value: string, label: string}>} Picks that exist in this build
+         */
+        quickPicks() {
+            const wanted = [ "smtp", "slack", "discord", "telegram", "webhook", "teams", "PagerDuty", "pushover" ];
+            const all = Object.assign({}, ...Object.values(this.notificationNameList));
+            return wanted.filter((value) => all[value]).map((value) => ({
+                value,
+                label: all[value],
+            }));
         },
 
         notificationNameList() {
@@ -474,5 +500,33 @@ export default {
     margin: 0.25rem 0 1rem;
     color: var(--text-secondary);
     font-size: 0.875rem;
+}
+
+.ui-notif__quick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+}
+
+.ui-notif__quick-item {
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    font-size: var(--text-size-body-sm);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+
+.ui-notif__quick-item:hover {
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+}
+
+.ui-notif__quick-item--active {
+    border-color: var(--color-accent-500);
+    color: var(--color-accent-400);
 }
 </style>
