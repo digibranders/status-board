@@ -1,10 +1,16 @@
 <template>
     <transition name="slide-fade" appear>
         <div>
-            <h1 class="ui-edit-maintenance__title">{{ pageName }}</h1>
+            <PageHeader :title="pageName">
+                <template #breadcrumb>
+                    <router-link to="/maintenance">{{ $t("Maintenance") }}</router-link>
+                    <span aria-hidden="true">/</span>
+                    <span>{{ pageName }}</span>
+                </template>
+            </PageHeader>
             <form @submit.prevent="submit">
-                <AppCard class="ui-edit-maintenance__card">
-                    <div class="ui-edit-maintenance__col">
+                <div class="ui-edit-maintenance__form">
+                    <FormSection :title="$t('Details')" :help="$t('maintenanceDetailsHelp')">
                         <!-- Title -->
                         <div class="ui-edit-maintenance__field">
                             <AppInput id="name" v-model="maintenance.title" type="text" :label="$t('Title')" required />
@@ -23,6 +29,9 @@
                             </div>
                         </div>
 
+                    </FormSection>
+
+                    <FormSection :title="$t('What it affects')" :help="$t('maintenanceAffectsHelp')">
                         <!-- Affected Monitors -->
                         <h2 class="ui-edit-maintenance__subtitle">{{ $t("Affected Monitors") }}</h2>
 
@@ -67,7 +76,9 @@
                             </div>
                         </div>
 
-                        <h2 class="ui-edit-maintenance__subtitle">{{ $t("Date and Time") }}</h2>
+                    </FormSection>
+
+                    <FormSection :title="$t('Date and Time')" :help="$t('maintenanceWhenHelp')">
 
                         <!-- Strategy -->
                         <div class="ui-edit-maintenance__field">
@@ -344,14 +355,14 @@
                                 <div class="ui-edit-maintenance__help">{{ $t("Sets end time based on start time") }}</div>
                             </div>
                         </template>
-                    </div>
+                    </FormSection>
 
                     <div class="ui-edit-maintenance__bottom-bar">
                         <AppButton id="monitor-submit-btn" variant="primary" type="submit" :disabled="processing" :loading="processing">
                             {{ $t("Save") }}
                         </AppButton>
                     </div>
-                </AppCard>
+                </div>
             </form>
 
             <Confirm ref="confirmNoMonitors" :yes-text="$t('Yes')" :no-text="$t('No')" @yes="doSubmit">
@@ -823,27 +834,19 @@ export default {
 </script>
 
 <style scoped>
-.ui-edit-maintenance__title {
-    margin: 0 0 1rem;
-    font-size: 1.375rem;
-    font-weight: 600;
-    color: var(--text-primary);
-}
-
 .ui-edit-maintenance__subtitle {
-    margin: 2rem 0 0.5rem;
-    font-size: 1.0625rem;
+    margin: 1.5rem 0 0.5rem;
+    font-size: var(--text-size-body);
     font-weight: 600;
     color: var(--text-primary);
 }
 
-.ui-edit-maintenance__card {
-    position: relative;
-    padding-bottom: 4rem;
+.ui-edit-maintenance__subtitle:first-child {
+    margin-top: 0;
 }
 
-.ui-edit-maintenance__col {
-    max-width: 48rem;
+.ui-edit-maintenance__form {
+    max-width: 62rem;
 }
 
 .ui-edit-maintenance__field {
@@ -942,11 +945,9 @@ export default {
     z-index: 10;
     display: flex;
     justify-content: flex-end;
-    margin-top: 1.5rem;
-    padding: 0.75rem 1.25rem;
-    margin-left: -1.25rem;
-    margin-right: -1.25rem;
-    margin-bottom: -1.25rem;
+    margin: 0 calc(var(--space-4) * -1);
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--border-subtle);
     background-color: color-mix(in srgb, var(--surface-overlay) 92%, transparent);
     backdrop-filter: blur(4px);
     border-top: 1px solid var(--border-subtle);

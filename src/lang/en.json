@@ -1714,5 +1714,9 @@
     "Paused": "Paused",
     "Monitor": "Monitor",
     "Page": "Page",
-    "Display": "Display"
+    "Display": "Display",
+    "maintenanceDetailsHelp": "A short title and a note for people reading the status page.",
+    "What it affects": "What it affects",
+    "maintenanceAffectsHelp": "Affected monitors pause during the window. Choose where the notice is shown.",
+    "maintenanceWhenHelp": "Run once, on a schedule, or by cron expression."
 }
