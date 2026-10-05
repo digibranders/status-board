@@ -1,98 +1,155 @@
 <template>
-    <transition ref="tableContainer" name="slide-fade" appear>
-        <div v-if="$route.name === 'DashboardHome'" class="ui-home">
-            <h1 class="ui-home__title">
-                {{ $t("Quick Stats") }}
-            </h1>
+    <transition name="slide-fade" appear>
+        <div v-if="$route.name === 'DashboardHome'" ref="tableContainer" class="ui-home">
+            <PageHeader :title="$t('Overview')">
+                <template #leading>
+                    <StatusDot :state="overallState" />
+                </template>
+                <template #meta>
+                    {{ headline }}
+                </template>
+            </PageHeader>
 
-            <div class="ui-home__stats">
-                <AppCard class="ui-home__stat">
-                    <h3>{{ $t("Up") }}</h3>
-                    <span class="ui-home__stat-value" :class="{ 'ui-home__stat-value--up': $root.stats.up > 0 }">
-                        {{ $root.stats.up }}
-                    </span>
-                </AppCard>
-                <AppCard class="ui-home__stat">
-                    <h3>{{ $t("Down") }}</h3>
-                    <span class="ui-home__stat-value" :class="{ 'ui-home__stat-value--down': $root.stats.down > 0 }">
-                        {{ $root.stats.down }}
-                    </span>
-                </AppCard>
-                <AppCard class="ui-home__stat">
-                    <h3>{{ $t("Maintenance") }}</h3>
-                    <span
-                        class="ui-home__stat-value"
-                        :class="{ 'ui-home__stat-value--maintenance': $root.stats.maintenance > 0 }"
-                    >
-                        {{ $root.stats.maintenance }}
-                    </span>
-                </AppCard>
-                <AppCard class="ui-home__stat">
-                    <h3>{{ $t("Unknown") }}</h3>
-                    <span class="ui-home__stat-value">{{ $root.stats.unknown }}</span>
-                </AppCard>
-                <AppCard class="ui-home__stat">
-                    <h3>{{ $t("pauseDashboardHome") }}</h3>
-                    <span class="ui-home__stat-value">{{ $root.stats.pause }}</span>
-                </AppCard>
-            </div>
-
-            <AppCard class="ui-home__table-card">
-                <div class="ui-home__table-header">
-                    <AppButton variant="danger" size="sm" :disabled="clearingAllEvents" @click="clearAllEventsDialog">
-                        {{ $t("Clear All Events") }}
-                    </AppButton>
-                </div>
-                <div class="ui-home__table-scroll">
-                <table class="ui-home__table">
-                    <thead>
-                        <tr>
-                            <th v-if="showGroupColumn">{{ $t("Group Name") }}</th>
-                            <th class="ui-home__name-col">{{ $t("Name") }}</th>
-                            <th>{{ $t("Status") }}</th>
-                            <th>{{ $t("DateTime") }}</th>
-                            <th>{{ $t("Message") }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="(beat, index) in displayedRecords" :key="index">
-                            <td v-if="showGroupColumn">
-                                <router-link
-                                    v-if="getGroupName(beat.monitorID)"
-                                    :to="`/dashboard/${getGroupId(beat.monitorID)}`"
-                                >
-                                    {{ getGroupName(beat.monitorID) }}
-                                </router-link>
-                                <span v-else class="ui-home__muted">—</span>
-                            </td>
-                            <td class="ui-home__name-col">
-                                <router-link :to="`/dashboard/${beat.monitorID}`">
-                                    {{ $root.monitorList[beat.monitorID]?.name }}
-                                </router-link>
-                            </td>
-                            <td><Status :status="beat.status" /></td>
-                            <td><Datetime :value="beat.time" /></td>
-                            <td>{{ beat.msg }}</td>
-                        </tr>
-
-                        <tr v-if="importantHeartBeatListLength === 0">
-                            <td :colspan="tableColumnCount" class="ui-home__empty">
-                                {{ $t("No important events") }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-                </div>
-
-                <div class="ui-home__pagination">
-                    <pagination
-                        v-model="page"
-                        :records="importantHeartBeatListLength"
-                        :per-page="perPage"
-                        :options="paginationConfig"
-                    />
-                </div>
+            <AppCard v-if="monitorCount === 0" class="ui-home__empty-card">
+                <EmptyState
+                    icon="heartbeat"
+                    :title="$t('Monitor your first site')"
+                    :description="$t('monitorFirstSiteText')"
+                >
+                    <router-link to="/add">
+                        <AppButton variant="primary">
+                            <template #icon>
+                                <font-awesome-icon icon="plus" />
+                            </template>
+                            {{ $t("Add New Monitor") }}
+                        </AppButton>
+                    </router-link>
+                </EmptyState>
             </AppCard>
+
+            <template v-else>
+                <div class="ui-home__stats">
+                    <StatTile
+                        :label="$t('Monitors up')"
+                        :value="`${$root.stats.up} / ${$root.stats.active}`"
+                        :hint="$root.stats.pause > 0 ? $t('pausedCount', { count: $root.stats.pause }) : ''"
+                        :tone="$root.stats.down > 0 ? 'down' : 'up'"
+                    />
+                    <StatTile :label="$t('Uptime (24h)')" :value="averageUptime" />
+                    <StatTile
+                        :label="$t('Open incidents')"
+                        :value="String($root.stats.down)"
+                        :tone="$root.stats.down > 0 ? 'down' : ''"
+                    />
+                    <StatTile :label="$t('Avg. response (24h)')" :value="averageResponse" />
+                </div>
+
+                <AppCard v-if="attentionList.length > 0" class="ui-home__block">
+                    <template #header>
+                        <h2 class="ui-home__block-title">{{ $t("Needs attention") }}</h2>
+                    </template>
+                    <ul class="ui-home__attention">
+                        <li v-for="item in attentionList" :key="item.id">
+                            <router-link :to="`/dashboard/${item.id}`" class="ui-home__attention-row">
+                                <StatusDot :status="item.status" />
+                                <span class="ui-home__attention-name">{{ item.name }}</span>
+                                <span class="ui-home__attention-msg">{{ item.msg }}</span>
+                                <span class="ui-home__attention-time">{{ item.duration }}</span>
+                            </router-link>
+                        </li>
+                    </ul>
+                </AppCard>
+
+                <AppCard v-if="showGetStarted" class="ui-home__block">
+                    <template #header>
+                        <div class="ui-home__block-head">
+                            <h2 class="ui-home__block-title">{{ $t("Get started") }}</h2>
+                            <AppButton variant="ghost" size="sm" @click="dismissGetStarted">
+                                {{ $t("Dismiss") }}
+                            </AppButton>
+                        </div>
+                    </template>
+                    <ul class="ui-home__steps">
+                        <li v-for="step in getStartedSteps" :key="step.to" :class="{ 'ui-home__step--done': step.done }">
+                            <router-link :to="step.to" class="ui-home__step">
+                                <span class="ui-home__step-mark" aria-hidden="true">
+                                    <font-awesome-icon v-if="step.done" icon="check" />
+                                </span>
+                                <span>{{ step.label }}</span>
+                            </router-link>
+                        </li>
+                    </ul>
+                </AppCard>
+
+                <AppCard class="ui-home__block ui-home__table-card">
+                    <template #header>
+                        <div class="ui-home__block-head">
+                            <h2 class="ui-home__block-title">{{ $t("Recent events") }}</h2>
+                            <AppDropdownMenu align="end">
+                                <template #trigger>
+                                    <span>
+                                        <AppButton variant="ghost" size="sm" :aria-label="$t('More actions')">
+                                            <font-awesome-icon icon="ellipsis-h" />
+                                        </AppButton>
+                                    </span>
+                                </template>
+                                <AppMenuItem icon="trash" danger :disabled="clearingAllEvents" @select="clearAllEventsDialog">
+                                    {{ $t("Clear All Events") }}
+                                </AppMenuItem>
+                            </AppDropdownMenu>
+                        </div>
+                    </template>
+                    <div class="ui-home__table-scroll">
+                        <table class="ui-home__table">
+                            <thead>
+                                <tr>
+                                    <th v-if="showGroupColumn">{{ $t("Group Name") }}</th>
+                                    <th class="ui-home__name-col">{{ $t("Name") }}</th>
+                                    <th>{{ $t("Status") }}</th>
+                                    <th>{{ $t("When") }}</th>
+                                    <th>{{ $t("Message") }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="(beat, index) in displayedRecords" :key="index">
+                                    <td v-if="showGroupColumn">
+                                        <router-link
+                                            v-if="getGroupName(beat.monitorID)"
+                                            :to="`/dashboard/${getGroupId(beat.monitorID)}`"
+                                        >
+                                            {{ getGroupName(beat.monitorID) }}
+                                        </router-link>
+                                        <span v-else class="ui-home__muted">-</span>
+                                    </td>
+                                    <td class="ui-home__name-col">
+                                        <router-link :to="`/dashboard/${beat.monitorID}`">
+                                            {{ $root.monitorList[beat.monitorID]?.name }}
+                                        </router-link>
+                                    </td>
+                                    <td><Status :status="beat.status" /></td>
+                                    <td :title="$root.datetime(beat.time)">{{ relativeTime(beat.time) }}</td>
+                                    <td class="ui-home__msg">{{ beat.msg }}</td>
+                                </tr>
+
+                                <tr v-if="importantHeartBeatListLength === 0">
+                                    <td :colspan="tableColumnCount" class="ui-home__empty">
+                                        {{ $t("No important events") }}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="ui-home__pagination">
+                        <pagination
+                            v-model="page"
+                            :records="importantHeartBeatListLength"
+                            :per-page="perPage"
+                            :options="paginationConfig"
+                        />
+                    </div>
+                </AppCard>
+            </template>
         </div>
     </transition>
     <Confirm
@@ -109,13 +166,16 @@
 
 <script>
 import Status from "../components/Status.vue";
-import Datetime from "../components/Datetime.vue";
 import Pagination from "v-pagination-3";
 import Confirm from "../components/Confirm.vue";
+import dayjs from "dayjs";
+
+const GET_STARTED_DISMISSED_KEY = "getStartedDismissed";
+const STATUS_DOWN = 0;
+const STATUS_PENDING = 2;
 
 export default {
     components: {
-        Datetime,
         Status,
         Pagination,
         Confirm,
@@ -138,9 +198,130 @@ export default {
             importantHeartBeatListLength: 0,
             displayedRecords: [],
             clearingAllEvents: false,
+            now: dayjs(),
+            nowTimer: null,
+            getStartedDismissed: false,
         };
     },
     computed: {
+        monitorCount() {
+            return Object.keys(this.$root.monitorList).length;
+        },
+
+        /**
+         * State used for the dot next to the page title.
+         * @returns {string} down | pending | up | paused | unknown
+         */
+        overallState() {
+            const stats = this.$root.stats;
+            if (stats.down > 0) {
+                return "down";
+            }
+            if (stats.pending > 0) {
+                return "pending";
+            }
+            if (stats.active > 0) {
+                return "up";
+            }
+            return this.monitorCount > 0 ? "paused" : "unknown";
+        },
+
+        headline() {
+            const stats = this.$root.stats;
+            if (this.monitorCount === 0) {
+                return this.$t("No monitors yet");
+            }
+            if (stats.down > 0) {
+                return this.$t("monitorsDownHeadline", { count: stats.down, total: stats.active });
+            }
+            if (stats.pending > 0) {
+                return this.$t("monitorsRetryingHeadline", { count: stats.pending });
+            }
+            if (stats.active === 0) {
+                return this.$t("All monitors are paused");
+            }
+            return this.$t("All systems operational");
+        },
+
+        averageUptime() {
+            const values = [];
+            for (const id in this.$root.monitorList) {
+                const value = this.$root.uptimeList[`${id}_24`];
+                if (this.$root.monitorList[id].active && typeof value === "number") {
+                    values.push(value);
+                }
+            }
+            if (values.length === 0) {
+                return "-";
+            }
+            const mean = values.reduce((a, b) => a + b, 0) / values.length;
+            return `${(Math.round(mean * 10000) / 100).toFixed(2)}%`;
+        },
+
+        averageResponse() {
+            const values = [];
+            for (const id in this.$root.monitorList) {
+                const value = this.$root.avgPingList[id];
+                if (this.$root.monitorList[id].active && typeof value === "number") {
+                    values.push(value);
+                }
+            }
+            if (values.length === 0) {
+                return "-";
+            }
+            return `${Math.round(values.reduce((a, b) => a + b, 0) / values.length)} ms`;
+        },
+
+        /**
+         * Down and retrying monitors, worst first, each with how long the state has lasted.
+         * @returns {Array<{id: string, name: string, status: number, msg: string, duration: string}>} Rows
+         */
+        attentionList() {
+            const rows = [];
+            for (const id in this.$root.monitorList) {
+                const monitor = this.$root.monitorList[id];
+                const last = this.$root.lastHeartbeatList[id];
+                if (!monitor.active || !last || (last.status !== STATUS_DOWN && last.status !== STATUS_PENDING)) {
+                    continue;
+                }
+                const since = this.stateSince(id, last.status);
+                const duration = since ? this.now.from(since, true) : "";
+                const label = last.status === STATUS_DOWN ? "downFor" : "pendingFor";
+                rows.push({
+                    id,
+                    name: monitor.name,
+                    status: last.status,
+                    msg: last.msg || "",
+                    duration: duration ? this.$t(label, { duration }) : "",
+                });
+            }
+            return rows.sort((a, b) => a.status - b.status);
+        },
+
+        getStartedSteps() {
+            return [
+                {
+                    to: "/add",
+                    label: this.$t("stepAddMonitor"),
+                    done: this.monitorCount > 0,
+                },
+                {
+                    to: "/settings/notifications",
+                    label: this.$t("stepNotification"),
+                    done: this.$root.notificationList.length > 0,
+                },
+                {
+                    to: "/add-status-page",
+                    label: this.$t("stepStatusPage"),
+                    done: this.$root.statusPageList.length > 0,
+                },
+            ];
+        },
+
+        showGetStarted() {
+            return !this.getStartedDismissed && this.getStartedSteps.some((step) => !step.done);
+        },
+
         showGroupColumn() {
             return Object.values(this.$root.monitorList).some((m) => m.parent != null);
         },
@@ -161,6 +342,15 @@ export default {
     },
 
     mounted() {
+        try {
+            this.getStartedDismissed = localStorage.getItem(GET_STARTED_DISMISSED_KEY) === "1";
+        } catch (e) {
+            this.getStartedDismissed = false;
+        }
+        this.nowTimer = setInterval(() => {
+            this.now = dayjs();
+        }, 30000);
+
         this.getImportantHeartbeatListLength();
 
         this.$root.emitter.on("newImportantHeartbeat", this.onNewImportantHeartbeat);
@@ -172,12 +362,50 @@ export default {
     },
 
     beforeUnmount() {
+        clearInterval(this.nowTimer);
         this.$root.emitter.off("newImportantHeartbeat", this.onNewImportantHeartbeat);
 
         window.removeEventListener("resize", this.updatePerPage);
     },
 
     methods: {
+        /**
+         * Time the monitor entered its current status, from the heartbeats held in memory.
+         * @param {string} monitorID Monitor ID
+         * @param {number} status Current status
+         * @returns {dayjs.Dayjs|null} Start of the current run, or null without heartbeats
+         */
+        stateSince(monitorID, status) {
+            const beats = this.$root.heartbeatList[monitorID] || [];
+            let since = null;
+            for (let i = beats.length - 1; i >= 0 && beats[i].status === status; i--) {
+                since = beats[i].time;
+            }
+            return since ? this.$root.toDayjs(since) : null;
+        },
+
+        /**
+         * Human readable age of a heartbeat time ("5 minutes ago").
+         * @param {string} time Heartbeat time
+         * @returns {string} Relative time
+         */
+        relativeTime(time) {
+            return this.$root.toDayjs(time).from(this.now);
+        },
+
+        /**
+         * Hide the get started card for good (kept in localStorage when available).
+         * @returns {void}
+         */
+        dismissGetStarted() {
+            this.getStartedDismissed = true;
+            try {
+                localStorage.setItem(GET_STARTED_DISMISSED_KEY, "1");
+            } catch (e) {
+                // Storage can be blocked; the card then reappears on the next visit.
+            }
+        },
+
         /**
          * Returns the group (parent) name for a monitor, or empty string if none.
          * @param {number} monitorID - The monitor ID.
@@ -249,6 +477,9 @@ export default {
          */
         updatePerPage() {
             const tableContainer = this.$refs.tableContainer;
+            if (!tableContainer) {
+                return;
+            }
             const tableContainerHeight = tableContainer.offsetHeight;
             const availableHeight = window.innerHeight - tableContainerHeight;
             const additionalPerPage = Math.floor(availableHeight / 58);
@@ -301,66 +532,133 @@ export default {
 </script>
 
 <style scoped>
-.ui-home__title {
-    font-size: 1.25rem;
-    font-weight: 600;
-    color: var(--text-primary);
-    margin-bottom: 1rem;
-}
-
 .ui-home__stats {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
     gap: 0.875rem;
-    margin-bottom: 1.25rem;
+    margin-bottom: var(--space-5);
 }
 
-.ui-home__stat {
-    text-align: center;
+.ui-home__block {
+    margin-bottom: var(--space-5);
 }
 
-.ui-home__stat h3 {
-    font-size: 0.8125rem;
+.ui-home__block-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.ui-home__block-title {
+    margin: 0;
+    font-size: var(--text-size-section);
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.ui-home__empty-card {
+    margin-top: var(--space-2);
+}
+
+.ui-home__attention {
+    margin: -0.5rem -0.75rem;
+    padding: 0;
+    list-style: none;
+}
+
+.ui-home__attention-row {
+    display: grid;
+    grid-template-columns: auto minmax(8rem, 14rem) 1fr auto;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 0.625rem 0.75rem;
+    border-radius: var(--radius-control);
+    color: var(--text-primary);
+    text-decoration: none;
+    transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.ui-home__attention-row:hover {
+    background-color: var(--surface-hover);
+}
+
+.ui-home__attention-name {
     font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ui-home__attention-msg {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--text-size-body-sm);
     color: var(--text-secondary);
-    margin: 0 0 0.5rem;
 }
 
-.ui-home__stat-value {
-    display: block;
-    font-size: 1.75rem;
-    font-weight: 700;
+.ui-home__attention-time {
+    font-size: var(--text-size-body-sm);
     color: var(--text-tertiary);
-    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 
-.ui-home__stat-value--up {
-    color: var(--color-up);
+.ui-home__steps {
+    display: grid;
+    gap: var(--space-1);
+    margin: -0.5rem -0.75rem;
+    padding: 0;
+    list-style: none;
 }
 
-.ui-home__stat-value--down {
-    color: var(--color-down);
+.ui-home__step {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 0.625rem 0.75rem;
+    border-radius: var(--radius-control);
+    font-size: var(--text-size-body);
+    color: var(--text-primary);
+    text-decoration: none;
+    transition: background-color var(--duration-fast) var(--ease-out);
 }
 
-.ui-home__stat-value--maintenance {
-    color: var(--color-maintenance);
+.ui-home__step:hover {
+    background-color: var(--surface-hover);
+}
+
+.ui-home__step-mark {
+    display: grid;
+    place-items: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 1.5px solid var(--border-strong);
+    border-radius: var(--radius-pill);
+    font-size: 0.625rem;
+    color: var(--surface-base);
+}
+
+.ui-home__step--done .ui-home__step-mark {
+    border-color: var(--color-up);
+    background-color: var(--color-up);
+}
+
+.ui-home__step--done .ui-home__step {
+    color: var(--text-tertiary);
 }
 
 .ui-home__table-scroll {
+    margin: -0.5rem -0.75rem 0;
     overflow-x: auto;
-}
-
-.ui-home__table-header {
-    display: flex;
-    justify-content: flex-end;
-    margin-bottom: 0.875rem;
 }
 
 .ui-home__table {
     width: 100%;
     min-width: 32rem;
     border-collapse: collapse;
-    font-size: 0.8125rem;
+    font-size: var(--text-size-body-sm);
 }
 
 .ui-home__table th {
@@ -378,7 +676,7 @@ export default {
     border-bottom: 1px solid var(--border-subtle);
 }
 
-.ui-home__table td:not(:last-child) {
+.ui-home__table td:not(.ui-home__msg) {
     white-space: nowrap;
 }
 
@@ -388,6 +686,10 @@ export default {
 
 .ui-home__name-col {
     min-width: 10rem;
+}
+
+.ui-home__msg {
+    color: var(--text-secondary);
 }
 
 .ui-home__muted {
@@ -403,5 +705,15 @@ export default {
     display: flex;
     justify-content: center;
     margin-top: 0.75rem;
+}
+
+@media (max-width: 640px) {
+    .ui-home__attention-row {
+        grid-template-columns: auto 1fr auto;
+    }
+
+    .ui-home__attention-msg {
+        display: none;
+    }
 }
 </style>

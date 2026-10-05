@@ -145,7 +145,8 @@ export function getToastSuccessTimeout() {
  * @returns {(number|boolean)} Timeout in ms. If false timeout disabled.
  */
 export function getToastErrorTimeout() {
-    let errorTimeout = -1;
+    // Default: errors dismiss after 8 seconds. Users can still pick -1 (never) in settings.
+    let errorTimeout = 8000;
 
     if (localStorage.toastErrorTimeout !== undefined) {
         const parsedTimeout = parseInt(localStorage.toastErrorTimeout);

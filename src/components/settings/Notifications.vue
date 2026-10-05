@@ -151,7 +151,7 @@ export default {
     data() {
         return {
             toastSuccessTimeoutSecs: 20,
-            toastErrorTimeoutSecs: -1,
+            toastErrorTimeoutSecs: 8,
             /**
              * Variable to store the input for new certificate expiry day.
              */

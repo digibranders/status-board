@@ -13,6 +13,13 @@ import AppBadge from "./AppBadge.vue";
 import AppCard from "./AppCard.vue";
 import AppTooltip from "./AppTooltip.vue";
 import AppTabs from "./AppTabs.vue";
+import StatusDot from "./StatusDot.vue";
+import StatTile from "./StatTile.vue";
+import PageHeader from "./PageHeader.vue";
+import EmptyState from "./EmptyState.vue";
+import Skeleton from "./Skeleton.vue";
+import Kbd from "./Kbd.vue";
+import SegmentedControl from "./SegmentedControl.vue";
 
 export const uiComponents = {
     AppButton,
@@ -30,6 +37,13 @@ export const uiComponents = {
     AppCard,
     AppTooltip,
     AppTabs,
+    StatusDot,
+    StatTile,
+    PageHeader,
+    EmptyState,
+    Skeleton,
+    Kbd,
+    SegmentedControl,
 };
 
 /**
