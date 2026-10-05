@@ -6,7 +6,6 @@ import { R } from "redbean-node";
 import { username } from "better-auth/plugins";
 import { admin } from "better-auth/plugins";
 import { Socket } from "socket.io";
-import { haveIBeenPwned } from "better-auth/plugins";
 import { twoFactor } from "better-auth/plugins";
 import { apiKey } from "@better-auth/api-key";
 import { createAuthMiddleware, APIError } from "better-auth/api";
@@ -14,6 +13,17 @@ import { createAuthMiddleware, APIError } from "better-auth/api";
 import * as oldAuth from "./auth.js";
 import { hasUser } from "./routers/better-auth-router";
 import { symmetricEncrypt } from "better-auth/crypto";
+import { checkPwnedPassword } from "./pwned-password";
+
+/**
+ * Endpoints that store a new password. Same list as the better-auth haveIBeenPwned plugin used before.
+ */
+const PASSWORD_SETTING_PATHS = ["/sign-up/email", "/change-password", "/reset-password", "/admin/create-user", "/admin/set-user-password"];
+
+/**
+ * True while a legacy user is being moved over, so that an old but breached password does not lock the user out
+ */
+let migratingLegacyUser = false;
 
 export type BetterAuthUser = ReturnType<typeof createAuthInstance>["$Infer"]["Session"]["user"];
 
@@ -87,9 +97,6 @@ function createAuthInstance() {
             // Enable user management API (used for creating the first admin user)
             admin(),
 
-            // Check if the password has been pwned in data breaches
-            haveIBeenPwned(),
-
             twoFactor({
                 schema: {
                     twoFactor: {
@@ -124,6 +131,11 @@ function createAuthInstance() {
 
         hooks: {
             before: createAuthMiddleware(async (ctx) => {
+                // Reject passwords known from data breaches. Best effort, see pwned-password.ts
+                if (!migratingLegacyUser && PASSWORD_SETTING_PATHS.includes(ctx.path)) {
+                    await checkPwnedPassword(ctx.body?.newPassword ?? ctx.body?.password);
+                }
+
                 if (ctx.path.startsWith("/sign-in/")) {
                     const username = ctx.body?.username;
                     const password = ctx.body?.password;
@@ -279,6 +291,7 @@ export async function doubleCheckPassword(cookie: string, currentPassword: strin
 export async function migrateUser(username: string, password: string) {
     const legacyUser = await oldAuth.login(username, password);
     if (legacyUser) {
+        migratingLegacyUser = true;
         try {
             // Create BetterAuth user with the same username and password
             const newUser = await auth().api.createUser({
@@ -318,6 +331,8 @@ export async function migrateUser(username: string, password: string) {
             log.info("auth", `Migrated legacy user: ${username}`);
         } catch (e) {
             log.error("auth", `Failed to migrate legacy user ${username}:`, e);
+        } finally {
+            migratingLegacyUser = false;
         }
     } else {
         log.info("auth", `No legacy user found for username: ${username}, do not migrate.`);

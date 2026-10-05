@@ -15,10 +15,10 @@ class Webpush extends NotificationProvider {
             const publicVapidKey = await setting("webpushPublicVapidKey");
             const privateVapidKey = await setting("webpushPrivateVapidKey");
 
-            webpush.setVapidDetails("https://github.com/louislam/uptime-kuma", publicVapidKey, privateVapidKey);
+            webpush.setVapidDetails("https://github.com/digibranders/status-board", publicVapidKey, privateVapidKey);
 
             const data = JSON.stringify({
-                title: "Uptime Kuma",
+                title: "Status Board",
                 body: msg,
             });
 
