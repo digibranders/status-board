@@ -73,3 +73,29 @@ export async function selectOption(page, testId, value) {
     await page.getByTestId(testId).click();
     await page.locator(`[role="option"][data-value="${value}"]`).click();
 }
+
+/**
+ * Expand the collapsed Advanced section of the monitor form (add and edit pages).
+ * Does nothing when it is already open.
+ * @param {Page} page Page
+ * @returns {Promise<void>}
+ */
+export async function openMonitorAdvanced(page) {
+    const toggle = page.getByRole("button", { name: "Advanced" });
+    if ((await toggle.getAttribute("aria-expanded")) === "false") {
+        await toggle.click();
+    }
+}
+
+/**
+ * Expand the Advanced group in the status page editor sidebar (domains, analytics, RSS, custom CSS).
+ * Does nothing when it is already open.
+ * @param {Page} page Page
+ * @returns {Promise<void>}
+ */
+export async function openStatusPageAdvanced(page) {
+    const details = page.locator("details.ui-sb-details");
+    if (!(await details.evaluate((el) => el.open))) {
+        await details.locator("summary").click();
+    }
+}

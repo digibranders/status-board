@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, restoreSqliteSnapshot, screenshot, selectOption } from "../util-test";
+import { login, openMonitorAdvanced, restoreSqliteSnapshot, screenshot, selectOption } from "../util-test";
 
 /**
  * Selects the monitor type from the dropdown.
@@ -117,6 +117,9 @@ test.describe("Monitor Form", () => {
         await page.getByTestId("friendly-name-input").fill(friendlyName);
         await page.getByTestId("url-input").fill("https://www.example.com/");
 
+        // These options live in the collapsed Advanced section
+        await openMonitorAdvanced(page);
+
         // Expect error response save enabled by default
         await expect(page.getByLabel("Save HTTP Error Response for Notifications")).toBeChecked();
 
@@ -130,6 +133,7 @@ test.describe("Monitor Form", () => {
 
         await page.getByRole("link", { name: "Edit" }).click();
         await page.waitForURL("/edit/*");
+        await openMonitorAdvanced(page);
 
         await expect(page.getByLabel("Save HTTP Success Response for Notifications")).toBeHidden();
         await expect(page.getByLabel("Save HTTP Error Response for Notifications")).not.toBeChecked();

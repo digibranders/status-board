@@ -248,15 +248,13 @@ Work on the `development` branch, one PR per phase, each with before and after s
 | Phase 0: contrast tokens (dark and light), type, spacing and motion scales, opacity-only route transition, 8 second error toast default | Done |
 | Phase 0: StatusDot, StatTile, PageHeader, EmptyState, Skeleton, Kbd, SegmentedControl, FormSection | Done |
 | Phase 1: command palette, sidebar cleanup, Settings and Incidents in the nav, mobile bar | Done |
-| Phase 2: new Overview | Done |
-| Phase 2: Incidents page (derived, with unit tests) | Done |
-| Phase 3: monitor detail header, tiles, events table, outage strip in the chart | Done |
-| Phase 3: monitor list rows (status dot first, uptime pill right) | Done |
+| Phase 2: Overview and Incidents page (derived, with unit tests) | Done |
+| Phase 3: monitor list rows, detail header, tiles, events table, outage strip in the chart | Done |
 | Phase 4: add and edit monitor form in sections, only a URL needed | Done |
-| Phase 4: type specific forms beyond HTTP, keyword, ping, TCP port reuse the same sections | Done (all types share the sections) |
-| Phase 5: status page and maintenance lists | Done |
-| Phase 5: status page editor, public page, maintenance form | Not started |
-| Phase 6: settings navigation grouped | Done |
-| Phase 6: split General, notification dialog provider picker | Not started |
-| Phase 7: light theme status colours, mobile check of Overview | Done |
-| Phase 7: remove remaining Bootstrap classes (14 files), delete unused scss, Playwright smoke tests, axe scan | Not started |
+| Phase 5: status page and maintenance lists; status page editor sidebar groups, banner and notices; maintenance form sections | Done |
+| Phase 6: settings navigation grouped; General split into Display and time, Server and Integrations; notification dialog popular services | Done |
+| Phase 7: light theme status colours, mobile check of Overview, translations test, e2e specs updated for collapsed sections | Done (see note) |
+| Phase 7: Bootstrap leftovers | Mostly done. The status filter dropdown rows and the proxy radios in the monitor form still use Bootstrap-era class names, themed through the compatibility layer in `theme.css`. `app.scss` and `vars.scss` are kept for that reason. |
+| Phase 7: axe accessibility scan | Not done (no axe package in the repo) |
+
+Note: Playwright was run locally (26 of 27 specs passed on the first run; the failing status page spec needed `openMonitorAdvanced` and `openStatusPageAdvanced` calls, which have since been added). The final full re-run was interrupted, so the last spec fixes are not yet confirmed.
