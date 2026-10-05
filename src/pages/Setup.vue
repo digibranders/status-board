@@ -21,6 +21,10 @@
                     type="text"
                     :label="$t('Username')"
                     :placeholder="$t('Username')"
+                    :help="$t('usernameRules')"
+                    pattern="[A-Za-z0-9_.]{3,30}"
+                    :title="$t('usernameRules')"
+                    autocomplete="username"
                     required
                     data-cy="username-input"
                 />
