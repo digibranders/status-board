@@ -22,11 +22,11 @@ class Alerta extends NotificationProvider {
                 environment: notification.alertaEnvironment,
                 severity: "critical",
                 correlate: [],
-                service: ["UptimeKuma"],
+                service: ["StatusBoard"],
                 value: "Timeout",
-                tags: ["uptimekuma"],
+                tags: ["statusboard"],
                 attributes: {},
-                origin: "uptimekuma",
+                origin: "statusboard",
                 type: "exceptionAlert",
             };
 
@@ -37,7 +37,7 @@ class Alerta extends NotificationProvider {
                     {
                         event: "msg",
                         text: msg,
-                        group: "uptimekuma-msg",
+                        group: "statusboard-msg",
                         resource: "Message",
                     },
                     data
@@ -49,7 +49,7 @@ class Alerta extends NotificationProvider {
                     {
                         correlate: ["service_up", "service_down"],
                         event: monitorJSON["type"],
-                        group: "uptimekuma-" + monitorJSON["type"],
+                        group: "statusboard-" + monitorJSON["type"],
                         resource: monitorJSON["name"],
                     },
                     data

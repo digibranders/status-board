@@ -18,7 +18,7 @@ class JiraServiceManagement extends NotificationProvider {
         try {
             if (heartbeatJSON == null) {
                 // Test notification
-                let notificationTestAlias = "uptime-kuma-notification-test";
+                let notificationTestAlias = "status-board-notification-test";
                 let data = {
                     message: msg,
                     alias: notificationTestAlias,

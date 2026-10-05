@@ -18,4 +18,4 @@ Security fixes are released for the latest version only. Please upgrade before r
 - Run Status Board behind HTTPS (see [docs/reverse-proxy.md](docs/reverse-proxy.md)) and enable **Trust Proxy**.
 - Use a strong admin password and enable two-factor authentication under **Settings → Security**.
 - Keep `data/` on a local disk and back it up. It holds the database and the authentication secret.
-- Set `UPTIME_KUMA_AUTH_SECRET` if you want the secret to live outside `data/db-config.json`.
+- Set `STATUS_BOARD_AUTH_SECRET` if you want the secret to live outside `data/db-config.json`.

@@ -58,11 +58,11 @@ body:
       required: false
 
   - type: input
-    id: uptime-kuma-version
+    id: status-board-version
     attributes:
-      label: 🐻 Uptime-Kuma Version
+      label: 🐻 Status-Board Version
       description: |
-        What version of Uptime-Kuma are you running?
+        What version of Status-Board are you running?
         Please do not provide Docker tags like `latest` or `1`.
       placeholder: |
         e.g., 1.23.16 or 2.0.0-beta.2

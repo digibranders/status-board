@@ -1,7 +1,7 @@
 import { test } from "@playwright/test";
 import { getSqliteDatabaseExists, login, screenshot, takeSqliteSnapshot } from "../util-test";
 
-test.describe("Uptime Kuma Setup", () => {
+test.describe("Status Board Setup", () => {
     test.skip(() => getSqliteDatabaseExists(), "Must only run once per session");
 
     test.afterEach(async ({ page }, testInfo) => {
@@ -25,8 +25,8 @@ test.describe("Uptime Kuma Setup", () => {
         await page.getByRole("textbox", { name: "Username" }).click();
         await page.getByRole("textbox", { name: "Username" }).fill("admin");
         // Password inputs do not have the textbox role
-        await page.locator('input[type="password"]').nth(0).fill("Kuma-E2E-8f4Q2xR9p");
-        await page.locator('input[type="password"]').nth(1).fill("Kuma-E2E-8f4Q2xR9p");
+        await page.locator('input[type="password"]').nth(0).fill("Board-E2E-8f4Q2xR9p");
+        await page.locator('input[type="password"]').nth(1).fill("Board-E2E-8f4Q2xR9p");
         await page.getByRole("button", { name: "Create" }).click();
         // User is auto-logged in and redirected to dashboard
         await page.waitForURL("/dashboard");

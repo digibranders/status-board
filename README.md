@@ -4,8 +4,7 @@
 
 # Status Board
 
-Self-hosted uptime monitoring with public status pages, built on [Uptime Kuma](https://github.com/louislam/uptime-kuma)
-and given a fully custom interface.
+Self-hosted uptime monitoring with public status pages and a fully custom interface.
 
 ## Features
 
@@ -80,5 +79,4 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability.
 
 ## License and credits
 
-MIT licensed, see [LICENSE](LICENSE). Status Board is derived from
-[Uptime Kuma](https://github.com/louislam/uptime-kuma) by Louis Lam and contributors.
+MIT licensed, see [LICENSE](LICENSE).

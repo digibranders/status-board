@@ -57,4 +57,4 @@ Route to port `3001` of the container. Traefik forwards WebSocket upgrades autom
   WebSocket upgrade.
 - **"Origin (...) does not match host (...)" in the server log:** the `Host` seen by Status Board differs from the
   browser's origin. Make sure the proxy passes the original `Host` header.
-- Set `UPTIME_KUMA_WS_ORIGIN_CHECK=bypass` only as a last resort, as it disables the WebSocket origin check.
+- Set `STATUS_BOARD_WS_ORIGIN_CHECK=bypass` only as a last resort, as it disables the WebSocket origin check.

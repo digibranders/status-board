@@ -17,7 +17,7 @@ function mockFetch(impl: (url: string) => Promise<Response>) {
 describe("checkPwnedPassword()", () => {
     afterEach(() => {
         globalThis.fetch = realFetch;
-        delete process.env.UPTIME_KUMA_DISABLE_PWNED_CHECK;
+        delete process.env.STATUS_BOARD_DISABLE_PWNED_CHECK;
     });
 
     test("rejects a password that is in the breach list and only sends the hash prefix", async () => {
@@ -50,7 +50,7 @@ describe("checkPwnedPassword()", () => {
     });
 
     test("does nothing when disabled", async () => {
-        process.env.UPTIME_KUMA_DISABLE_PWNED_CHECK = "1";
+        process.env.STATUS_BOARD_DISABLE_PWNED_CHECK = "1";
         mockFetch(async () => {
             throw new Error("must not be called");
         });

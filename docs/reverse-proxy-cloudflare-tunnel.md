@@ -12,7 +12,7 @@ To start the tunnel on every boot, set the token in the environment instead:
 services:
   status-board:
     environment:
-      UPTIME_KUMA_CLOUDFLARED_TOKEN: "<token>"
+      STATUS_BOARD_CLOUDFLARED_TOKEN: "<token>"
 ```
 
 The tunnel is a reverse proxy, so also enable **Trust Proxy** in the same settings page.

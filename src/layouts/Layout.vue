@@ -4,7 +4,7 @@
             {{ $root.connectionErrorMsg }}
             <span v-if="$root.showReverseProxyGuide">
                 {{ $t("Using a Reverse Proxy?") }}
-                <a href="https://github.com/digibranders/status-board/blob/master/docs/reverse-proxy.md" target="_blank">
+                <a href="https://github.com/digibranders/status-board/blob/main/docs/reverse-proxy.md" target="_blank">
                     {{ $t("Check how to config it for WebSocket") }}
                 </a>
             </span>

@@ -32,7 +32,7 @@
                 {{ $t("aboutMattermostChannelName") }}
             </p>
             <p class="ui-notif__paragraph">
-                {{ $t("aboutKumaURL") }}
+                {{ $t("aboutStatusBoardURL") }}
             </p>
             <p class="ui-notif__paragraph">
                 {{ $t("aboutIconURL") }}

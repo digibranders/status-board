@@ -43,7 +43,7 @@ class Slack extends NotificationProvider {
                     type: "plain_text",
                     text: "Visit Status Board",
                 },
-                value: "Uptime-Kuma",
+                value: "Status-Board",
                 url: baseURL + getMonitorRelativeURL(monitorJSON.id),
             });
         }

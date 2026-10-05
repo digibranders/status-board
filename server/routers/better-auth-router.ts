@@ -53,7 +53,7 @@ export async function createBetterAuthRouter() {
                 const user = await auth().api.createUser({
                     body: {
                         name: username,
-                        email: `${username}@noreply.uptime-kuma.internal`,
+                        email: `${username}@noreply.status-board.internal`,
                         password,
                         role: "admin",
                         data: {

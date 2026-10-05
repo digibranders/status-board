@@ -8,8 +8,8 @@
             autocomplete="new-password"
         />
         <i18n-t tag="div" keypath="360messengerWayToGetUrlAndToken" class="ui-notif__hint">
-            <a href="https://360messenger.com/en/uptime-kuma" target="_blank">
-                https://360messenger.com/en/uptime-kuma
+            <a href="https://360messenger.com/en/status-board" target="_blank">
+                https://360messenger.com/en/status-board
             </a>
         </i18n-t>
     </div>
@@ -91,7 +91,7 @@ export default {
         Whatsapp360messengerTemplatedTextareaPlaceholder() {
             return this.$t("Example:", [
                 `
-Uptime Kuma Alert{% if monitorJSON %} - {{ monitorJSON['name'] }}{% endif %}
+Status Board Alert{% if monitorJSON %} - {{ monitorJSON['name'] }}{% endif %}
 
 {{ msg }}
                 `,

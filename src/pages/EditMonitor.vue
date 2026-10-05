@@ -1567,7 +1567,7 @@
                             >
                                 <AppCheckbox v-model="monitor.cacheBust">
                                     <i18n-t tag="span" keypath="cacheBusterParam">
-                                        <code>uptime_kuma_cachebuster</code>
+                                        <code>status_board_cachebuster</code>
                                     </i18n-t>
                                 </AppCheckbox>
                                 <div class="form-text">
@@ -2987,7 +2987,7 @@ message HealthCheckResponse {
 <?xml version="1.0" encoding="utf-8"?>
 <soap:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
   <soap:Body>
-    <Uptime>Kuma</Uptime>
+    <Uptime>Status Board</Uptime>
   </soap:Body>
 </soap:Envelope>`,
                 ]);

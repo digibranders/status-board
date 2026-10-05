@@ -107,7 +107,7 @@
             </AppCard>
 
             <div class="ui-maintenance__learn-more">
-                <a href="https://github.com/digibranders/status-board/blob/master/docs/maintenance.md" target="_blank">
+                <a href="https://github.com/digibranders/status-board/blob/main/docs/maintenance.md" target="_blank">
                     {{ $t("Learn More") }}
                 </a>
             </div>

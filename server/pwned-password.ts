@@ -12,13 +12,13 @@ const PWNED_TIMEOUT_MS = 5000;
  * The check is best effort. Self-hosted instances are often offline or behind a restricted proxy, and must still be
  * able to create the admin account, so a failed lookup only logs a warning. Only a confirmed breach is rejected.
  *
- * Set UPTIME_KUMA_DISABLE_PWNED_CHECK=1 to skip the lookup entirely.
+ * Set STATUS_BOARD_DISABLE_PWNED_CHECK=1 to skip the lookup entirely.
  * @param password Plain-text password to check
  * @returns Resolves when the password is acceptable
  * @throws {APIError} BAD_REQUEST if the password is known to be compromised
  */
 export async function checkPwnedPassword(password: unknown): Promise<void> {
-    if (typeof password !== "string" || password === "" || process.env.UPTIME_KUMA_DISABLE_PWNED_CHECK === "1") {
+    if (typeof password !== "string" || password === "" || process.env.STATUS_BOARD_DISABLE_PWNED_CHECK === "1") {
         return;
     }
 

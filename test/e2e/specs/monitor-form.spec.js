@@ -54,7 +54,7 @@ test.describe("Monitor Form", () => {
 
         const friendlyName = "Example DNS NS";
         await page.getByTestId("friendly-name-input").fill(friendlyName);
-        await page.getByTestId("hostname-input").fill("kuma.pet");
+        await page.getByTestId("hostname-input").fill("fynix.digital");
 
         const resolveTypeSelect = page.getByTestId("resolve-type-select");
         await resolveTypeSelect.click();
@@ -66,10 +66,10 @@ test.describe("Monitor Form", () => {
         await page.getByTestId("add-condition-button").click();
         expect(await page.getByTestId("condition").count()).toEqual(2); // 2 explicitly added
 
-        await page.getByTestId("condition-value").nth(0).fill("carl.ns.cloudflare.com");
+        await page.getByTestId("condition-value").nth(0).fill("luciana.ns.cloudflare.com");
         await page.getByTestId("condition-and-or").nth(0).click();
         await page.locator(`[role="option"][data-value="or"]`).click();
-        await page.getByTestId("condition-value").nth(1).fill("jean.ns.cloudflare.com");
+        await page.getByTestId("condition-value").nth(1).fill("ridge.ns.cloudflare.com");
 
         await screenshot(testInfo, page);
         await page.getByTestId("save-button").click();
@@ -88,7 +88,7 @@ test.describe("Monitor Form", () => {
 
         const friendlyName = "Example DNS NS";
         await page.getByTestId("friendly-name-input").fill(friendlyName);
-        await page.getByTestId("hostname-input").fill("kuma.pet");
+        await page.getByTestId("hostname-input").fill("fynix.digital");
 
         const resolveTypeSelect = page.getByTestId("resolve-type-select");
         await resolveTypeSelect.click();

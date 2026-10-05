@@ -48,10 +48,10 @@
                     {{ $t("Don't know how to get the token? Please read the guide:") }}
                     <br />
                     <a
-                        href="https://github.com/digibranders/status-board/blob/master/docs/reverse-proxy-cloudflare-tunnel.md"
+                        href="https://github.com/digibranders/status-board/blob/main/docs/reverse-proxy-cloudflare-tunnel.md"
                         target="_blank"
                     >
-                        https://github.com/digibranders/status-board/blob/master/docs/reverse-proxy-cloudflare-tunnel.md
+                        https://github.com/digibranders/status-board/blob/main/docs/reverse-proxy-cloudflare-tunnel.md
                     </a>
                 </div>
             </div>
@@ -98,8 +98,8 @@
             {{ $t("For example: nginx, Apache and Traefik.") }}
             <br />
             {{ $t("Please read") }}
-            <a href="https://github.com/digibranders/status-board/blob/master/docs/reverse-proxy.md" target="_blank">
-                https://github.com/digibranders/status-board/blob/master/docs/reverse-proxy.md
+            <a href="https://github.com/digibranders/status-board/blob/main/docs/reverse-proxy.md" target="_blank">
+                https://github.com/digibranders/status-board/blob/main/docs/reverse-proxy.md
             </a>
             .
         </div>

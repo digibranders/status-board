@@ -1,7 +1,7 @@
 module.exports = {
     apps: [
         {
-            name: "uptime-kuma",
+            name: "status-board",
             script: "./server/server.js",
         },
     ],

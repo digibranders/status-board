@@ -56,7 +56,7 @@ occ talk:bot:setup &lt;BotId&gt; &lt;ConversationToken&gt;
                 </pre>
 
                 <i18n-t tag="p" keypath="Read more:" class="ui-notif__paragraph">
-                    <a class="ui-notif__link" href="https://nextcloud-talk.readthedocs.io/en/latest/bot-list/#uptime-kuma" target="_blank">
+                    <a class="ui-notif__link" href="https://nextcloud-talk.readthedocs.io/en/latest/bot-list/#status-board" target="_blank">
                         https://nextcloud-talk.readthedocs.io
                     </a>
                 </i18n-t>
