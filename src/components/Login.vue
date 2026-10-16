@@ -50,7 +50,7 @@
                     {{ $t(res.msg) }}
                 </div>
 
-                <router-link v-if="resetEnabled && !tokenRequired" class="ui-login__forgot" to="/reset-password">
+                <router-link v-if="resetEnabled" class="ui-login__forgot" to="/reset-password">
                     Forgot password?
                 </router-link>
             </form>
