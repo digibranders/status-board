@@ -14,6 +14,7 @@ import * as oldAuth from "./auth.js";
 import { hasUser } from "./routers/better-auth-router";
 import { symmetricEncrypt } from "better-auth/crypto";
 import { checkPwnedPassword } from "./pwned-password";
+import { sendPasswordResetEmail } from "./password-reset";
 
 /**
  * Endpoints that store a new password. Same list as the better-auth haveIBeenPwned plugin used before.
@@ -82,6 +83,13 @@ function createAuthInstance() {
             revokeSessionsOnPasswordReset: true,
             enabled: true,
             disableSignUp: true,
+            sendResetPassword: async ({ user, token }) => {
+                try {
+                    await sendPasswordResetEmail(user.name, token);
+                } catch (e) {
+                    log.error("auth", "Password reset email failed:", e instanceof Error ? e.message : e);
+                }
+            },
         },
         rateLimit: {
             // Seconds
