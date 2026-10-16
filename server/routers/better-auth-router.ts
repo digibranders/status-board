@@ -7,11 +7,16 @@ import { log } from "../../src/util";
 // @ts-ignore
 import { allowDevOrigin } from "../util-server.js";
 import { generalErrorResponse } from "../util2";
+import { isPasswordResetEnabled } from "../password-reset";
 
 let processingSetup = false;
 let _hasUser = false;
 let expired = false;
 let setupTimeout: NodeJS.Timeout | null = null;
+
+// Keeps the reset endpoint from being used to spam the owner's mailbox
+let lastResetRequest = 0;
+const RESET_COOLDOWN_MS = 60 * 1000;
 
 const expiredMsg = "Setup has expired. Please restart the server to try again.";
 
@@ -24,6 +29,30 @@ export async function createBetterAuthRouter() {
     betterAuthRouter.all("/api/auth/*", async (req, res) => {
         allowDevOrigin(req, res);
         return toNodeHandler(auth())(req, res);
+    });
+
+    betterAuthRouter.get("/api/password-reset/enabled", (_req, res) => {
+        res.json({ enabled: isPasswordResetEnabled() });
+    });
+
+    // Always answers ok, so it can not be used to find out which usernames exist
+    betterAuthRouter.post("/api/password-reset/request", async (req, res) => {
+        allowDevOrigin(req, res);
+
+        try {
+            const username = req.body?.username;
+            const now = Date.now();
+            if (isPasswordResetEnabled() && typeof username === "string" && now - lastResetRequest > RESET_COOLDOWN_MS) {
+                lastResetRequest = now;
+                const user = await R.knex("better_auth_user").where({ username }).first();
+                if (user) {
+                    await auth().api.requestPasswordReset({ body: { email: user.email } });
+                }
+            }
+        } catch (e) {
+            log.error("auth", "Password reset request error:", e instanceof Error ? e.message : e);
+        }
+        res.json({ ok: true });
     });
 
     // First Setup

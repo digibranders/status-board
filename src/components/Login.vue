@@ -49,13 +49,17 @@
                 <div v-if="res && !res.ok" class="ui-login__error" role="alert">
                     {{ $t(res.msg) }}
                 </div>
+
+                <router-link v-if="resetEnabled && !tokenRequired" class="ui-login__forgot" to="/reset-password">
+                    Forgot password?
+                </router-link>
             </form>
         </div>
     </AuthSplitLayout>
 </template>
 
 <script>
-import { login, verifyTotp } from "../auth-client";
+import { isPasswordResetEnabled, login, verifyTotp } from "../auth-client";
 import HiddenInput from "./HiddenInput.vue";
 import AuthSplitLayout from "./AuthSplitLayout.vue";
 
@@ -72,6 +76,7 @@ export default {
             token: "",
             res: null,
             tokenRequired: false,
+            resetEnabled: false,
         };
     },
 
@@ -85,8 +90,9 @@ export default {
         },
     },
 
-    mounted() {
+    async mounted() {
         document.title += " - Login";
+        this.resetEnabled = await isPasswordResetEnabled();
     },
 
     unmounted() {
@@ -157,6 +163,12 @@ export default {
 
 .ui-login__submit {
     width: 100%;
+}
+
+.ui-login__forgot {
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
+    text-align: center;
 }
 
 .ui-login__error {

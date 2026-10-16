@@ -68,3 +68,41 @@ export async function logout(onSuccess = () => {}) {
         },
     });
 }
+
+/**
+ * @returns Whether password reset by email is configured on the server
+ */
+export async function isPasswordResetEnabled() {
+    try {
+        const res = await fetch(baseURL + "/api/password-reset/enabled");
+        return (await res.json()).enabled === true;
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Ask the server to email a reset link. The server answers ok whether or not the username exists.
+ * @param username Username
+ */
+export async function requestPasswordReset(username: string) {
+    const res = await fetch(baseURL + "/api/password-reset/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username }),
+    });
+    if (!res.ok) {
+        throw new Error("Request failed");
+    }
+}
+
+/**
+ * @param newPassword New password
+ * @param token Token from the reset email link
+ */
+export async function resetPassword(newPassword: string, token: string) {
+    const { error } = await authClient.resetPassword({ newPassword, token });
+    if (error) {
+        throw new Error(error.message);
+    }
+}
