@@ -83,11 +83,13 @@ jobs:
           TAG_ARGS: ${{ steps.tags.outputs.args }}
         run: |
           # shellcheck disable=SC2086
+          # amd64 only: Node 26 crashes with an illegal instruction (exit 132) when npm ci runs for arm64 under QEMU.
+          # Add linux/arm64 back once the job runs on a native arm64 runner.
           docker buildx build \
             -f docker/dockerfile \
             --target release \
             --build-arg "BASE_IMAGE=${BASE_IMAGE}" \
-            --platform linux/amd64,linux/arm64 \
+            --platform linux/amd64 \
             ${TAG_ARGS} \
             --push \
             .
