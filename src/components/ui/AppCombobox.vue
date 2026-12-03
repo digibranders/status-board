@@ -245,7 +245,7 @@ export default {
     align-items: center;
     gap: 0.375rem;
     background-color: var(--surface-raised);
-    border: 1px solid var(--border-default);
+    border: 1px solid var(--border-strong);
     border-radius: var(--radius-control);
     padding: 0.375rem;
 }
@@ -318,7 +318,7 @@ export default {
     gap: 0.5rem;
     width: 100%;
     background-color: var(--surface-raised);
-    border: 1px solid var(--border-default);
+    border: 1px solid var(--border-strong);
     border-radius: var(--radius-control);
     padding: 0.5rem 0.75rem;
 }

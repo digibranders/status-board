@@ -37,6 +37,7 @@ export default {
             allowLoginDialog: false, // Allowed to show login dialog, but "loggedIn" have to be true too. This exists because prevent the login dialog show 0.1s in first before the socket server auth-ed.
             loggedIn: false,
             monitorList: {},
+            alarmState: { session: null, incidents: [] },
             monitorTypeList: {},
             maintenanceList: {},
             apiKeyList: {},
@@ -131,6 +132,10 @@ export default {
 
             socket.on("loginRequired", () => {
                 this.allowLoginDialog = true;
+            });
+
+            socket.on("alarmState", (state) => {
+                this.alarmState = state;
             });
 
             socket.on("monitorList", (data) => {
@@ -388,6 +393,7 @@ export default {
                 this.loggedIn = false;
                 this.username = null;
                 this.allowLoginDialog = false;
+                this.alarmState = { session: null, incidents: [] };
                 this.clearData();
                 reconnectSocket();
             });

@@ -118,7 +118,7 @@ export default {
     gap: 0.5rem;
     width: 100%;
     background-color: var(--surface-raised);
-    border: 1px solid var(--border-default);
+    border: 1px solid var(--border-strong);
     border-radius: var(--radius-control);
     color: var(--text-primary);
     font-family: var(--font-sans);
@@ -128,7 +128,7 @@ export default {
     transition: border-color 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.ui-select__trigger:hover { border-color: var(--border-strong); }
+.ui-select__trigger:hover { border-color: var(--text-tertiary); }
 .ui-select__trigger:focus { outline: none; border-color: var(--color-accent-500); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-500) 20%, transparent); }
 .ui-select__trigger[disabled] { opacity: 0.5; cursor: not-allowed; }
 

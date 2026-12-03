@@ -1,6 +1,7 @@
 /.idea
 /node_modules
 /data*
+/mobile
 /out
 /test
 /kubernetes

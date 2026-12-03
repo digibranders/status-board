@@ -1,0 +1,130 @@
+import type { AlarmState } from "../alarm/alarmState";
+import type { Heartbeat, Monitor } from "../store/monitorState";
+import type { RawNotification } from "../store/channels";
+import { createRequester, type Requester } from "./socketClient";
+
+export type ConnectionState = "offline" | "connecting" | "live" | "reconnecting" | "auth-expired";
+
+export interface StatusPageSummary {
+    id: number;
+    slug: string;
+    title: string;
+    description?: string | null;
+    icon?: string | null;
+    published?: boolean;
+}
+
+/** The part of a socket.io client this app uses, so tests can use a fake. */
+export interface SocketLike {
+    on: (event: string, handler: (...args: any[]) => void) => unknown;
+    emit: (event: string, ...args: unknown[]) => unknown;
+    connect: () => unknown;
+    disconnect: () => unknown;
+}
+
+/** Where the connection puts what the server sends. The app state implements it. */
+export interface ConnectionSink {
+    onState: (state: ConnectionState) => void;
+    onMonitorList: (list: Record<string, Monitor>) => void;
+    onMonitorUpdate: (list: Record<string, Monitor>) => void;
+    onMonitorRemoved: (monitorId: number) => void;
+    onHeartbeat: (beat: Heartbeat) => void;
+    onHeartbeatList: (monitorId: number, list: Heartbeat[], overwrite: boolean) => void;
+    onNotificationList: (list: RawNotification[]) => void;
+    onStatusPageList: (list: Record<string, StatusPageSummary>) => void;
+    onUptime: (monitorId: number, window: number | string, value: number) => void;
+    onAlarmState: (state: AlarmState) => void;
+}
+
+/**
+ * Own the socket for one signed in user. The server sends `session` when the token is accepted and `loginRequired`
+ * when it is not, then streams the monitors and heartbeats. The socket is meant for the foreground: call `stop()`
+ * when the app goes to the background and `start()` when it returns. Push covers the background.
+ */
+export function createConnection({
+    serverUrl,
+    token,
+    sink,
+    createSocket,
+}: {
+    serverUrl: string;
+    token: string;
+    sink: ConnectionSink;
+    createSocket: (serverUrl: string, token: string) => SocketLike;
+}) {
+    let socket: SocketLike | null = null;
+    let state: ConnectionState = "offline";
+    let stopped = true;
+    let hasBeenLive = false;
+    let requester: Requester | null = null;
+
+    const setState = (next: ConnectionState) => {
+        if (next !== state) {
+            state = next;
+            sink.onState(next);
+        }
+    };
+
+    const wire = (target: SocketLike) => {
+        target.on("connect", () => {
+            if (state !== "live" && state !== "auth-expired") {
+                setState("connecting");
+            }
+        });
+        target.on("session", () => {
+            hasBeenLive = true;
+            setState("live");
+        });
+        target.on("loginRequired", () => setState("auth-expired"));
+        target.on("disconnect", () => {
+            if (stopped || state === "auth-expired") {
+                return;
+            }
+            setState("reconnecting");
+        });
+        target.on("connect_error", () => {
+            if (!stopped && state !== "auth-expired") {
+                setState(hasBeenLive ? "reconnecting" : "offline");
+            }
+        });
+
+        target.on("monitorList", (list: Record<string, Monitor>) => sink.onMonitorList(list));
+        target.on("updateMonitorIntoList", (list: Record<string, Monitor>) => sink.onMonitorUpdate(list));
+        target.on("deleteMonitorFromList", (id: number) => sink.onMonitorRemoved(id));
+        target.on("heartbeat", (beat: Heartbeat) => sink.onHeartbeat(beat));
+        target.on("heartbeatList", (id: number, list: Heartbeat[], overwrite: boolean) =>
+            sink.onHeartbeatList(id, list, overwrite)
+        );
+        target.on("notificationList", (list: RawNotification[]) => sink.onNotificationList(list));
+        target.on("statusPageList", (list: Record<string, StatusPageSummary>) => sink.onStatusPageList(list));
+        target.on("uptime", (id: number, window: number | string, value: number) => sink.onUptime(id, window, value));
+        target.on("alarmState", (state: AlarmState) => sink.onAlarmState(state));
+    };
+
+    return {
+        start() {
+            stopped = false;
+            if (!socket) {
+                socket = createSocket(serverUrl, token);
+                requester = createRequester(socket);
+                wire(socket);
+            }
+            setState("connecting");
+            socket.connect();
+        },
+        stop() {
+            stopped = true;
+            socket?.disconnect();
+            setState("offline");
+        },
+        /** Promise based access to the server's events, for example `request("add", monitor)` */
+        get request(): Requester {
+            if (!requester) {
+                throw new Error("The connection has not been started");
+            }
+            return requester;
+        },
+    };
+}
+
+export type Connection = ReturnType<typeof createConnection>;

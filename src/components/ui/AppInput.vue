@@ -158,7 +158,7 @@ export default {
 .ui-field__control {
     width: 100%;
     background-color: var(--surface-raised);
-    border: 1px solid var(--border-default);
+    border: 1px solid var(--border-strong);
     border-radius: var(--radius-control);
     color: var(--text-primary);
     font-family: var(--font-sans);
@@ -173,7 +173,7 @@ export default {
  */
 .ui-field__control-wrap--affixed {
     background-color: var(--surface-raised);
-    border: 1px solid var(--border-default);
+    border: 1px solid var(--border-strong);
     border-radius: var(--radius-control);
     transition: border-color 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }

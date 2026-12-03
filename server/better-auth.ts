@@ -5,6 +5,7 @@ import { genSecret, log } from "../src/util";
 import { R } from "redbean-node";
 import { username } from "better-auth/plugins";
 import { admin } from "better-auth/plugins";
+import { bearer } from "better-auth/plugins";
 import { Socket } from "socket.io";
 import { twoFactor } from "better-auth/plugins";
 import { apiKey } from "@better-auth/api-key";
@@ -12,7 +13,7 @@ import { createAuthMiddleware, APIError } from "better-auth/api";
 // @ts-ignore
 import * as oldAuth from "./auth.js";
 import { hasUser } from "./routers/better-auth-router";
-import { symmetricEncrypt } from "better-auth/crypto";
+import { symmetricDecrypt, symmetricEncrypt } from "better-auth/crypto";
 import { checkPwnedPassword } from "./pwned-password";
 import { sendPasswordResetEmail } from "./password-reset";
 
@@ -121,6 +122,10 @@ function createAuthInstance() {
                 },
             }),
 
+            // Lets the mobile app send the session token as `Authorization: Bearer`. Sign-in returns it in the
+            // `set-auth-token` response header. The app has no cookie jar it can rely on for websockets.
+            bearer(),
+
             // It is not suitable for "Disable Auth", because it can not turn on/off after init.
             //anonymous(),
         ],
@@ -189,6 +194,18 @@ export async function betterAuthEncrypt(data: string): Promise<string> {
     });
 
     return encrypted;
+}
+
+/**
+ * Decrypt a string produced by betterAuthEncrypt
+ * @param data The encrypted string
+ * @returns The original string
+ */
+export async function betterAuthDecrypt(data: string): Promise<string> {
+    return symmetricDecrypt({
+        key: auth().options.secret,
+        data,
+    });
 }
 
 /**

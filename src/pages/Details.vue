@@ -20,6 +20,22 @@
                     {{ stateLine }}
                 </template>
                 <template #actions>
+                    <AppButton
+                        v-if="unacknowledgedIncident"
+                        variant="secondary"
+                        data-testid="acknowledge-incident"
+                        @click="acknowledgeIncident"
+                    >
+                        {{ $t("Acknowledge") }}
+                    </AppButton>
+                    <AppButton
+                        v-if="unacknowledgedIncident && !isSnoozed(unacknowledgedIncident)"
+                        variant="secondary"
+                        data-testid="snooze-incident"
+                        @click="snoozeIncident"
+                    >
+                        {{ $t("Snooze 1 h") }}
+                    </AppButton>
                     <AppButton v-if="monitor.active" variant="secondary" @click="pauseDialog">
                         <template #icon>
                             <font-awesome-icon icon="pause" />
@@ -458,6 +474,14 @@ export default {
     },
     computed: {
         /**
+         * The open critical incident of this monitor that nobody has acknowledged yet.
+         * @returns {?object} Entry of the alarmState incidents, or null
+         */
+        unacknowledgedIncident() {
+            return this.$root.alarmState.incidents.find((incident) => incident.monitorId === this.monitor.id && !incident.ackedAt) ?? null;
+        },
+
+        /**
          * State shown by the dot in the page header.
          * @returns {string} up | down | pending | maintenance | paused | unknown
          */
@@ -677,6 +701,42 @@ export default {
 
     methods: {
         getResBaseURL,
+
+        /**
+         * @param {object} incident Entry of the alarmState incidents
+         * @returns {boolean} True while the incident is snoozed
+         */
+        isSnoozed(incident) {
+            return Boolean(incident.snoozedUntil) && this.$root.toDayjs(incident.snoozedUntil).isAfter(this.now);
+        },
+
+        /**
+         * Snooze the open incident of this monitor for one hour.
+         * @returns {void}
+         */
+        snoozeIncident() {
+            this.$root.getSocket().emit("snoozeIncident", this.unacknowledgedIncident.incidentKey, 60, (res) => {
+                if (res.ok) {
+                    this.$root.toastSuccess(this.$t("Incident snoozed for 1 hour"));
+                } else {
+                    this.$root.toastError(res.msg);
+                }
+            });
+        },
+
+        /**
+         * Acknowledge the open incident of this monitor. The server's alarmState event hides the button afterwards.
+         * @returns {void}
+         */
+        acknowledgeIncident() {
+            this.$root.getSocket().emit("acknowledgeIncident", this.unacknowledgedIncident.incidentKey, (res) => {
+                if (res.ok) {
+                    this.$root.toastSuccess(this.$t("Incident acknowledged"));
+                } else {
+                    this.$root.toastError(res.msg);
+                }
+            });
+        },
 
         /**
          * Human readable age of a heartbeat time ("5 minutes ago").

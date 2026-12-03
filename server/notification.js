@@ -110,6 +110,10 @@ const Max = require("./notification-providers/max");
 const VK = require("./notification-providers/vk");
 const VKTeams = require("./notification-providers/vkteams");
 const Milky = require("./notification-providers/milky");
+const MobilePush = require("./notification-providers/mobile-push");
+const { dispatchAll } = require("./notification-dispatch");
+const { recordDelivery } = require("./mobile/delivery");
+const { incidentKeyOf, resolveKind } = require("./mobile/push-payload");
 
 class Notification {
     providerList = {};
@@ -235,6 +239,7 @@ class Notification {
             new VK(),
             new VKTeams(),
             new Milky(),
+            new MobilePush(),
         ];
         for (let item of list) {
             if (!item.name) {
@@ -252,17 +257,58 @@ class Notification {
      * Send a notification
      * @param {BeanModel} notification Notification to send
      * @param {string} msg General Message
-     * @param {object} monitorJSON Monitor details (For Up/Down only)
-     * @param {object} heartbeatJSON Heartbeat details (For Up/Down only)
+     * @param {?object} monitorJSON Monitor details (For Up/Down only)
+     * @param {?object} heartbeatJSON Heartbeat details (For Up/Down only)
+     * @param {?{kind: string, monitorId: number, monitorName: string}} meta What a send without a heartbeat is about
+     *   (test, cert or domain). Only providers that need it, like the mobile push one, read it.
      * @returns {Promise<string>} Successful msg
      * @throws Error with fail msg
      */
-    static async send(notification, msg, monitorJSON = null, heartbeatJSON = null) {
+    static async send(notification, msg, monitorJSON = null, heartbeatJSON = null, meta = null) {
         if (this.providerList[notification.type]) {
-            return this.providerList[notification.type].send(notification, msg, monitorJSON, heartbeatJSON);
+            return this.providerList[notification.type].send(notification, msg, monitorJSON, heartbeatJSON, meta);
         } else {
             throw new Error("Notification type is not supported");
         }
+    }
+
+    /**
+     * The stored config of a notification row, with the owner and the row id added. Providers that act for a user,
+     * like the mobile push one, need to know whose channel it is, and the config JSON alone does not say.
+     * @param {{id: number, config: string, user_id: ?string}} row Notification row
+     * @returns {object} Config for `Notification.send`
+     */
+    static configOf(row) {
+        return { ...JSON.parse(row.config), userId: row.user_id, notificationId: row.id };
+    }
+
+    /**
+     * Send one message to every channel in the list at the same time and write each result to the delivery log.
+     * A failing or slow channel does not delay the others, and this never throws.
+     * @param {{id: number, name: string, config: string, user_id: ?string}[]} notificationList Notification rows
+     * @param {string} msg General message
+     * @param {?object} monitorJSON Monitor details
+     * @param {?object} heartbeatJSON Heartbeat details
+     * @param {?{kind: string, monitorId: number, monitorName: string}} meta What the send is about
+     * @returns {Promise<import("./notification-dispatch").DispatchResult[]>} One result per channel
+     */
+    static async sendAll(notificationList, msg, monitorJSON = null, heartbeatJSON = null, meta = null) {
+        const kind = resolveKind(heartbeatJSON, meta);
+        const monitorId = monitorJSON?.id ?? meta?.monitorId ?? null;
+        const incidentKey = incidentKeyOf(kind, monitorId, heartbeatJSON);
+
+        return dispatchAll(
+            notificationList,
+            (row) => this.send(this.configOf(row), msg, monitorJSON, heartbeatJSON, meta),
+            {
+                record: async (result) => {
+                    if (result.status !== "ok") {
+                        log.error("notification", `Cannot send notification to ${result.name}: ${result.error}`);
+                    }
+                    await recordDelivery({ result, monitorId, incidentKey, kind });
+                },
+            }
+        );
     }
 
     /**
@@ -291,6 +337,7 @@ class Notification {
 
         bean.name = notification.name;
         bean.user_id = userID;
+        notification.userId = userID;
         bean.config = JSON.stringify(notification);
         bean.is_default = notification.isDefault || false;
         await R.store(bean);
