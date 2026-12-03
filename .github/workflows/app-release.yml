@@ -1,0 +1,102 @@
+name: App Release
+
+# Builds the Android app on EAS and attaches the APK to a GitHub release.
+#   app-v<version> tag -> EAS production build, then a release named after the tag with the APK attached
+#
+# Setup, once: add an Expo access token as the EXPO_TOKEN repository secret (Settings, Secrets and variables, Actions).
+# Create the token in the Expo account that owns the project (expo.dev, Account settings, Access tokens).
+#
+# To release: set `version` in mobile/app.config.ts, commit, then push a tag with the same version:
+#   git tag app-v0.1.0 && git push origin app-v0.1.0
+# The tag must match the version in mobile/app.config.ts or the job stops before building anything.
+
+on:
+  push:
+    tags: ["app-v*"]
+
+permissions: {}
+
+concurrency:
+  group: app-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # Only run from the original repository, not from forks
+    if: github.repository == 'digibranders/status-board'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write # create the release and upload the APK
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      TAG: ${{ github.ref_name }}
+      EAS_CLI: eas-cli@27.11.0
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+
+      - name: Check the tag matches the app version
+        run: |
+          VERSION="$(sed -n 's/^    version: "\(.*\)",$/\1/p' app.config.ts | head -1)"
+          if [ -z "${VERSION}" ]; then
+            echo "Could not read the version from mobile/app.config.ts" >&2
+            exit 1
+          fi
+          if [ "app-v${VERSION}" != "${TAG}" ]; then
+            echo "Tag ${TAG} does not match version ${VERSION} in mobile/app.config.ts (expected app-v${VERSION})" >&2
+            exit 1
+          fi
+          echo "VERSION=${VERSION}" >> "${GITHUB_ENV}"
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+
+      # The EAS CLI reads the app config with the project's own Expo install
+      - name: Install app dependencies
+        run: npm ci --include=dev
+
+      - name: Build on EAS
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "${EXPO_TOKEN}" ]; then
+            echo "The EXPO_TOKEN repository secret is not set" >&2
+            exit 1
+          fi
+          npx --yes "${EAS_CLI}" build --platform android --profile production --non-interactive --wait --json > build.json
+
+      - name: Read the build result
+        run: |
+          node -e '
+            const builds = JSON.parse(require("fs").readFileSync("build.json", "utf8"));
+            const build = Array.isArray(builds) ? builds[0] : builds;
+            if (!build || build.status !== "FINISHED" || !build.artifacts || !build.artifacts.buildUrl) {
+              console.error("EAS build did not finish: " + JSON.stringify({ id: build && build.id, status: build && build.status }));
+              process.exit(1);
+            }
+            const details = "https://expo.dev/accounts/digibrander/projects/status-board/builds/" + build.id;
+            require("fs").appendFileSync(process.env.GITHUB_ENV, "APK_URL=" + build.artifacts.buildUrl + "\nBUILD_URL=" + details + "\n");
+          '
+
+      - name: Download the APK
+        run: |
+          curl -fL --retry 3 -o "status-board-${TAG}.apk" "${APK_URL}"
+          sha256sum "status-board-${TAG}.apk" > "status-board-${TAG}.apk.sha256"
+          ls -l "status-board-${TAG}.apk"
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${TAG}" \
+            "status-board-${TAG}.apk" \
+            "status-board-${TAG}.apk.sha256" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "Status Board app ${VERSION}" \
+            --notes "Android app ${VERSION}, built on EAS with the production profile. Details: ${BUILD_URL}" \
+            --verify-tag

@@ -101,3 +101,13 @@ there. Every screen uses the `Screen` primitive, which owns safe areas, scrollin
   provisioning profile without it fails to build.
 - Declare the full screen intent use in the Play Console, and test the alarm path on real phones from several
   vendors, with the phone on silent and in Do Not Disturb.
+
+## Releasing the Android app
+
+A tag named `app-v<version>` builds the production APK on EAS and attaches it to a GitHub release (workflow `.github/workflows/app-release.yml`).
+
+1. Set `version` in `mobile/app.config.ts` and commit it to `main`.
+2. Tag and push: `git tag app-v0.1.0 && git push origin app-v0.1.0`. The tag must match the version or the job stops before building.
+3. The workflow waits for the EAS build, downloads the APK and publishes the release with the APK and its SHA-256 file.
+
+One-time setup: add an Expo access token as the `EXPO_TOKEN` repository secret. The production build uses the `production` profile in `mobile/eas.json`, which prefills the Connect screen with the production server address.
