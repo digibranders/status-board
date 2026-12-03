@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
 import { useApp } from "@/core/app/useApp";
 import { messageOf } from "@/core/errors";
+import { monitorDetails } from "@/core/monitors/details";
 import { isEditableType } from "@/core/monitors/edit";
 import { downSince, latestState } from "@/core/store/monitorState";
 import { Button } from "@/ui/Button";
@@ -21,6 +22,7 @@ export default function MonitorDetailScreen() {
     const router = useRouter();
     const monitorState = useApp((s) => s.monitorState);
     const uptime = useApp((s) => s.uptime24[monitorId]);
+    const channels = useApp((s) => s.channels);
     const request = useApp((s) => s.request);
     const now = useNow();
     const [busy, setBusy] = useState(false);
@@ -95,6 +97,22 @@ export default function MonitorDetailScreen() {
                 <Tile label="Every" value={formatDuration(monitor.interval)} />
             </View>
 
+            <Card style={styles.details}>
+                <Text variant="caption" tone="secondary">
+                    Details
+                </Text>
+                {monitorDetails(monitor, channels).map((row) => (
+                    <View key={row.label} style={styles.detailRow}>
+                        <Text variant="caption" tone="secondary">
+                            {row.label}
+                        </Text>
+                        <Text mono numberOfLines={2} selectable>
+                            {row.value}
+                        </Text>
+                    </View>
+                ))}
+            </Card>
+
             <Text variant="caption" tone="secondary" style={styles.section}>
                 Recent checks
             </Text>
@@ -156,6 +174,8 @@ const styles = StyleSheet.create({
     cause: { marginTop: space.sm },
     tiles: { flexDirection: "row", gap: space.sm, marginTop: space.md },
     tile: { flex: 1, padding: space.md, gap: 2 },
+    details: { marginTop: space.md, gap: space.sm },
+    detailRow: { gap: 2 },
     section: { marginTop: space.xl, marginBottom: space.sm },
     beat: { flexDirection: "row", gap: space.md, paddingVertical: space.xs + 2 },
     beatTime: { width: 72 },

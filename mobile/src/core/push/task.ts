@@ -8,6 +8,7 @@ import { planAction } from "./actions";
 import { parseAlertPayload, parseAndroidDisplay, type AlertPayload } from "./payload";
 import { performAction } from "./perform";
 import { savedDeviceId } from "./register";
+import { playRingTone } from "./tonePlayer";
 
 export const ALERT_TASK = "status-board-alerts";
 
@@ -82,6 +83,9 @@ TaskManager.defineTask<Notifications.NotificationTaskPayload>(ALERT_TASK, async 
             await sendReceipt(payload, await signedInRest());
         }
         await presentLocally(data.data, payload);
+        if (Platform.OS === "android" && payload.type === "emergency" && payload.ring) {
+            await playRingTone(payload.stage);
+        }
         return Notifications.BackgroundNotificationTaskResult.NewData;
     } catch {
         // A background task that throws can be disabled by the OS, so it never does

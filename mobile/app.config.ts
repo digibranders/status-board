@@ -58,6 +58,7 @@ const config: ExpoConfig = {
         "expo-router",
         "expo-secure-store",
         "expo-task-manager",
+        ["expo-audio", { microphonePermission: false, recordAudioAndroid: false }],
         [
             "expo-splash-screen",
             {
