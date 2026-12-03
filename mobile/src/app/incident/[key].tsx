@@ -1,0 +1,223 @@
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { useApp, useRest } from "@/core/app/useApp";
+import type { Delivery, IncidentItem } from "@/core/api/mobileRest";
+import { messageOf } from "@/core/errors";
+import { SNOOZE_MINUTES } from "@/core/push/actions";
+import { latestState } from "@/core/store/monitorState";
+import { Button } from "@/ui/Button";
+import { Card } from "@/ui/Card";
+import { formatDuration, parseServerTime, timeAgo } from "@/ui/format";
+import { Header } from "@/ui/Header";
+import { Screen } from "@/ui/Screen";
+import { Skeleton } from "@/ui/Skeleton";
+import { StatusDot } from "@/ui/StatusDot";
+import { Text } from "@/ui/Text";
+import { useTheme } from "@/ui/theme";
+import { space } from "@/ui/tokens";
+import { useNow } from "@/ui/useNow";
+
+const DELIVERY_LABEL: Record<Delivery["status"], { text: string; tone: "up" | "down" | "warn" }> = {
+    ok: { text: "Delivered", tone: "up" },
+    error: { text: "Failed", tone: "down" },
+    timeout: { text: "Timed out", tone: "warn" },
+};
+
+/** The part of an incident key after the monitor id: when the outage started. */
+function startedFromKey(key: string): string {
+    return key.slice(key.indexOf("@") + 1);
+}
+
+export default function IncidentScreen() {
+    const { key } = useLocalSearchParams<{ key: string }>();
+    const router = useRouter();
+    const rest = useRest();
+    const { t } = useTheme();
+    const now = useNow(1000);
+    const monitorState = useApp((s) => s.monitorState);
+    const alarmIncident = useApp((s) => s.alarm.incidents.find((i) => i.incidentKey === key));
+
+    const [incident, setIncident] = useState<IncidentItem | null>(null);
+    const [deliveries, setDeliveries] = useState<Delivery[]>([]);
+    const [loaded, setLoaded] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [pressed, setPressed] = useState<"acknowledge" | "snooze" | null>(null);
+    const [actionError, setActionError] = useState<string | null>(null);
+
+    const monitorId = Number(key.split("@")[0]);
+    const monitor = monitorState.monitors[monitorId];
+
+    const load = useCallback(async () => {
+        if (!rest) {
+            return;
+        }
+        try {
+            setError(null);
+            const [page, sent] = await Promise.all([rest.listIncidents({ limit: 100 }), rest.deliveries(key)]);
+            setIncident(page.incidents.find((i) => i.incidentKey === key) ?? null);
+            setDeliveries(sent);
+            setLoaded(true);
+        } catch (e) {
+            setError(messageOf(e));
+        }
+    }, [rest, key]);
+
+    useFocusEffect(
+        useCallback(() => {
+            void load();
+        }, [load])
+    );
+
+    async function press(which: "acknowledge" | "snooze") {
+        if (!rest) {
+            return;
+        }
+        setPressed(which);
+        setActionError(null);
+        try {
+            if (which === "acknowledge") {
+                await rest.acknowledge(key);
+            } else {
+                await rest.snooze(key, SNOOZE_MINUTES);
+            }
+            await load();
+        } catch (e) {
+            setActionError(messageOf(e));
+        } finally {
+            setPressed(null);
+        }
+    }
+
+    // Without the incident in the list, the key still names the monitor and the start time
+    const startedAt = incident?.startedAt ?? startedFromKey(key);
+    const open = incident ? incident.resolvedAt === null : monitor ? latestState(monitorState, monitorId) === "down" : false;
+    const start = parseServerTime(startedAt);
+    const end = parseServerTime(incident?.resolvedAt) ?? now;
+    const duration = start === null ? "" : formatDuration((end - start) / 1000);
+    const ackedAt = incident?.ackedAt ?? alarmIncident?.ackedAt ?? null;
+    const cause = incident?.cause || alarmIncident?.cause || "";
+    const name = incident?.monitorName ?? monitor?.name ?? alarmIncident?.monitorName ?? "Incident";
+
+    return (
+        <Screen scroll edges={["top", "bottom"]}>
+            <Header title={name} />
+
+            {error ? (
+                <View style={styles.block}>
+                    <Text tone="down">{error}</Text>
+                    <Button variant="secondary" label="Try again" onPress={() => void load()} />
+                </View>
+            ) : !loaded ? (
+                <View style={styles.block}>
+                    <Skeleton height={96} />
+                    <Skeleton height={72} />
+                    <Skeleton height={72} />
+                </View>
+            ) : (
+                <>
+                    <Card tint={open ? "down" : undefined}>
+                        <View style={styles.state}>
+                            <StatusDot state={open ? "down" : "up"} />
+                            <Text variant="title" weight="medium" tone={open ? "down" : "primary"} numberOfLines={2} style={styles.stateText}>
+                                {open ? `Down for ${duration}` : `Resolved, down for ${duration}`}
+                            </Text>
+                        </View>
+                        {cause ? (
+                            <Text variant="caption" mono tone="secondary" numberOfLines={3} style={styles.cause}>
+                                {cause}
+                            </Text>
+                        ) : null}
+                        <Text variant="caption" tone="tertiary" style={styles.cause}>
+                            Started {timeAgo(startedAt, now)}
+                        </Text>
+                    </Card>
+
+                    {open && !ackedAt ? (
+                        <View style={styles.buttons}>
+                            <Button
+                                label="Acknowledge"
+                                onPress={() => void press("acknowledge")}
+                                loading={pressed === "acknowledge"}
+                                disabled={pressed !== null}
+                                style={styles.button}
+                            />
+                            <Button
+                                variant="secondary"
+                                label="Snooze 1 h"
+                                onPress={() => void press("snooze")}
+                                loading={pressed === "snooze"}
+                                disabled={pressed !== null}
+                                style={styles.button}
+                            />
+                        </View>
+                    ) : null}
+                    {open && ackedAt ? (
+                        <Text variant="caption" tone="secondary" style={styles.cause}>
+                            Acknowledged {timeAgo(ackedAt, now)}
+                        </Text>
+                    ) : null}
+                    {actionError ? (
+                        <Text variant="caption" tone="down" style={styles.cause}>
+                            {actionError}
+                        </Text>
+                    ) : null}
+
+                    <Text variant="caption" tone="secondary" style={styles.section}>
+                        Alerts sent
+                    </Text>
+                    {deliveries.length === 0 ? (
+                        <Text tone="tertiary">No alerts were sent for this outage.</Text>
+                    ) : (
+                        deliveries.map((delivery) => {
+                            const label = DELIVERY_LABEL[delivery.status];
+                            return (
+                                <View key={delivery.id} style={[styles.delivery, { borderBottomColor: t.line }]}>
+                                    <View style={styles.deliveryTop}>
+                                        <Text weight="medium" numberOfLines={1} style={styles.deliveryName}>
+                                            {delivery.name}
+                                        </Text>
+                                        <Text variant="caption" weight="medium" tone={label.tone}>
+                                            {label.text}
+                                        </Text>
+                                        <Text variant="caption" mono tone="tertiary">
+                                            {timeAgo(delivery.created_date, now)}
+                                        </Text>
+                                    </View>
+                                    {delivery.status === "error" && delivery.error ? (
+                                        <Text variant="caption" tone="down" numberOfLines={2}>
+                                            {delivery.error}
+                                        </Text>
+                                    ) : null}
+                                </View>
+                            );
+                        })
+                    )}
+
+                    {monitor ? (
+                        <Button
+                            variant="secondary"
+                            label="Open monitor"
+                            onPress={() => router.navigate({ pathname: "/monitor/[id]", params: { id: String(monitorId) } })}
+                            style={styles.open}
+                        />
+                    ) : null}
+                </>
+            )}
+        </Screen>
+    );
+}
+
+const styles = StyleSheet.create({
+    block: { gap: space.md, marginTop: space.md },
+    state: { flexDirection: "row", alignItems: "center", gap: space.md },
+    stateText: { flex: 1, minWidth: 0 },
+    cause: { marginTop: space.sm },
+    buttons: { flexDirection: "row", gap: space.sm, marginTop: space.md },
+    button: { flex: 1, minWidth: 0, paddingHorizontal: space.sm },
+    section: { marginTop: space.xl, marginBottom: space.sm },
+    delivery: { gap: 2, minHeight: 56, justifyContent: "center", paddingVertical: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
+    deliveryTop: { flexDirection: "row", alignItems: "center", gap: space.sm },
+    deliveryName: { flex: 1, minWidth: 0 },
+    open: { marginTop: space.xl },
+});
