@@ -85,6 +85,11 @@ const config: ExpoConfig = {
     experiments: {
         reactCompiler: true,
     },
+    extra: {
+        eas: {
+            projectId: "a795c0e0-8a7c-4793-8d10-ca84080c18fb",
+        },
+    },
 };
 
 export default config;
