@@ -121,7 +121,8 @@ describe("alarm engine", () => {
         await R.knex("alarm_incident").del();
         await R.knex("incident_ack").del();
         await R.knex("heartbeat").del();
-        await R.knex("monitor").update({ active: true });
+        await R.knex("monitor").update({ active: true, parent: null });
+        await R.knex("monitor").where({ type: "group" }).del();
         engine = createAlarmEngine({
             sender: fakeSender,
             now,
@@ -700,6 +701,99 @@ describe("alarm engine", () => {
 
             assert.deepStrictEqual(await engine.activeIncidentKeys("user-a", session.id), [keyOf(monitors[0])]);
             assert.deepStrictEqual(await engine.activeIncidentKeys("user-a", session.id + 1), []);
+        });
+    });
+
+    describe("monitors inside a paused group", () => {
+        /**
+         * @param {?number} parent Parent group id
+         * @returns {Promise<number>} Id of a new group
+         */
+        const makeGroup = async (parent = null) => {
+            const [id] = await R.knex("monitor").insert({ name: "Group", user_id: "user-a", type: "group", active: true, parent });
+            return id;
+        };
+        const setActive = (id, active) => R.knex("monitor").where({ id }).update({ active });
+        const attach = (id, parent) => R.knex("monitor").where({ id }).update({ parent });
+
+        test("a paused parent group stops the ringing and clears the session", async () => {
+            const group = await makeGroup();
+            await attach(monitors[0], group);
+            await open(monitors[0]);
+            await confirmRings();
+            sent = [];
+
+            await setActive(group, false);
+            advance(60 * SECOND);
+            await engine.tick();
+
+            assert.strictEqual(sent.length, 0);
+            assert.strictEqual((await sessions())[0].end_reason, "cleared");
+        });
+
+        test("a resumed group rings again while the incident is open", async () => {
+            const group = await makeGroup();
+            await attach(monitors[0], group);
+            await open(monitors[0]);
+            await setActive(group, false);
+            advance(60 * SECOND);
+            await engine.tick();
+            sent = [];
+
+            await setActive(group, true);
+            advance(5 * SECOND);
+            await engine.tick();
+
+            assert.strictEqual((await sessions()).length, 2);
+            assert.strictEqual(sent.length, 1);
+            assert.strictEqual(sent[0].spec.stage, 1);
+        });
+
+        test("a paused grandparent also stops the ringing", async () => {
+            const grandparent = await makeGroup();
+            const parent = await makeGroup(grandparent);
+            await attach(monitors[0], parent);
+            await open(monitors[0]);
+            await confirmRings();
+            sent = [];
+
+            await setActive(grandparent, false);
+            advance(60 * SECOND);
+            await engine.tick();
+
+            assert.strictEqual(sent.length, 0);
+            assert.strictEqual((await sessions())[0].end_reason, "cleared");
+        });
+
+        test("a due ring lists only the monitor that is not in a paused group", async () => {
+            const group = await makeGroup();
+            await attach(monitors[0], group);
+            await open(monitors[0]);
+            await open(monitors[1]);
+            await confirmRings();
+            sent = [];
+
+            await setActive(group, false);
+            advance(60 * SECOND);
+            await engine.tick();
+
+            assert.strictEqual(sent.length, 1);
+            assert.strictEqual(sent[0].spec.stage, 2);
+            assert.strictEqual(sent[0].spec.payload.count, 1);
+            assert.strictEqual(sent[0].spec.title, `Monitor ${monitors[1]} is down`);
+        });
+
+        test("getState reports ringing false for a monitor in a paused group", async () => {
+            const group = await makeGroup();
+            await attach(monitors[0], group);
+            await open(monitors[0]);
+            await open(monitors[1]);
+            await setActive(group, false);
+
+            const state = await engine.getState("user-a");
+
+            assert.strictEqual(state.incidents.find((i) => i.monitorId === monitors[0]).ringing, false);
+            assert.strictEqual(state.incidents.find((i) => i.monitorId === monitors[1]).ringing, true);
         });
     });
 });

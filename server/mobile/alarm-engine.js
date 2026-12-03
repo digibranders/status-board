@@ -11,6 +11,7 @@ const REPEAT_SECONDS = 180;
 const GIVE_UP_SECONDS = 30 * 60;
 /** How long the app has to confirm a ring before the system notification is sent as a fallback */
 const RECEIPT_TIMEOUT_SECONDS = 20;
+const MAX_GROUP_DEPTH = 20;
 
 /**
  * @param {string} text A stored time such as "2026-12-03 09:14:02"
@@ -97,11 +98,35 @@ function createAlarmEngine({ sender, now = Date.now, emitState = () => {}, recor
     }
 
     /**
+     * A monitor in a paused group gets no heartbeats but keeps its own active flag, so the query cannot see it.
+     * @param {number} monitorId Monitor id
+     * @returns {Promise<boolean>} True when a group above the monitor is paused
+     */
+    async function hasPausedAncestor(monitorId) {
+        let current = await R.knex("monitor").where({ id: monitorId }).first("parent");
+        // The depth limit stops a corrupt parent cycle from looping forever
+        for (let depth = 0; depth < MAX_GROUP_DEPTH && current?.parent; depth++) {
+            current = await R.knex("monitor").where({ id: current.parent }).first("active", "parent");
+            if (current && !current.active) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * @param {string} userId User
      * @returns {Promise<object[]>} Incidents that should keep ringing, oldest first
      */
-    function activeMembers(userId) {
-        return activeMembersQuery(userId).orderBy("i.id").select("i.*");
+    async function activeMembers(userId) {
+        const rows = await activeMembersQuery(userId).orderBy("i.id").select("i.*");
+        const members = [];
+        for (const row of rows) {
+            if (!(await hasPausedAncestor(row.monitor_id))) {
+                members.push(row);
+            }
+        }
+        return members;
     }
 
     /**
