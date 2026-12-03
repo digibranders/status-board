@@ -34,6 +34,9 @@ export interface AppState {
     alarm: AlarmState;
     /** Replace the alarm after a REST refresh. The socket's `alarmState` event does the same. */
     setAlarm: (alarm: AlarmState) => void;
+    /** The server does not re-send `statusPageList` after add or save, so the app keeps its own list current. */
+    upsertStatusPage: (page: StatusPageSummary) => void;
+    removeStatusPage: (slug: string) => void;
     bootstrap: () => Promise<void>;
     signIn: (session: Session) => Promise<void>;
     signOut: () => Promise<void>;
@@ -98,6 +101,18 @@ export function createAppStore(deps: AppDeps): StoreApi<AppState> {
 
             setAlarm(alarm) {
                 set({ alarm });
+            },
+
+            upsertStatusPage(page) {
+                set((s) => ({
+                    statusPages: s.statusPages.some((p) => p.slug === page.slug)
+                        ? s.statusPages.map((p) => (p.slug === page.slug ? page : p))
+                        : [...s.statusPages, page],
+                }));
+            },
+
+            removeStatusPage(slug) {
+                set((s) => ({ statusPages: s.statusPages.filter((p) => p.slug !== slug) }));
             },
 
             async bootstrap() {

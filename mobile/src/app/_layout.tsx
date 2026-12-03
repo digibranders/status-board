@@ -111,6 +111,14 @@ function Navigator() {
                     <Stack.Screen name="incident/[key]" />
                     <Stack.Screen name="monitor/[id]" />
                     <Stack.Screen name="monitor/new" options={{ presentation: "modal" }} />
+                    <Stack.Screen name="monitor/edit" options={{ presentation: "modal" }} />
+                    <Stack.Screen name="channel/[id]" />
+                    <Stack.Screen name="channel/new" options={{ presentation: "modal" }} />
+                    <Stack.Screen name="channel/edit" options={{ presentation: "modal" }} />
+                    <Stack.Screen name="status-page/[slug]" />
+                    <Stack.Screen name="status-form/new" options={{ presentation: "modal" }} />
+                    <Stack.Screen name="status-form/edit" options={{ presentation: "modal" }} />
+                    <Stack.Screen name="status-form/update" options={{ presentation: "modal" }} />
                 </Stack.Protected>
                 <Stack.Protected guard={!signedIn}>
                     <Stack.Screen name="(auth)" />

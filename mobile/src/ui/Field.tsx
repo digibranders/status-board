@@ -9,6 +9,7 @@ export function Field({
     help,
     error,
     mono = false,
+    style,
     ...input
 }: TextInputProps & { label: string; help?: string; error?: string | null; mono?: boolean }) {
     const { t } = useTheme();
@@ -30,6 +31,7 @@ export function Field({
                         borderColor: error ? t.down : t.line,
                         fontFamily: mono ? "IBMPlexMono_400Regular" : "IBMPlexSans_400Regular",
                     },
+                    style,
                 ]}
             />
             {error ? (

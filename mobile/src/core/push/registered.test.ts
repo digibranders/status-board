@@ -1,4 +1,4 @@
-import { REFRESH_INTERVAL_MS, isThisPhoneRegistered, shouldRefreshRegistration, toEmergencyChannelStatus } from "./registered";
+import { REFRESH_INTERVAL_MS, isThisPhoneRegistered, lastEmergencyFor, shouldRefreshRegistration, toEmergencyChannelStatus } from "./registered";
 
 describe("isThisPhoneRegistered", () => {
     it("is false when only other phones of the account are registered", () => {
@@ -12,6 +12,37 @@ describe("isThisPhoneRegistered", () => {
     it("is false when this phone never registered or the saved id is not a number", () => {
         expect(isThisPhoneRegistered([{ id: 7 }], null)).toBe(false);
         expect(isThisPhoneRegistered([{ id: 7 }], "abc")).toBe(false);
+    });
+});
+
+describe("lastEmergencyFor", () => {
+    const devices = [
+        { id: 7, last_emergency_received_at: "2026-12-02 03:10:00" },
+        { id: 12, last_emergency_received_at: "2026-12-03 10:40:12" },
+        { id: 15, last_emergency_received_at: null },
+        { id: 20 },
+    ];
+
+    it("returns the time of the saved phone when the list holds it", () => {
+        expect(lastEmergencyFor(devices, "12")).toBe("2026-12-03 10:40:12");
+    });
+
+    it("ignores the time of another phone", () => {
+        expect(lastEmergencyFor(devices, "7")).not.toBe("2026-12-03 10:40:12");
+    });
+
+    it("is null for a null or non-numeric saved id", () => {
+        expect(lastEmergencyFor(devices, null)).toBeNull();
+        expect(lastEmergencyFor(devices, "abc")).toBeNull();
+    });
+
+    it("is null when the field is null or missing", () => {
+        expect(lastEmergencyFor(devices, "15")).toBeNull();
+        expect(lastEmergencyFor(devices, "20")).toBeNull();
+    });
+
+    it("is null when the id is not in the list", () => {
+        expect(lastEmergencyFor(devices, "99")).toBeNull();
     });
 });
 

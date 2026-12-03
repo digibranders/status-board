@@ -105,9 +105,25 @@ describe("createAppStore()", () => {
         expect(state.connectionState).toBe("live");
         expect(state.monitorState.monitors[1]?.name).toBe("Payments API");
         expect(state.monitorState.beats[1]).toHaveLength(1);
-        expect(state.channels).toEqual([{ id: 5, name: "Phone push", type: "MobilePush", isDefault: true }]);
+        expect(state.channels).toEqual([{ id: 5, name: "Phone push", type: "MobilePush", isDefault: true, config: { type: "MobilePush" } }]);
         expect(state.statusPages.map((p) => p.slug)).toEqual(["kestrel"]);
         expect(state.uptime24[1]).toBe(0.9971);
+    });
+
+    it("replaces a status page by slug, appends a new one and removes by slug", async () => {
+        const { store, sockets, ready } = setup(session);
+        await ready;
+        await store.getState().bootstrap();
+        sockets[0]?.serverSends("statusPageList", { "1": { id: 1, slug: "kestrel", title: "Kestrel status" } });
+
+        store.getState().upsertStatusPage({ id: 1, slug: "kestrel", title: "Kestrel uptime" });
+        expect(store.getState().statusPages).toEqual([{ id: 1, slug: "kestrel", title: "Kestrel uptime" }]);
+
+        store.getState().upsertStatusPage({ id: 2, slug: "storefront-status", title: "Storefront" });
+        expect(store.getState().statusPages.map((p) => p.slug)).toEqual(["kestrel", "storefront-status"]);
+
+        store.getState().removeStatusPage("kestrel");
+        expect(store.getState().statusPages.map((p) => p.slug)).toEqual(["storefront-status"]);
     });
 
     it("drops a monitor the server says was deleted", async () => {

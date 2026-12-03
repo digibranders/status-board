@@ -15,15 +15,19 @@ Socket.IO, plus a few REST routes under `/api/mobile`. See `docs/mobile-app-arch
   confirmation and the alert channels to use.
 - Incidents list from the server, with acknowledge.
 - Alerts tab: readiness checks, register this phone, send a test alert, list of channels.
-- Status pages list (opens the public page in the browser), settings, sign out.
+- Edit a monitor (the same five types, with severity and channels). The app loads the full monitor, changes only the fields you touched and sends it back, so settings the form does not show are kept.
+- Alert channels: add Email (Brevo or SMTP), Microsoft Teams and Webhook channels, send a test before saving, edit them, delete them, and switch a channel on or off per monitor. Other channel types already on the server can be viewed, tested and deleted. The Phone push channel is created for you and has no Delete button.
+- Status pages: a native view with the overall banner, the pinned update, groups, 24 hour uptime and the last 45 checks, pull to refresh, create a page, edit its title, theme and monitors, post, edit, resolve and unpin an update, share the link, delete a page.
+- The Alerts tab shows "Last emergency reached this phone" on Android, from the receipts the server stores. A test alert leaves no receipt.
+- Settings, sign out.
 - Push registration and five Android notification channels (Emergency, Emergency repeat, Alerts, Recoveries, Notices). The two emergency channels play on the alarm volume.
 - The alarm: an emergency card above every tab with Acknowledge and Snooze, an acknowledged strip, a badge on the Incidents tab, and an incident screen that every alert opens. The server rings on a ladder (at once, 1 minute, 3 minutes, then every 3 minutes for up to 30) until someone acknowledges. See `docs/mobile-app-alerts-design.md`.
 - Acknowledge and Snooze buttons on the notification. On Android they run without opening the app. On iPhone they open the app.
 
 ## Not built yet
 
-- Native status page view, creating and editing pages, posting an update.
-- Add alert channels from the phone (Email, Teams, Webhook). They are managed on the web app for now.
+- Copy to clipboard (no clipboard module is installed). Links are selectable text and "Share link" opens the share sheet.
+- **Nothing in the app has been seen on a phone yet, and the screens added for pages, channels and monitor editing have only been checked with tests, type checks, lint and a real server.**
 - **Nothing in the alert path has run on a phone yet.** Sound through silent mode, Do Not Disturb, the buttons and the background task are untested on a device. `docs/mobile-app-alerts-design.md`, section 11, lists what to check and the fallback for each.
 - Light and dark preference override (it follows the phone), biometric lock, offline cache.
 - **iPhone push needs an APNs key on the server.** Expo gives the app an APNs token on iOS, so the server sends to

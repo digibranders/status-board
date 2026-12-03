@@ -24,6 +24,7 @@ export interface Device extends Omit<DeviceInput, "pushToken"> {
     id: number;
     last_seen_at: string | null;
     last_push_ok_at: string | null;
+    last_emergency_received_at: string | null;
 }
 
 export type IncidentState = "all" | "open" | "resolved";

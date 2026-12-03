@@ -13,6 +13,8 @@ export interface Monitor {
     hostname?: string | null;
     port?: number | null;
     parent?: number | null;
+    /** Channel ids (as text) that this monitor alerts through */
+    notificationIDList?: Record<string, boolean>;
 }
 
 export interface Heartbeat {

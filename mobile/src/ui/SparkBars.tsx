@@ -4,7 +4,7 @@ import { DOWN, UP } from "../shared/status";
 import { useTheme } from "./theme";
 
 /** The last few check results as thin bars. Decorative: the state is always also given in words. */
-export function SparkBars({ beats, count = 20 }: { beats: Heartbeat[]; count?: number }) {
+export function SparkBars({ beats, count = 20 }: { beats: Pick<Heartbeat, "status" | "time">[]; count?: number }) {
     const { t } = useTheme();
     const recent = beats.slice(-count);
     const padding = Array.from({ length: Math.max(0, count - recent.length) });

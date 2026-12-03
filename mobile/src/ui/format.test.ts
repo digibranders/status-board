@@ -1,4 +1,4 @@
-import { describeSummary, formatDuration, formatUptime, parseServerTime, timeAgo } from "./format";
+import { describeSummary, formatClock, formatDuration, formatUptime, parseServerTime, timeAgo } from "./format";
 import type { Summary } from "../core/store/monitorState";
 
 const summary = (extra: Partial<Summary>): Summary => ({ kind: "allUp", total: 8, up: 8, down: 0, paused: 0, downNames: [], ...extra });
@@ -80,5 +80,12 @@ describe("describeSummary()", () => {
 
     it("mentions paused monitors next to the up count", () => {
         expect(describeSummary(summary({ up: 7, paused: 1 })).detail).toBe("7 of 8 monitors up, 1 paused");
+    });
+});
+
+describe("formatClock()", () => {
+    it("shows local time as HH:mm with leading zeros", () => {
+        expect(formatClock(new Date(2026, 11, 3, 9, 5).getTime())).toBe("09:05");
+        expect(formatClock(new Date(2026, 11, 3, 23, 40).getTime())).toBe("23:40");
     });
 });

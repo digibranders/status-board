@@ -1,21 +1,22 @@
 import Constants from "expo-constants";
-import { useFocusEffect } from "expo-router";
-import { CheckCircle, WarningCircle } from "phosphor-react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { CaretRight, CheckCircle, WarningCircle } from "phosphor-react-native";
 import { useCallback, useState } from "react";
-import { Linking, Platform, StyleSheet, View } from "react-native";
+import { Linking, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useApp, useRest } from "@/core/app/useApp";
+import { channelTypeLabel } from "@/core/channels/forms";
 import { messageOf } from "@/core/errors";
 import { emergencyChannelStatus, notificationPermission, registerThisDevice, savedDeviceId, type PermissionState } from "@/core/push/register";
-import { isThisPhoneRegistered, type EmergencyChannelStatus } from "@/core/push/registered";
+import { isThisPhoneRegistered, lastEmergencyFor, type EmergencyChannelStatus } from "@/core/push/registered";
 import { ConnectionBanner } from "@/features/ConnectionBanner";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { Screen } from "@/ui/Screen";
+import { timeAgo } from "@/ui/format";
 import { Text } from "@/ui/Text";
 import { useTheme } from "@/ui/theme";
 import { space } from "@/ui/tokens";
-
-const TYPE_LABEL: Record<string, string> = { MobilePush: "Phone push", smtp: "Email (SMTP)", Brevo: "Email (Brevo)", teams: "Microsoft Teams", webhook: "Webhook" };
+import { useNow } from "@/ui/useNow";
 
 interface Check {
     label: string;
@@ -24,6 +25,7 @@ interface Check {
 
 export default function AlertsScreen() {
     const { t } = useTheme();
+    const router = useRouter();
     const session = useApp((s) => s.session);
     const channels = useApp((s) => s.channels);
     const request = useApp((s) => s.request);
@@ -32,6 +34,8 @@ export default function AlertsScreen() {
     const [permission, setPermission] = useState<PermissionState>("undetermined");
     const [thisPhoneRegistered, setThisPhoneRegistered] = useState(false);
     const [emergency, setEmergency] = useState<EmergencyChannelStatus | null>(null);
+    const [lastEmergency, setLastEmergency] = useState<string | null>(null);
+    const now = useNow();
     const [serverReady, setServerReady] = useState<boolean | null>(null);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState<string | null>(null);
@@ -41,7 +45,9 @@ export default function AlertsScreen() {
         try {
             setEmergency(await emergencyChannelStatus());
             const list = (await rest?.listDevices()) ?? [];
-            setThisPhoneRegistered(isThisPhoneRegistered(list, await savedDeviceId()));
+            const savedId = await savedDeviceId();
+            setThisPhoneRegistered(isThisPhoneRegistered(list, savedId));
+            setLastEmergency(lastEmergencyFor(list, savedId));
             // iPhones are sent to through APNs and Android phones through Firebase, so check the one this phone needs
             const reply = await request("getMobilePushStatus");
             const service = (Platform.OS === "ios" ? reply.apns : reply.status) as { configured?: boolean } | undefined;
@@ -137,6 +143,23 @@ export default function AlertsScreen() {
                         <Text style={styles.checkText}>{check.label}</Text>
                     </View>
                 ))}
+                {Platform.OS === "android" ? (
+                    <View
+                        style={[styles.check, styles.lastEmergency, { borderBottomColor: t.line }]}
+                        accessible
+                        accessibilityLabel={`Last emergency reached this phone, ${lastEmergency ? timeAgo(lastEmergency, now) : "Never"}`}
+                    >
+                        <Text style={styles.checkText}>Last emergency reached this phone</Text>
+                        <Text variant="caption" mono tone="secondary">
+                            {lastEmergency ? timeAgo(lastEmergency, now) : "Never"}
+                        </Text>
+                    </View>
+                ) : null}
+                {Platform.OS === "android" ? (
+                    <Text variant="caption" tone="tertiary" style={styles.lastEmergencyHelp}>
+                        From real emergencies. A test alert does not count.
+                    </Text>
+                ) : null}
                 {emergency && !emergency.bypassDnd ? (
                     <View style={styles.dnd}>
                         <Text variant="caption" tone="secondary">
@@ -160,22 +183,32 @@ export default function AlertsScreen() {
                 Channels
             </Text>
             {channels.length === 0 ? (
-                <Text tone="tertiary">No channels yet. Add email, Teams or a webhook in the web app.</Text>
+                <Text tone="tertiary">No channels yet. Add one to get alerts by email, Teams or webhook.</Text>
             ) : (
                 <Card style={styles.channels}>
                     {channels.map((channel) => (
-                        <View key={channel.id} style={[styles.channel, { borderBottomColor: t.line }]}>
-                            <Text variant="headline" weight="medium" numberOfLines={1}>
-                                {channel.name}
-                            </Text>
-                            <Text variant="caption" tone="tertiary">
-                                {TYPE_LABEL[channel.type] ?? channel.type}
-                                {channel.isDefault ? ", default" : ""}
-                            </Text>
-                        </View>
+                        <Pressable
+                            key={channel.id}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${channel.name}, ${channelTypeLabel(channel.type)}`}
+                            onPress={() => router.push({ pathname: "/channel/[id]", params: { id: String(channel.id) } })}
+                            style={[styles.channel, { borderBottomColor: t.line }]}
+                        >
+                            <View style={styles.channelText}>
+                                <Text variant="headline" weight="medium" numberOfLines={1}>
+                                    {channel.name}
+                                </Text>
+                                <Text variant="caption" tone="tertiary">
+                                    {channelTypeLabel(channel.type)}
+                                    {channel.isDefault ? ", default" : ""}
+                                </Text>
+                            </View>
+                            <CaretRight size={20} color={t.textTertiary} />
+                        </Pressable>
                     ))}
                 </Card>
             )}
+            <Button variant="secondary" label="Add channel" onPress={() => router.push("/channel/new")} style={styles.addChannel} />
         </Screen>
     );
 }
@@ -185,10 +218,14 @@ const styles = StyleSheet.create({
     row: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: space.md },
     check: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 44, borderBottomWidth: StyleSheet.hairlineWidth },
     checkText: { flex: 1 },
+    lastEmergency: { justifyContent: "space-between" },
+    lastEmergencyHelp: { marginTop: space.xs },
     dnd: { marginTop: space.md, gap: space.xs },
     message: { marginTop: space.md },
     buttons: { gap: space.sm, marginTop: space.md },
     section: { marginTop: space.xl, marginBottom: space.sm },
     channels: { paddingVertical: 0 },
-    channel: { gap: 2, minHeight: 56, justifyContent: "center", borderBottomWidth: StyleSheet.hairlineWidth },
+    channel: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth },
+    channelText: { flex: 1, gap: 2 },
+    addChannel: { marginTop: space.md },
 });

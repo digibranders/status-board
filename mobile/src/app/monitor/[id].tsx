@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
 import { useApp } from "@/core/app/useApp";
 import { messageOf } from "@/core/errors";
+import { isEditableType } from "@/core/monitors/edit";
 import { downSince, latestState } from "@/core/store/monitorState";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
@@ -128,6 +129,9 @@ export default function MonitorDetailScreen() {
                     loading={busy}
                     onPress={() => void run(monitor.active ? "pauseMonitor" : "resumeMonitor", monitorId)}
                 />
+                {isEditableType(monitor.type) ? (
+                    <Button variant="secondary" label="Edit" onPress={() => router.push({ pathname: "/monitor/edit", params: { id: String(monitorId) } })} />
+                ) : null}
                 <Button variant="danger" label="Delete monitor" onPress={confirmDelete} />
             </View>
         </Screen>

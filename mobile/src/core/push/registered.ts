@@ -7,6 +7,20 @@ export function isThisPhoneRegistered(devices: { id: number }[], savedId: string
     return savedId !== null && Number.isInteger(id) && devices.some((device) => device.id === id);
 }
 
+/**
+ * When the phone with the saved id last confirmed an emergency ring, as the server's UTC text, or null when it never did
+ * or is not in the list.
+ */
+export function lastEmergencyFor(
+    devices: { id: number; last_emergency_received_at?: string | null }[],
+    savedId: string | null
+): string | null {
+    if (!isThisPhoneRegistered(devices, savedId)) {
+        return null;
+    }
+    return devices.find((device) => device.id === Number(savedId))?.last_emergency_received_at ?? null;
+}
+
 export interface EmergencyChannelStatus {
     exists: boolean;
     bypassDnd: boolean;

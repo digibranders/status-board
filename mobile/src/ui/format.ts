@@ -87,3 +87,9 @@ export function describeSummary(summary: Summary): { headline: string; detail: s
             return { headline: "All systems up", detail: summary.paused > 0 ? `${upLine}, ${summary.paused} paused` : upLine };
     }
 }
+
+/** Local time as 24 hour `HH:mm` with a leading zero. */
+export function formatClock(ms: number): string {
+    const date = new Date(ms);
+    return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}

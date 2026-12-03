@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 import { useTheme } from "./theme";
 import { space } from "./tokens";
@@ -18,6 +18,8 @@ export function Screen({
     edges = ["top"],
     contentStyle,
     footer,
+    onRefresh,
+    refreshing = false,
 }: {
     children: ReactNode;
     scroll?: boolean;
@@ -26,6 +28,9 @@ export function Screen({
     contentStyle?: StyleProp<ViewStyle>;
     /** Pinned above the keyboard and the home indicator, for example a primary button */
     footer?: ReactNode;
+    /** Adds pull to refresh to a scrolling screen */
+    onRefresh?: () => void;
+    refreshing?: boolean;
 }) {
     const { t } = useTheme();
     const topCovered = useContext(TopCoveredContext);
@@ -38,6 +43,7 @@ export function Screen({
             contentContainerStyle={[padding, styles.scrollContent, contentStyle]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
+            refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.textSecondary} /> : undefined}
         >
             {children}
         </ScrollView>
