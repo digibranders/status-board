@@ -66,8 +66,11 @@ TaskManager.defineTask<Notifications.NotificationTaskPayload>(ALERT_TASK, async 
             const action = planAction(data.actionIdentifier, parseAlertPayload(data.notification.request.content.data));
             const rest = await signedInRest();
             if (rest) {
-                await performAction(action, rest);
-                await Notifications.dismissNotificationAsync(data.notification.request.identifier);
+                const handled = await performAction(action, rest);
+                // A stale notification makes the server answer 0: keep it, so nobody believes the outage was handled
+                if (handled !== null && handled > 0) {
+                    await Notifications.dismissNotificationAsync(data.notification.request.identifier);
+                }
             }
             return Notifications.BackgroundNotificationTaskResult.NewData;
         }

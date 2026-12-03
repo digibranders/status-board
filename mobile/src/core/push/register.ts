@@ -96,17 +96,8 @@ async function capabilities(): Promise<DeviceCapabilities> {
     return { dndBypass: emergency?.bypassDnd === true };
 }
 
-/**
- * Register this phone for push: permission, channels, token, then tell the server. Returns false when the user has
- * not allowed notifications or this is not a real device, so the caller can explain what is missing.
- */
-export async function registerThisDevice(session: Session): Promise<boolean> {
-    if (!Device.isDevice) {
-        return false;
-    }
-    if ((await requestNotificationPermission()) !== "granted") {
-        return false;
-    }
+/** Channels, buttons, background task and token, then tell the server and keep the id it gives. Needs permission already. */
+async function registerWithServer(session: Session): Promise<void> {
     await ensureChannels();
     await ensureCategories();
     await registerAlertTask();
@@ -124,6 +115,33 @@ export async function registerThisDevice(session: Session): Promise<boolean> {
         })
     );
     await secureStore.setItem(DEVICE_ID_KEY, String(device.id));
+}
+
+/**
+ * Register this phone for push: permission, channels, token, then tell the server. Returns false when the user has
+ * not allowed notifications or this is not a real device, so the caller can explain what is missing.
+ */
+export async function registerThisDevice(session: Session): Promise<boolean> {
+    if (!Device.isDevice) {
+        return false;
+    }
+    if ((await requestNotificationPermission()) !== "granted") {
+        return false;
+    }
+    await registerWithServer(session);
+    return true;
+}
+
+/**
+ * Re-send this phone's token and capabilities without ever asking for permission. Push tokens change (restore,
+ * reinstall, cleared data), and the server drops a phone whose token stops working. The server upserts by token, so
+ * calling this often is safe. Returns false when this is not a real device or notifications are not allowed.
+ */
+export async function refreshRegistration(session: Session): Promise<boolean> {
+    if (!Device.isDevice || (await notificationPermission()) !== "granted") {
+        return false;
+    }
+    await registerWithServer(session);
     return true;
 }
 

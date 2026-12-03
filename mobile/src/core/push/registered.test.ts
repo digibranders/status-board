@@ -1,4 +1,4 @@
-import { isThisPhoneRegistered, toEmergencyChannelStatus } from "./registered";
+import { REFRESH_INTERVAL_MS, isThisPhoneRegistered, shouldRefreshRegistration, toEmergencyChannelStatus } from "./registered";
 
 describe("isThisPhoneRegistered", () => {
     it("is false when only other phones of the account are registered", () => {
@@ -23,5 +23,25 @@ describe("toEmergencyChannelStatus", () => {
     it("reports whether the channel breaks through Do Not Disturb", () => {
         expect(toEmergencyChannelStatus({ bypassDnd: true })).toEqual({ exists: true, bypassDnd: true });
         expect(toEmergencyChannelStatus({ bypassDnd: false })).toEqual({ exists: true, bypassDnd: false });
+    });
+});
+
+describe("shouldRefreshRegistration", () => {
+    const now = 1_000_000_000;
+
+    it("refreshes when it never happened in this app run", () => {
+        expect(shouldRefreshRegistration(null, now)).toBe(true);
+    });
+
+    it("waits when the last refresh was 9 minutes ago", () => {
+        expect(shouldRefreshRegistration(now - 9 * 60 * 1000, now)).toBe(false);
+    });
+
+    it("refreshes when the last refresh was exactly the interval ago", () => {
+        expect(shouldRefreshRegistration(now - REFRESH_INTERVAL_MS, now)).toBe(true);
+    });
+
+    it("refreshes when the last refresh was longer ago", () => {
+        expect(shouldRefreshRegistration(now - 3 * REFRESH_INTERVAL_MS, now)).toBe(true);
     });
 });

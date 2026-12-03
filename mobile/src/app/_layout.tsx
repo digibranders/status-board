@@ -14,6 +14,8 @@ import { planAction } from "@/core/push/actions";
 import { installForegroundHandler } from "@/core/push/handler";
 import { parseAlertPayload } from "@/core/push/payload";
 import { performAction } from "@/core/push/perform";
+import { refreshRegistration } from "@/core/push/register";
+import { shouldRefreshRegistration } from "@/core/push/registered";
 import { registerAlertTask } from "@/core/push/task";
 import { ThemeProvider, useTheme } from "@/ui/theme";
 
@@ -57,6 +59,8 @@ function Navigator() {
         return () => subscription.remove();
     }, [router]);
 
+    const lastRefresh = useRef<number | null>(null);
+
     // The alarm comes over the socket too. This covers a socket that is not live yet, and returning to the app.
     useEffect(() => {
         if (!signedIn) {
@@ -71,15 +75,31 @@ function Navigator() {
                     .catch(() => undefined);
             }
         }
+        // Keeps this phone's push token current on the server, so a changed token does not silently end alerts
+        function refresh(force: boolean) {
+            const session = appStore.getState().session;
+            const now = Date.now();
+            if (!session || !(force || shouldRefreshRegistration(lastRefresh.current, now))) {
+                return;
+            }
+            lastRefresh.current = now;
+            refreshRegistration(session).catch(() => undefined);
+        }
         syncAlarm();
+        refresh(false);
         // A phone registered before an update has no task yet
         registerAlertTask().catch(() => undefined);
         const subscription = AppState.addEventListener("change", (state) => {
             if (state === "active") {
                 syncAlarm();
+                refresh(false);
             }
         });
-        return () => subscription.remove();
+        const tokenSubscription = Notifications.addPushTokenListener(() => refresh(true));
+        return () => {
+            subscription.remove();
+            tokenSubscription.remove();
+        };
     }, [signedIn]);
 
     return (

@@ -16,3 +16,10 @@ export interface EmergencyChannelStatus {
 export function toEmergencyChannelStatus(channel: { bypassDnd: boolean } | null): EmergencyChannelStatus {
     return { exists: channel !== null, bypassDnd: channel?.bypassDnd === true };
 }
+
+export const REFRESH_INTERVAL_MS = 10 * 60 * 1000;
+
+/** True when the registration was never refreshed in this app run, or the last refresh is at least REFRESH_INTERVAL_MS old. */
+export function shouldRefreshRegistration(lastMs: number | null, nowMs: number): boolean {
+    return lastMs === null || nowMs - lastMs >= REFRESH_INTERVAL_MS;
+}
