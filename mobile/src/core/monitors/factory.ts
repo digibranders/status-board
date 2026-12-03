@@ -29,6 +29,8 @@ export interface MonitorPayload {
     pushToken?: string;
     method: "GET";
     interval: number;
+    /** Seconds; 80 percent of the interval, as in the web form. The server reads 0 as unset. */
+    timeout: number;
     retryInterval: number;
     resendInterval: number;
     maxretries: number;
@@ -115,6 +117,7 @@ export function newMonitor(input: NewMonitorInput, generateToken: () => string):
         url: input.type === "http" || input.type === "keyword" ? input.address.trim() : "https://",
         method: "GET",
         interval: input.intervalSeconds,
+        timeout: Math.floor(input.intervalSeconds * 0.8),
         retryInterval: Math.min(MAX_RETRY_INTERVAL_SECONDS, input.intervalSeconds),
         resendInterval: 0,
         maxretries: retriesFromChecks(input.confirmChecks),

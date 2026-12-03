@@ -2,6 +2,7 @@ const dayjs = require("dayjs");
 const axios = require("axios");
 const { setTimeout, clearTimeout } = require("unlimited-timeout");
 const { Prometheus } = require("../prometheus");
+const { effectiveTimeoutSeconds } = require("../monitor-timeout");
 const {
     log,
     UP,
@@ -468,10 +469,8 @@ class Monitor extends BeanModel {
                 bean.status = flipStatus(bean.status);
             }
 
-            // Runtime patch timeout if it is 0
-            if (!this.timeout || this.timeout <= 0) {
-                this.timeout = this.interval * 1000 * 0.8;
-            }
+            // Runtime patch timeout (in seconds) if it is 0: 80 percent of the interval
+            this.timeout = effectiveTimeoutSeconds(this.timeout, this.interval);
 
             try {
                 if (await Monitor.isUnderMaintenance(this.id)) {

@@ -51,6 +51,7 @@ const config: ExpoConfig = {
             "android.permission.POST_NOTIFICATIONS",
             "android.permission.VIBRATE",
             "android.permission.ACCESS_NOTIFICATION_POLICY",
+            "android.permission.USE_FULL_SCREEN_INTENT",
         ],
         predictiveBackGestureEnabled: false,
     },
@@ -59,6 +60,8 @@ const config: ExpoConfig = {
         "expo-secure-store",
         "expo-task-manager",
         ["expo-audio", { microphonePermission: false, recordAudioAndroid: false }],
+        // arm64 only: nearly every phone from the last several years, and about a third of the size of a four-chip APK
+        ["expo-build-properties", { android: { buildArchs: ["arm64-v8a"] } }],
         [
             "expo-splash-screen",
             {
@@ -87,6 +90,7 @@ const config: ExpoConfig = {
         reactCompiler: true,
     },
     extra: {
+        defaultServerUrl: process.env.STATUS_BOARD_SERVER_URL ?? "",
         eas: {
             projectId: "a795c0e0-8a7c-4793-8d10-ca84080c18fb",
         },

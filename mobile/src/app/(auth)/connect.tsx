@@ -1,6 +1,8 @@
+import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { defaultServerAddress } from "@/core/api/defaultServer";
 import { probeServer } from "@/core/api/probe";
 import { normalizeServerUrl } from "@/core/api/serverUrl";
 import { sessionStorage } from "@/core/app/useApp";
@@ -13,7 +15,7 @@ import { space } from "@/ui/tokens";
 
 export default function ConnectScreen() {
     const router = useRouter();
-    const [address, setAddress] = useState("");
+    const [address, setAddress] = useState(() => defaultServerAddress(Constants.expoConfig?.extra));
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
 

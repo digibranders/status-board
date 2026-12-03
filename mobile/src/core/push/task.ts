@@ -9,6 +9,8 @@ import { parseAlertPayload, parseAndroidDisplay, type AlertPayload } from "./pay
 import { performAction } from "./perform";
 import { savedDeviceId } from "./register";
 import { playRingTone } from "./tonePlayer";
+import { wakeSpecFor } from "./wake";
+import { showWakeNotification } from "./wakeNotification";
 
 export const ALERT_TASK = "status-board-alerts";
 
@@ -85,6 +87,11 @@ TaskManager.defineTask<Notifications.NotificationTaskPayload>(ALERT_TASK, async 
         await presentLocally(data.data, payload);
         if (Platform.OS === "android" && payload.type === "emergency" && payload.ring) {
             await playRingTone(payload.stage);
+            // currentState is null before React Native reports it, which counts as not active
+            const wake = wakeSpecFor(payload, AppState.currentState ?? "unknown", Platform.OS);
+            if (wake) {
+                await showWakeNotification(wake);
+            }
         }
         return Notifications.BackgroundNotificationTaskResult.NewData;
     } catch {

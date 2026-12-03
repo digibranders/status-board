@@ -8,6 +8,7 @@ import { channelTypeLabel } from "@/core/channels/forms";
 import { messageOf } from "@/core/errors";
 import { emergencyChannelStatus, notificationPermission, registerThisDevice, savedDeviceId, type PermissionState } from "@/core/push/register";
 import { isThisPhoneRegistered, lastEmergencyFor, type EmergencyChannelStatus } from "@/core/push/registered";
+import { ReadinessCard } from "@/features/alarm/ReadinessCard";
 import { ConnectionBanner } from "@/features/ConnectionBanner";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
@@ -127,6 +128,8 @@ export default function AlertsScreen() {
                 Alerts
             </Text>
             <ConnectionBanner />
+
+            {Platform.OS === "android" ? <ReadinessCard /> : null}
 
             <Card>
                 <View style={styles.row}>

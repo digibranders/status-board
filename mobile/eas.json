@@ -10,6 +10,16 @@
             "android": {
                 "buildType": "apk"
             }
+        },
+        "production": {
+            "distribution": "internal",
+            "environment": "production",
+            "android": {
+                "buildType": "apk"
+            },
+            "env": {
+                "STATUS_BOARD_SERVER_URL": "https://statusboard.fynix.digital"
+            }
         }
     }
 }
