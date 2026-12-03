@@ -84,6 +84,7 @@ export default function SignInScreen() {
                             value={password}
                             onChangeText={setPassword}
                             secureTextEntry
+                            revealable
                             textContentType="password"
                             autoComplete="password"
                             error={error}

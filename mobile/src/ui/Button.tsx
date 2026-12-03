@@ -13,6 +13,7 @@ export function Button({
     loading = false,
     disabled = false,
     icon,
+    accessibilityLabel,
     style,
 }: {
     label: string;
@@ -21,6 +22,8 @@ export function Button({
     loading?: boolean;
     disabled?: boolean;
     icon?: ReactNode;
+    /** Defaults to the label. Set it when several buttons share one label and a screen reader needs to tell them apart. */
+    accessibilityLabel?: string;
     style?: StyleProp<ViewStyle>;
 }) {
     const { t } = useTheme();
@@ -36,7 +39,7 @@ export function Button({
     return (
         <Pressable
             accessibilityRole="button"
-            accessibilityLabel={label}
+            accessibilityLabel={accessibilityLabel ?? label}
             accessibilityState={{ disabled: inactive, busy: loading }}
             onPress={inactive ? undefined : onPress}
             style={({ pressed }) => [
