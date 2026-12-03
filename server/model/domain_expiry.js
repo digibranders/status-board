@@ -151,18 +151,14 @@ async function sendDomainNotificationByTargetDays(domain, daysRemaining, targetD
     let sent = false;
     log.debug("domain_expiry", `Send domain expiry notification for ${targetDays} deadline.`);
 
-    for (let notification of notificationList) {
-        try {
-            log.debug("domain_expiry", `Sending to ${notification.name}`);
-            await Notification.send(
-                JSON.parse(notification.config),
-                `Domain name ${domain} will expire in ${daysRemaining} days`
-            );
-            sent = true;
-        } catch (e) {
-            log.error("domain_expiry", `Cannot send domain notification to ${notification.name}:`, e);
-        }
-    }
+    const results = await Notification.sendAll(
+        notificationList,
+        `Domain name ${domain} will expire in ${daysRemaining} days`,
+        null,
+        null,
+        { kind: "domain" }
+    );
+    sent = results.some((result) => result.status === "ok");
 
     return sent;
 }

@@ -45,6 +45,8 @@ const {
 const { R } = require("redbean-node");
 const { BeanModel } = require("redbean-node/dist/bean-model");
 const { Notification } = require("../notification");
+const { SEVERITIES } = require("../mobile/push-payload");
+const { findOutageStart } = require("../mobile/incidents");
 const { Proxy } = require("../proxy");
 const { demoMode } = require("../config");
 const version = require("../../package.json").version;
@@ -149,6 +151,7 @@ class Monitor extends BeanModel {
             retryInterval: this.retryInterval,
             retryOnlyOnStatusCodeFailure: Boolean(this.retry_only_on_status_code_failure),
             resendInterval: this.resendInterval,
+            severity: this.severity ?? "normal",
             keyword: this.keyword,
             invertKeyword: this.isInvertKeyword(),
             expiryNotification: this.isEnabledExpiryNotification(),
@@ -1482,6 +1485,15 @@ class Monitor extends BeanModel {
                 .tz(heartbeatJSON["timezone"])
                 .format(SQL_DATETIME_FORMAT);
 
+            // Tell alert channels which outage a down alert belongs to, including repeat alerts
+            if (bean.status === DOWN) {
+                heartbeatJSON["downSince"] = await findOutageStart({
+                    monitorId: monitor.id,
+                    beatTime: heartbeatJSON["time"],
+                    important: Boolean(bean.important),
+                });
+            }
+
             // Calculate downtime tracking information when service comes back up
             // This makes downtime information available to all notification providers
             if (bean.status === UP && monitor.id) {
@@ -1506,19 +1518,7 @@ class Monitor extends BeanModel {
                 }
             }
 
-            for (let notification of notificationList) {
-                try {
-                    await Notification.send(
-                        JSON.parse(notification.config),
-                        msg,
-                        monitor.toJSON(preloadData, false),
-                        heartbeatJSON
-                    );
-                } catch (e) {
-                    log.error("monitor", "Cannot send notification to " + notification.name);
-                    log.error("monitor", e);
-                }
-            }
+            await Notification.sendAll(notificationList, msg, monitor.toJSON(preloadData, false), heartbeatJSON);
         }
     }
 
@@ -1560,19 +1560,14 @@ class Monitor extends BeanModel {
         let sent = false;
         log.debug("monitor", "Send certificate notification");
 
-        for (let notification of notificationList) {
-            try {
-                log.debug("monitor", "Sending to " + notification.name);
-                await Notification.send(
-                    JSON.parse(notification.config),
-                    `[${this.name}][${this.url}] ${certType} certificate ${certCN} will expire in ${daysRemaining} days`
-                );
-                sent = true;
-            } catch (e) {
-                log.error("monitor", "Cannot send cert notification to " + notification.name);
-                log.error("monitor", e);
-            }
-        }
+        const results = await Notification.sendAll(
+            notificationList,
+            `[${this.name}][${this.url}] ${certType} certificate ${certCN} will expire in ${daysRemaining} days`,
+            null,
+            null,
+            { kind: "cert", monitorId: this.id, monitorName: this.name }
+        );
+        sent = results.some((result) => result.status === "ok");
 
         if (sent) {
             await R.exec("INSERT INTO notification_sent_history (type, monitor_id, days) VALUES(?, ?, ?)", [
@@ -1627,6 +1622,10 @@ class Monitor extends BeanModel {
      * @throws {Error} If validation fails
      */
     validate() {
+        if (this.severity !== undefined && this.severity !== null && !SEVERITIES.includes(this.severity)) {
+            throw new Error(`Invalid severity, expected one of ${SEVERITIES.join(", ")}`);
+        }
+
         if (this.interval < MIN_INTERVAL_SECOND) {
             throw new Error(`Interval cannot be less than ${MIN_INTERVAL_SECOND} seconds`);
         }

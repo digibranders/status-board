@@ -193,6 +193,10 @@ const { resetChrome } = require("./monitor-types/real-browser-monitor-type");
 const { EmbeddedMariaDB } = require("./embedded-mariadb");
 const { SetupDatabase } = require("./setup-database");
 const { chartSocketHandler } = require("./socket-handlers/chart-socket-handler");
+const { getSessionFromBearer } = require("./mobile/session");
+const { createMobileRouter } = require("./routers/mobile-router");
+const { mobileSocketHandler } = require("./socket-handlers/mobile-socket-handler");
+const { getAlarmEngine, setAlarmEmitter, startAlarmTick } = require("./mobile/alarm");
 
 app.use(express.json());
 
@@ -376,6 +380,12 @@ app.use(function (req, res, next) {
     const betterAuthRouter = await createBetterAuthRouter();
     app.use(betterAuthRouter);
 
+    app.use(createMobileRouter({ onChannelsChanged: (userId) => sendNotificationList({ userID: userId }) }));
+
+    // Tell the signed-in apps and browsers when an alarm starts, changes or stops, and keep the ring ladder running
+    setAlarmEmitter((userId, state) => io.to(userId).emit("alarmState", state));
+    startAlarmTick();
+
     // Universal Route Handler, must be at the end of all express routes.
     app.get("*", async (_request, response) => {
         if (_request.originalUrl.startsWith("/upload/")) {
@@ -398,6 +408,11 @@ app.use(function (req, res, next) {
 
         if (!(await Settings.get("disableAuth"))) {
             session = await getSession(socket.request.headers.cookie);
+
+            // The mobile app sends its token in the handshake instead of a cookie
+            if (!session && typeof socket.handshake.auth?.token === "string") {
+                session = await getSessionFromBearer(`Bearer ${socket.handshake.auth.token}`);
+            }
         } else {
             session = await getDisableAuthSession();
         }
@@ -546,6 +561,7 @@ app.use(function (req, res, next) {
                 bean.interval = monitor.interval;
                 bean.retryInterval = monitor.retryInterval;
                 bean.resendInterval = monitor.resendInterval;
+                bean.severity = monitor.severity ?? bean.severity;
                 bean.hostname = monitor.hostname;
                 bean.game = monitor.game;
                 bean.maxretries = monitor.maxretries;
@@ -1252,7 +1268,14 @@ app.use(function (req, res, next) {
             try {
                 checkLogin(socket);
 
-                let msg = await Notification.send(notification, notification.name + " Testing");
+                // The owner is set here, never taken from the client, because the Phone push channel acts for its owner
+                let msg = await Notification.send(
+                    { ...notification, userId: socket.userID },
+                    notification.name + " Testing",
+                    null,
+                    null,
+                    { kind: "test" }
+                );
 
                 callback({
                     ok: true,
@@ -1387,6 +1410,7 @@ app.use(function (req, res, next) {
         dockerSocketHandler(socket);
         maintenanceSocketHandler(socket);
         apiKeySocketHandler(socket);
+        mobileSocketHandler(socket);
         remoteBrowserSocketHandler(socket);
         generalSocketHandler(socket, server);
         chartSocketHandler(socket);
@@ -1486,6 +1510,7 @@ async function afterLogin(socket, user) {
         sendAPIKeyList(socket),
         sendRemoteBrowserList(socket),
         sendMonitorTypeList(socket),
+        getAlarmEngine().getState(user.id).then((state) => socket.emit("alarmState", state)),
     ]);
 
     await StatusPage.sendStatusPageList(io, socket);
