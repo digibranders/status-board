@@ -1427,6 +1427,22 @@
                     </FormSection>
 
                     <FormSection :title="$t('Who to notify')" :help="$t('whoToNotifyHelp')">
+                            <div class="my-3">
+                                <span class="form-label">{{ $t("alertSeverity") }}</span>
+                                <SegmentedControl
+                                    v-model="monitor.severity"
+                                    :label="$t('alertSeverity')"
+                                    :options="[
+                                        { value: 'critical', label: $t('severityCritical') },
+                                        { value: 'normal', label: $t('severityNormal') },
+                                        { value: 'low', label: $t('severityLow') },
+                                    ]"
+                                />
+                                <div class="form-text">
+                                    {{ $t("alertSeverityHelp") }}
+                                </div>
+                            </div>
+
                             <p v-if="$root.notificationList.length === 0">
                                 {{ $t("Not available, please setup.") }}
                             </p>
@@ -2772,6 +2788,7 @@ const monitorDefaults = {
     humanReadableInterval: timeDurationFormatter.secondsToHumanReadableFormat(60),
     retryInterval: 60,
     resendInterval: 0,
+    severity: "normal",
     maxretries: 0,
     retryOnlyOnStatusCodeFailure: false,
     notificationIDList: {},

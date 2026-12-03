@@ -115,7 +115,7 @@ export default {
                 { title: this.$t("Account"),
                     keys: [ "general", "appearance", "security", "api-keys" ] },
                 { title: this.$t("Monitoring"),
-                    keys: [ "notifications", "monitor-history", "tags", "proxies", "docker-hosts", "remote-browsers" ] },
+                    keys: [ "notifications", "mobile-app", "monitor-history", "tags", "proxies", "docker-hosts", "remote-browsers" ] },
                 { title: this.$t("System"),
                     keys: [ "reverse-proxy", "about" ] },
             ];
@@ -131,6 +131,9 @@ export default {
                 },
                 notifications: {
                     title: this.$t("Notifications"),
+                },
+                "mobile-app": {
+                    title: this.$t("Mobile app"),
                 },
                 "reverse-proxy": {
                     title: this.$t("Reverse Proxy"),

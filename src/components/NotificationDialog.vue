@@ -214,6 +214,7 @@ export default {
                 Bark: "Bark",
                 gorush: "Gorush",
                 gotify: "Gotify",
+                MobilePush: this.$t("mobilePushChannel"),
                 lunasea: "LunaSea",
                 notifery: "Notifery",
                 notifyapp: "Notify!",

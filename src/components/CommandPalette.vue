@@ -65,6 +65,7 @@ const SETTINGS_SECTIONS = [
     [ "general", "General" ],
     [ "appearance", "Appearance" ],
     [ "notifications", "Notifications" ],
+    [ "mobile-app", "Mobile app" ],
     [ "reverse-proxy", "Reverse Proxy" ],
     [ "tags", "Tags" ],
     [ "monitor-history", "Monitor History" ],
