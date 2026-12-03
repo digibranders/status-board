@@ -54,6 +54,25 @@ describe("newMonitor()", () => {
         });
     });
 
+    it.each([
+        ["http", 60, 48],
+        ["keyword", 20, 16],
+        ["ping", 300, 240],
+        ["port", 45, 36],
+        ["http", 25, 20],
+        ["ping", 33, 26],
+    ] as const)("sets the %s timeout at an interval of %i seconds to %i seconds", (type, intervalSeconds, expected) => {
+        const input: NewMonitorInput = {
+            ...base,
+            type,
+            intervalSeconds,
+            address: type === "http" || type === "keyword" ? "https://shop.kestrel.dev" : "db.internal",
+            keyword: type === "keyword" ? "ok" : undefined,
+            port: type === "port" ? 5432 : undefined,
+        };
+        expect(newMonitor(input, token).timeout).toBe(expected);
+    });
+
     it("keeps the retry interval no longer than the check interval", () => {
         expect(newMonitor({ ...base, intervalSeconds: 30 }, token).retryInterval).toBe(30);
     });
