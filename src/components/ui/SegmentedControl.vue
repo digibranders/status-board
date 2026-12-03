@@ -67,7 +67,7 @@ export default {
     display: inline-flex;
     padding: 0.125rem;
     gap: 0.125rem;
-    border: 1px solid var(--border-subtle);
+    border: 1px solid var(--border-strong);
     border-radius: var(--radius-control);
     background-color: var(--surface-base);
 }

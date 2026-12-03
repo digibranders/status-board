@@ -299,8 +299,14 @@ export default {
     font-size: 0.875rem;
 }
 
-.ui-settings__shell :deep(.ui-card__body) {
+/* Only the shell's own card body, so cards nested in a settings page keep their padding */
+.ui-settings__shell > :deep(.ui-card__body) {
     padding: 0;
+}
+
+/* A card inside the shell sits on the same surface, so its edge needs the default border to be seen */
+.ui-settings__shell :deep(.ui-card) {
+    border-color: var(--border-default);
 }
 
 .ui-settings__layout {

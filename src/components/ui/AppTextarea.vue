@@ -92,7 +92,7 @@ export default {
 .ui-field__control--textarea {
     width: 100%;
     background-color: var(--surface-raised);
-    border: 1px solid var(--border-default);
+    border: 1px solid var(--border-strong);
     border-radius: var(--radius-control);
     color: var(--text-primary);
     font-family: var(--font-sans);
