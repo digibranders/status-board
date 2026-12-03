@@ -122,11 +122,20 @@ async function registerDevice({ userId, platform, pushToken, deviceName, appVers
 
 /**
  * @param {string} userId Owner
- * @returns {Promise<object[]>} All devices of the user, newest first
+ * @returns {Promise<object[]>} All devices of the user, newest first, each with last_emergency_received_at: the latest
+ * time the phone confirmed an emergency ring (UTC text), or null
  */
 async function listDevices(userId) {
     const rows = await R.getAll("SELECT * FROM mobile_device WHERE user_id = ? ORDER BY id DESC", [userId]);
-    return rows.map(decode);
+    const receipts = await R.knex("alarm_ring as r")
+        .join("mobile_device as d", "d.id", "r.device_id")
+        .where("d.user_id", userId)
+        .whereNotNull("r.received_at")
+        .groupBy("r.device_id")
+        .select("r.device_id")
+        .max({ last: "r.received_at" });
+    const lastByDevice = new Map(receipts.map((receipt) => [receipt.device_id, receipt.last]));
+    return rows.map((row) => ({ ...decode(row), last_emergency_received_at: lastByDevice.get(row.id) ?? null }));
 }
 
 /**

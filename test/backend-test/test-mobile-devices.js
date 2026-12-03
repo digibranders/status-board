@@ -105,6 +105,44 @@ describe("mobile devices", () => {
         assert.ok(list.every((device) => device.user_id === "user-b"));
     });
 
+    test("listDevices() reports when each device last confirmed an emergency ring", async () => {
+        await insertUser("user-ring");
+        await insertUser("user-ring-other");
+        const deviceA = await devices.registerDevice({ ...base, userId: "user-ring", pushToken: "ring-token-a" });
+        const deviceB = await devices.registerDevice({ ...base, userId: "user-ring", pushToken: "ring-token-b" });
+        const otherDevice = await devices.registerDevice({ ...base, userId: "user-ring-other", pushToken: "ring-token-c" });
+
+        const [sessionId] = await R.knex("alarm_session").insert({
+            user_id: "user-ring",
+            started_at: "2026-12-03 09:14:00",
+            stage: 1,
+        });
+        const ring = (deviceId, receivedAt) => ({
+            session_id: sessionId,
+            device_id: deviceId,
+            stage: 1,
+            form: "alarm",
+            sent_at: "2026-12-03 09:14:02",
+            received_at: receivedAt,
+        });
+        await R.knex("alarm_ring").insert([
+            ring(deviceA.id, "2026-12-03 09:15:00"),
+            ring(deviceA.id, "2026-12-03 10:40:12"),
+            ring(deviceA.id, null),
+            ring(deviceB.id, null),
+        ]);
+
+        const list = await devices.listDevices("user-ring");
+        const byId = new Map(list.map((device) => [device.id, device]));
+        assert.strictEqual(byId.get(deviceA.id).last_emergency_received_at, "2026-12-03 10:40:12");
+        assert.strictEqual(byId.get(deviceB.id).last_emergency_received_at, null);
+
+        const otherList = await devices.listDevices("user-ring-other");
+        assert.strictEqual(otherList.length, 1);
+        assert.strictEqual(otherList[0].id, otherDevice.id);
+        assert.strictEqual(otherList[0].last_emergency_received_at, null);
+    });
+
     test("getEnabledDevices() leaves out disabled devices", async () => {
         const device = await devices.registerDevice({ ...base, userId: "user-a", pushToken: "token-6" });
         await R.exec("UPDATE mobile_device SET enabled = 0 WHERE id = ?", [device.id]);

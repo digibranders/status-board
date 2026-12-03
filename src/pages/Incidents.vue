@@ -65,6 +65,24 @@
                                     <AppBadge :variant="incident.resolvedAt ? 'up' : 'down'">
                                         {{ incident.resolvedAt ? $t("Resolved") : $t("Ongoing") }}
                                     </AppBadge>
+                                    <AppButton
+                                        v-if="!incident.resolvedAt && unacknowledged(incident)"
+                                        size="sm"
+                                        variant="secondary"
+                                        data-testid="acknowledge-incident"
+                                        @click="acknowledge(incident.id)"
+                                    >
+                                        {{ $t("Acknowledge") }}
+                                    </AppButton>
+                                    <AppButton
+                                        v-if="!incident.resolvedAt && unacknowledged(incident) && !isSnoozed(unacknowledged(incident))"
+                                        size="sm"
+                                        variant="secondary"
+                                        data-testid="snooze-incident"
+                                        @click="snooze(incident.id)"
+                                    >
+                                        {{ $t("Snooze 1 h") }}
+                                    </AppButton>
                                 </td>
                             </tr>
                         </tbody>
@@ -192,6 +210,50 @@ export default {
          */
         onNewImportantHeartbeat(heartbeat) {
             this.events = [ heartbeat, ...this.events ];
+        },
+
+        /**
+         * @param {object} incident Incident row
+         * @returns {?object} The alarmState entry when the incident is open and nobody acknowledged it, otherwise null
+         */
+        unacknowledged(incident) {
+            return this.$root.alarmState.incidents.find((entry) => entry.incidentKey === incident.id && !entry.ackedAt) ?? null;
+        },
+
+        /**
+         * @param {object} entry Entry of the alarmState incidents
+         * @returns {boolean} True while the incident is snoozed
+         */
+        isSnoozed(entry) {
+            return Boolean(entry.snoozedUntil) && this.$root.toDayjs(entry.snoozedUntil).isAfter(this.now);
+        },
+
+        /**
+         * @param {string} incidentKey Key of the incident, "<monitorId>@<time>"
+         * @returns {void}
+         */
+        snooze(incidentKey) {
+            this.$root.getSocket().emit("snoozeIncident", incidentKey, 60, (res) => {
+                if (res.ok) {
+                    this.$root.toastSuccess(this.$t("Incident snoozed for 1 hour"));
+                } else {
+                    this.$root.toastError(res.msg);
+                }
+            });
+        },
+
+        /**
+         * @param {string} incidentKey Key of the incident, "<monitorId>@<time>"
+         * @returns {void}
+         */
+        acknowledge(incidentKey) {
+            this.$root.getSocket().emit("acknowledgeIncident", incidentKey, (res) => {
+                if (res.ok) {
+                    this.$root.toastSuccess(this.$t("Incident acknowledged"));
+                } else {
+                    this.$root.toastError(res.msg);
+                }
+            });
         },
 
         monitorName(monitorID) {

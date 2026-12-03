@@ -2,6 +2,7 @@ const { checkLogin } = require("../util-server");
 const { log } = require("../../src/util");
 const pushSettings = require("../mobile/push-settings");
 const { listDevices, removeDevice } = require("../mobile/devices");
+const { acknowledge, snooze } = require("../mobile/ack");
 
 /**
  * Hide what a client must never receive. The push token identifies a phone to Firebase.
@@ -29,9 +30,12 @@ function checkAdmin(socket) {
  * Handlers for the mobile app settings page: the Firebase credential and the registered phones.
  * Registering a phone itself is a REST route, see routers/mobile-router.js.
  * @param {Socket} socket Socket.io instance
+ * @param {object} options Options
+ * @param {() => {onSilenced: (userId: string) => Promise<void>}} options.engine Returns the alarm engine, looked up when
+ * first needed. Defaults to the process-wide engine.
  * @returns {void}
  */
-function mobileSocketHandler(socket) {
+function mobileSocketHandler(socket, { engine = () => require("../mobile/alarm").getAlarmEngine() } = {}) {
     /**
      * @param {string} event Event name
      * @param {(...args: any[]) => Promise<object>} work Does the work and returns the fields to send back
@@ -78,6 +82,18 @@ function mobileSocketHandler(socket) {
         checkAdmin(socket);
         await pushSettings.clearApnsConfig();
         return { apns: await pushSettings.getApnsStatus() };
+    });
+
+    handle("acknowledgeIncident", async (incidentKey) => {
+        const state = await acknowledge({ userId: socket.userID, incidentKey });
+        await engine().onSilenced(socket.userID);
+        return { state };
+    });
+
+    handle("snoozeIncident", async (incidentKey, minutes) => {
+        const state = await snooze({ userId: socket.userID, incidentKey, minutes });
+        await engine().onSilenced(socket.userID);
+        return { state };
     });
 
     handle("removeMobileDevice", async (deviceId) => {

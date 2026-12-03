@@ -21,9 +21,10 @@ const accountJson = JSON.stringify({
 /**
  * A socket that records handlers so a test can call them like Socket.IO would.
  * @param {?{id: string, role: string}} user Signed in user, or null
+ * @param {object} options Passed to the handler, for example a fake alarm engine
  * @returns {{socket: object, emit: (event: string, ...args: any[]) => Promise<object>}} Fake socket and a caller
  */
-function fakeSocket(user) {
+function fakeSocket(user, options) {
     const handlers = {};
     const socket = {
         session: user ? { user } : undefined,
@@ -32,7 +33,7 @@ function fakeSocket(user) {
             handlers[event] = handler;
         },
     };
-    mobileSocketHandler(socket);
+    mobileSocketHandler(socket, options);
     return {
         socket,
         emit: (event, ...args) => new Promise((resolve) => handlers[event](...args, resolve)),
@@ -61,6 +62,8 @@ describe("mobile socket handler", () => {
             ["saveMobileApnsConfig", [{}]],
             ["clearMobileApnsConfig", []],
             ["removeMobileDevice", [1]],
+            ["acknowledgeIncident", ["1@2026-12-03 09:14:02.000"]],
+            ["snoozeIncident", ["1@2026-12-03 09:14:02.000", 60]],
         ]) {
             const result = await emit(event, ...args);
             assert.strictEqual(result.ok, false, event);
@@ -157,5 +160,94 @@ describe("mobile socket handler", () => {
 
         assert.strictEqual(result.ok, true);
         assert.deepStrictEqual(result.apns, { configured: false });
+    });
+
+    describe("acknowledgeIncident", () => {
+        const incidentTime = "2026-12-03 09:14:02.000";
+
+        /**
+         * @returns {{calls: string[], engine: () => {onSilenced: (userId: string) => Promise<void>}}} Fake engine that records calls
+         */
+        function fakeEngine() {
+            const calls = [];
+            return { calls, engine: () => ({ onSilenced: async (userId) => void calls.push(userId) }) };
+        }
+
+        test("acknowledgeIncident stores the acknowledgement and tells the engine", async () => {
+            const [monitorId] = await R.knex("monitor").insert({ name: "Payments API", user_id: "admin-1", type: "http", url: "https://payments.kestrel.test" });
+            const incidentKey = `${monitorId}@${incidentTime}`;
+            const { calls, engine } = fakeEngine();
+
+            const result = await fakeSocket({ id: "admin-1", role: "admin" }, { engine }).emit("acknowledgeIncident", incidentKey);
+
+            assert.strictEqual(result.ok, true);
+            assert.strictEqual(result.state.ackedBy, "admin-1");
+            const row = await R.getRow("SELECT * FROM incident_ack WHERE incident_key = ?", [incidentKey]);
+            assert.ok(row.acked_at);
+            assert.deepStrictEqual(calls, ["admin-1"]);
+        });
+
+        test("acknowledgeIncident refuses a monitor that is not the caller's", async () => {
+            const [monitorId] = await R.knex("monitor").insert({ name: "Storefront", user_id: "member-1", type: "http", url: "https://storefront.kestrel.test" });
+            const incidentKey = `${monitorId}@${incidentTime}`;
+            const { calls, engine } = fakeEngine();
+
+            const result = await fakeSocket({ id: "admin-1", role: "admin" }, { engine }).emit("acknowledgeIncident", incidentKey);
+
+            assert.strictEqual(result.ok, false);
+            assert.match(result.msg, /Monitor not found/);
+            assert.strictEqual(await R.getRow("SELECT id FROM incident_ack WHERE incident_key = ?", [incidentKey]), null);
+            assert.deepStrictEqual(calls, []);
+        });
+
+        test("acknowledgeIncident rejects a malformed key", async () => {
+            const { calls, engine } = fakeEngine();
+
+            const result = await fakeSocket({ id: "admin-1", role: "admin" }, { engine }).emit("acknowledgeIncident", "nope");
+
+            assert.strictEqual(result.ok, false);
+            assert.match(result.msg, /Invalid incident key/);
+            assert.deepStrictEqual(calls, []);
+        });
+
+        test("snoozeIncident stores snoozed_until for the caller's monitor and tells the engine", async () => {
+            const [monitorId] = await R.knex("monitor").insert({ name: "Search API", user_id: "admin-1", type: "http", url: "https://search.kestrel.test" });
+            const incidentKey = `${monitorId}@${incidentTime}`;
+            const { calls, engine } = fakeEngine();
+
+            const result = await fakeSocket({ id: "admin-1", role: "admin" }, { engine }).emit("snoozeIncident", incidentKey, 60);
+
+            assert.strictEqual(result.ok, true);
+            assert.ok(result.state.snoozedUntil);
+            const row = await R.getRow("SELECT * FROM incident_ack WHERE incident_key = ?", [incidentKey]);
+            assert.ok(row.snoozed_until);
+            assert.deepStrictEqual(calls, ["admin-1"]);
+        });
+
+        test("snoozeIncident refuses a monitor that is not the caller's", async () => {
+            const [monitorId] = await R.knex("monitor").insert({ name: "Billing", user_id: "member-1", type: "http", url: "https://billing.kestrel.test" });
+            const incidentKey = `${monitorId}@${incidentTime}`;
+            const { calls, engine } = fakeEngine();
+
+            const result = await fakeSocket({ id: "admin-1", role: "admin" }, { engine }).emit("snoozeIncident", incidentKey, 60);
+
+            assert.strictEqual(result.ok, false);
+            assert.match(result.msg, /Monitor not found/);
+            assert.deepStrictEqual(calls, []);
+        });
+
+        test("snoozeIncident rejects minutes of 0 and a non-integer", async () => {
+            const [monitorId] = await R.knex("monitor").insert({ name: "Auth service", user_id: "admin-1", type: "http", url: "https://auth.kestrel.test" });
+            const incidentKey = `${monitorId}@${incidentTime}`;
+            const { calls, engine } = fakeEngine();
+            const { emit } = fakeSocket({ id: "admin-1", role: "admin" }, { engine });
+
+            for (const minutes of [0, 1.5]) {
+                const result = await emit("snoozeIncident", incidentKey, minutes);
+                assert.strictEqual(result.ok, false);
+                assert.match(result.msg, /whole number/);
+            }
+            assert.deepStrictEqual(calls, []);
+        });
     });
 });
