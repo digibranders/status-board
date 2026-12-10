@@ -63,6 +63,7 @@ import {
     faDesktop,
     faBell,
     faUser,
+    faBug,
 } from "@fortawesome/free-solid-svg-icons";
 
 library.add(
@@ -123,6 +124,7 @@ library.add(
     faDesktop,
     faBell,
     faUser,
+    faBug,
 );
 
 export { FontAwesomeIcon };

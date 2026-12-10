@@ -197,6 +197,16 @@ const { getSessionFromBearer } = require("./mobile/session");
 const { createMobileRouter } = require("./routers/mobile-router");
 const { mobileSocketHandler } = require("./socket-handlers/mobile-socket-handler");
 const { getAlarmEngine, setAlarmEmitter, startAlarmTick } = require("./mobile/alarm");
+const { createIngest } = require("./errors/ingest");
+const { createErrorIngestRouter } = require("./routers/error-ingest-router");
+const { createErrorUploadRouter } = require("./routers/error-upload-router");
+const { errorSocketHandler } = require("./socket-handlers/error-socket-handler");
+
+// Before the JSON parser: SDK envelopes are not JSON and are read as raw bytes
+const errorIngest = createIngest({
+    onChange: (userId, projectId) => io.to(userId).emit("errorsChanged", projectId),
+});
+app.use(createErrorIngestRouter({ ingest: errorIngest }));
 
 app.use(express.json());
 
@@ -353,6 +363,9 @@ app.use(function (req, res, next) {
     // Prometheus API metrics  /metrics
     // With Basic Auth using the first user's username/password
     app.get("/metrics", apiAuth, prometheusAPIMetrics());
+
+    // Before the static files: they rewrite every URL ending in "/" to its index.html, and sentry-cli posts to such URLs
+    app.use(createErrorUploadRouter());
 
     app.use(
         "/",
@@ -1411,6 +1424,7 @@ app.use(function (req, res, next) {
         maintenanceSocketHandler(socket);
         apiKeySocketHandler(socket);
         mobileSocketHandler(socket);
+        errorSocketHandler(socket);
         remoteBrowserSocketHandler(socket);
         generalSocketHandler(socket, server);
         chartSocketHandler(socket);

@@ -52,6 +52,7 @@
         "build-docker-local": "docker build -f docker/dockerfile --target release -t status-board:local ."
     },
     "dependencies": {
+        "@jridgewell/trace-mapping": "~0.3.31",
         "@better-auth/api-key": "1.6.11",
         "@fontsource-variable/geist": "~5.3.0",
         "@fontsource-variable/geist-mono": "~5.3.0",

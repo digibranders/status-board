@@ -219,6 +219,8 @@
             </AppCard>
 
             <!-- Push Examples -->
+            <MonitorErrors :monitor-id="monitor.id" class="ui-detail__section" />
+
             <AppCard v-if="monitor.type === 'push'" class="ui-detail__section">
                 <a href="#" class="ui-detail__link" @click.prevent="pushMonitor.showPushExamples = !pushMonitor.showPushExamples">
                     {{ $t("pushViewCode") }}
@@ -452,6 +454,7 @@ import Datetime from "../components/Datetime.vue";
 import CountUp from "../components/CountUp.vue";
 import Uptime from "../components/Uptime.vue";
 import Pagination from "v-pagination-3";
+import MonitorErrors from "../components/MonitorErrors.vue";
 const PingChart = defineAsyncComponent(() => import("../components/PingChart.vue"));
 import Tag from "../components/Tag.vue";
 import CertificateInfo from "../components/CertificateInfo.vue";
@@ -483,6 +486,7 @@ export default {
         Status,
         Pagination,
         PingChart,
+        MonitorErrors,
         Tag,
         CertificateInfo,
         PrismEditor,

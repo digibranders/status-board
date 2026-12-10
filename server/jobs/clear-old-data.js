@@ -3,6 +3,8 @@ const { log } = require("../../src/util");
 const Database = require("../database");
 const { Settings } = require("../settings");
 const dayjs = require("dayjs");
+const { clearOldErrors } = require("../errors/store");
+const { clearOldArtifacts } = require("../errors/artifacts");
 
 const DEFAULT_KEEP_PERIOD = 365;
 
@@ -54,6 +56,14 @@ const clearOldData = async () => {
         } catch (e) {
             log.error("clearOldData", `Failed to clear old data: ${e.message}`);
         }
+    }
+
+    // Outside the check above: error events have their own limit, and unfinished uploads always expire
+    try {
+        await clearOldErrors(parsedPeriod);
+        await clearOldArtifacts(parsedPeriod);
+    } catch (e) {
+        log.error("clearOldData", `Failed to clear old errors: ${e.message}`);
     }
 
     log.debug("clearOldData", "Data cleared.");

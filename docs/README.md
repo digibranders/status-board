@@ -7,6 +7,7 @@
 | [Prometheus and API keys](prometheus-api-keys.md)    | Scraping `/metrics` with an API key                      |
 | [Status badges](badges.md)                           | Embedding live status, uptime and response-time badges   |
 | [Maintenance](maintenance.md)                        | Scheduling maintenance windows                           |
+| [Error tracking](error-tracking.md)                  | Receiving errors from Sentry SDKs, source maps, alerts   |
 
 ## Environment variables
 

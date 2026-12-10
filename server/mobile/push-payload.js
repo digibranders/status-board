@@ -114,7 +114,7 @@ function describeAlert({ msg, monitorJSON, heartbeatJSON, meta = null }) {
     let type;
     if (kind === "test") {
         type = "test";
-    } else if (kind === "cert" || kind === "domain") {
+    } else if (kind === "cert" || kind === "domain" || kind === "error") {
         type = "notice";
     } else if (kind === "down") {
         type = severity === "critical" ? "emergency" : severity === "normal" ? "alert" : "notice";
@@ -179,6 +179,10 @@ function buildAlertSpec(desc, options = {}) {
             title = `Certificate notice: ${monitorName}`;
             message = cause;
             tag = `notice-cert-${monitorId}`;
+        } else if (kind === "error") {
+            title = `Error in ${monitorName}`;
+            message = clip(cause);
+            tag = `notice-error-${monitorName}`;
         } else if (kind === "domain") {
             title = "Domain notice";
             message = cause;

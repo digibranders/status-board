@@ -9,6 +9,9 @@ import EditMonitor from "./pages/EditMonitor.vue";
 import EditMaintenance from "./pages/EditMaintenance.vue";
 import List from "./pages/List.vue";
 import Incidents from "./pages/Incidents.vue";
+const Errors = () => import("./pages/Errors.vue");
+const ErrorIssue = () => import("./pages/ErrorIssue.vue");
+const ErrorProjects = () => import("./pages/ErrorProjects.vue");
 const Settings = () => import("./pages/Settings.vue");
 import Setup from "./pages/Setup.vue";
 import StatusPage from "./pages/StatusPage.vue";
@@ -89,6 +92,18 @@ const routes = [
                     {
                         path: "/incidents",
                         component: Incidents,
+                    },
+                    {
+                        path: "/errors",
+                        component: Errors,
+                    },
+                    {
+                        path: "/errors/projects",
+                        component: ErrorProjects,
+                    },
+                    {
+                        path: "/errors/:issueId(\\d+)",
+                        component: ErrorIssue,
                     },
                     {
                         path: "/settings",
