@@ -16,10 +16,11 @@ const DRY_RUN = args.includes("--dry-run");
 const argValue = (name) => (args.find((a) => a.startsWith(`--${name}=`)) || "").slice(name.length + 3);
 const DB_FILE = argValue("db") || "/app/data/status-board.db";
 
-const INTERVAL_SECONDS = 60;
+const FAST_INTERVAL_SECONDS = 120; // APIs and critical apps
+const SLOW_INTERVAL_SECONDS = 300; // everything else
 const RETRY_INTERVAL_SECONDS = 60;
 const RETRIES = 1; // two failed checks in a row before a monitor counts as down
-const TIMEOUT_SECONDS = 48; // 80 percent of the interval, set explicitly so a hung site cannot stall a check
+const TIMEOUT_SECONDS = 48; // set explicitly so a hung site cannot stall a check
 
 /**
  * One entry per monitor: product, name, url, severity, kind (website, app, api, admin, cms) and `pub`, whether the
@@ -87,6 +88,7 @@ const MONITORS = [
     kind,
     pub,
     codes: codes || ["200-299"],
+    interval: kind === "api" || (kind === "app" && severity === "critical") ? FAST_INTERVAL_SECONDS : SLOW_INTERVAL_SECONDS,
 }));
 
 /** Status pages: a product page lists that product's public monitors by kind, the overview lists every product. */
@@ -157,7 +159,7 @@ async function main() {
                     type: "http",
                     url: m.url,
                     method: "GET",
-                    interval: INTERVAL_SECONDS,
+                    interval: m.interval,
                     retry_interval: RETRY_INTERVAL_SECONDS,
                     resend_interval: 0,
                     maxretries: RETRIES,
