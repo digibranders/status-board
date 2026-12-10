@@ -275,8 +275,7 @@ export default {
         highlights() {
             const event = this.event;
             const browser = event.contexts.browser;
-            const system =
-                event.contexts.client_os ?? event.contexts.client_os ?? event.contexts.os ?? event.contexts.runtime;
+            const system = event.contexts.client_os ?? event.contexts.os ?? event.contexts.runtime;
             return [
                 [this.$t("Environment"), event.environment],
                 [this.$t("Release"), this.shortRelease(event.release)],
