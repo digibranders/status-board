@@ -1,3 +1,5 @@
+const { parseUserAgent } = require("./useragent");
+
 const MAX_STRING = 8192;
 const MAX_ITEMS = 100;
 const MAX_DEPTH = 10;
@@ -142,6 +144,26 @@ function frameOf(frame) {
 }
 
 /**
+ * @param {?object} request Request of the event
+ * @param {object} contexts Contexts of the event
+ * @returns {object} Contexts with the browser, system and device named, when only the raw header said so
+ */
+function withClient(request, contexts) {
+    const header = Object.entries(request?.headers ?? {}).find(([name]) => name.toLowerCase() === "user-agent");
+    const client = header && parseUserAgent(header[1]);
+    if (!client) {
+        return contexts;
+    }
+    // "client_os" and not "os": on a server event "os" is the server's own system
+    return {
+        ...contexts,
+        browser: contexts.browser ?? client.browser,
+        client_os: client.os,
+        device: contexts.device ?? { type: client.device },
+    };
+}
+
+/**
  * Turn the event an SDK sent into the fixed shape that is stored and shown.
  * @param {object} raw Decoded `event` item
  * @returns {object} Normalised event
@@ -181,7 +203,7 @@ function normalizeEvent(raw) {
         request: objectOf(clean.request),
         user: objectOf(clean.user),
         tags: tagsOf(clean.tags),
-        contexts: objectOf(clean.contexts) ?? {},
+        contexts: withClient(objectOf(clean.request), objectOf(clean.contexts) ?? {}),
         extra: objectOf(clean.extra) ?? {},
         sdk: textOf(`${clean.sdk?.name ?? ""} ${clean.sdk?.version ?? ""}`.trim()),
         debugImages: listOf(clean.debug_meta?.images),

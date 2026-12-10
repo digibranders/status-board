@@ -46,6 +46,8 @@ With `@sentry/nextjs`, pass `sentryUrl: process.env.SENTRY_URL`, `org`, `project
 
 ## Alerts
 
+Phone push and chat channels get a short message: project, error, location, environment and link. **Email** also gets the error, stack, release, time, page, user, browser, system, device, recent breadcrumbs and IDs. A **webhook** gets the same under an `error` field beside `msg`; a custom webhook body can use `{{ error.url }}` and the like. These leave Status Board and can include a user's email address and the page address. Local variables, cookies and headers are never included.
+
 An alert goes out when an issue is new, or when a resolved issue happens again. Ignored issues never alert. Events whose environment name contains `preview`, `dev`, `test` or `local` never alert. After 10 alerts from one project within an hour, one notice follows and the rest are held. The next alert says how many were held.
 
 ## Limits

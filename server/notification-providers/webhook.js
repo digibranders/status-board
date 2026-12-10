@@ -8,7 +8,7 @@ class Webhook extends NotificationProvider {
     /**
      * @inheritdoc
      */
-    async send(notification, msg, monitorJSON = null, heartbeatJSON = null) {
+    async send(notification, msg, monitorJSON = null, heartbeatJSON = null, meta = null) {
         const okMsg = "Sent Successfully.";
 
         try {
@@ -19,6 +19,10 @@ class Webhook extends NotificationProvider {
                 monitor: monitorJSON,
                 msg,
             };
+            // Extra field only for application errors, so existing consumers see what they always did
+            if (meta?.error) {
+                data.error = meta.error;
+            }
             let config = {
                 headers: {},
             };
@@ -41,7 +45,9 @@ class Webhook extends NotificationProvider {
                 config.headers = formData.getHeaders();
                 data = formData;
             } else if (notification.webhookContentType === "custom") {
-                data = await this.renderTemplate(notification.webhookCustomBody, msg, monitorJSON, heartbeatJSON);
+                data = await this.renderTemplate(notification.webhookCustomBody, msg, monitorJSON, heartbeatJSON, {
+                    error: meta?.error ?? null,
+                });
             }
 
             if (notification.webhookAdditionalHeaders) {

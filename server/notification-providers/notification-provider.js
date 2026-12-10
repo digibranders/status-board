@@ -70,9 +70,10 @@ class NotificationProvider {
      * @param {string} msg the message that will be included in the context
      * @param {?object} monitorJSON Monitor details (For Up/Down/Cert-Expiry only)
      * @param {?object} heartbeatJSON Heartbeat details (For Up/Down only)
+     * @param {object} extra More values the template may use
      * @returns {Promise<string>} rendered template
      */
-    async renderTemplate(template, msg, monitorJSON, heartbeatJSON) {
+    async renderTemplate(template, msg, monitorJSON, heartbeatJSON, extra = {}) {
         const engine = new Liquid({
             root: "./no-such-directory-status-board",
             relativeReference: false,
@@ -109,7 +110,7 @@ class NotificationProvider {
             msg,
         };
 
-        return engine.render(parsedTpl, context);
+        return engine.render(parsedTpl, { ...context, ...extra });
     }
 
     /**

@@ -275,7 +275,8 @@ export default {
         highlights() {
             const event = this.event;
             const browser = event.contexts.browser;
-            const system = event.contexts.os ?? event.contexts.runtime;
+            const system =
+                event.contexts.client_os ?? event.contexts.client_os ?? event.contexts.os ?? event.contexts.runtime;
             return [
                 [this.$t("Environment"), event.environment],
                 [this.$t("Release"), this.shortRelease(event.release)],
@@ -284,6 +285,7 @@ export default {
                 [this.$t("User"), event.user?.email || event.user?.id || event.user?.username],
                 [this.$t("Browser"), browser && `${browser.name ?? ""} ${browser.version ?? ""}`.trim()],
                 [this.$t("System"), system && `${system.name ?? ""} ${system.version ?? ""}`.trim()],
+                [this.$t("Device"), event.contexts.device?.type],
                 [this.$t("Server"), event.serverName],
                 ["SDK", event.sdk],
             ].filter(([, value]) => value);
