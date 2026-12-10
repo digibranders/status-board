@@ -39,7 +39,7 @@ function createAlerter({ send = sendToChannels, now = Date.now } = {}) {
 
     return {
         async alert(project, issue, event) {
-            if (!issue.change || QUIET_ENVIRONMENT.test(event.environment)) {
+            if (!issue.change || project.alert_mode === "off" || QUIET_ENVIRONMENT.test(event.environment)) {
                 return;
             }
             const ids = JSON.parse(project.notification_ids || "[]");

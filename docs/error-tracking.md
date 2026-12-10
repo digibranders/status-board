@@ -6,18 +6,19 @@ Status Board accepts events from the official Sentry SDKs. Keep the SDK in each 
 
 Use a current SDK. Status Board accepts the envelope format only, so SDKs old enough to post to the legacy `store` endpoint do not work.
 
-1. Open **Errors**, then **Projects**, then **Add a project**. Pick the alert channels and, if you like, the uptime monitor of the same app.
-2. Copy the DSN and set it where the app reads its Sentry DSN.
-3. Turn off what Status Board does not store, so the app stops collecting it:
+1. Open **Errors**, then **Create project**. Pick the platform, name it, choose whether to be alerted and by which channels, and link the uptime monitor of the same app if you like.
+2. The setup guide that follows has a prompt for a coding agent, and the same steps by hand: install, code with the DSN filled in, source maps, and a test error.
+3. The guide shows when the first event arrives.
 
-| SDK                              | Settings                                                                                                     |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| JavaScript, Next.js, Node, React | `tracesSampleRate: 0`, remove `replayIntegration`, `profileSessionSampleRate` and `nodeProfilingIntegration` |
-| Python                           | `traces_sample_rate=0`, remove `profiles_sample_rate`                                                        |
-
-4. Send a test error and check that it appears.
+Status Board stores errors only. The guides turn tracing off, and SDKs are told to stop sending replays, profiles and logs.
 
 Status Board must be reachable over HTTPS from the browsers of the people using your sites. Set **Settings, General, Primary Base URL** so DSNs and alert links use that address.
+
+## Work with issues
+
+- The list filters by project, environment and time, searches titles and locations, and sorts by last seen, first seen, events or users. Select rows to resolve, ignore, reopen or delete several at once.
+- An issue shows a 30 day chart, the stored events one by one, the stack trace with source and local variables, breadcrumbs, request, tags, and what happened to it. Add notes there.
+- **Copy fix prompt** puts the error and an instruction to fix it on the clipboard, for a coding agent. **Copy as Markdown** copies the report alone.
 
 ### Next.js `tunnelRoute`
 

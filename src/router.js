@@ -12,6 +12,9 @@ import Incidents from "./pages/Incidents.vue";
 const Errors = () => import("./pages/Errors.vue");
 const ErrorIssue = () => import("./pages/ErrorIssue.vue");
 const ErrorProjects = () => import("./pages/ErrorProjects.vue");
+const ErrorProjectNew = () => import("./pages/ErrorProjectNew.vue");
+const ErrorProjectSetup = () => import("./pages/ErrorProjectSetup.vue");
+const ErrorProjectSettings = () => import("./pages/ErrorProjectSettings.vue");
 const Settings = () => import("./pages/Settings.vue");
 import Setup from "./pages/Setup.vue";
 import StatusPage from "./pages/StatusPage.vue";
@@ -100,6 +103,18 @@ const routes = [
                     {
                         path: "/errors/projects",
                         component: ErrorProjects,
+                    },
+                    {
+                        path: "/errors/projects/new",
+                        component: ErrorProjectNew,
+                    },
+                    {
+                        path: "/errors/projects/:projectId(\\d+)/setup",
+                        component: ErrorProjectSetup,
+                    },
+                    {
+                        path: "/errors/projects/:projectId(\\d+)/settings",
+                        component: ErrorProjectSettings,
                     },
                     {
                         path: "/errors/:issueId(\\d+)",

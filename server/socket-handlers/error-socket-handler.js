@@ -31,6 +31,7 @@ function errorSocketHandler(socket) {
     };
 
     handle("getErrorProjects", async () => ({ projects: await projects.listProjects(socket.userID) }));
+    handle("getErrorProject", async (id) => ({ project: await projects.getProject(socket.userID, id) }));
     handle("addErrorProject", async (input) => ({ project: await projects.createProject(socket.userID, input) }));
     handle("saveErrorProject", async (id, input) => ({
         project: await projects.updateProject(socket.userID, id, input),
@@ -50,12 +51,12 @@ function errorSocketHandler(socket) {
         environments: await store.listEnvironments(socket.userID),
     }));
     handle("getErrorIssue", async (id, eventRowId) => store.getIssue(socket.userID, id, eventRowId));
-    handle("setErrorIssueStatus", async (id, status) => {
-        await store.setIssueStatus(socket.userID, id, status);
+    handle("updateErrorIssues", async (ids, action) => {
+        await store.updateIssues(socket.userID, ids, action);
         return {};
     });
-    handle("deleteErrorIssue", async (id) => {
-        await store.deleteIssue(socket.userID, id);
+    handle("addErrorNote", async (id, text) => {
+        await store.addNote(socket.userID, id, text);
         return {};
     });
 }

@@ -2,6 +2,7 @@ const crypto = require("node:crypto");
 const { R } = require("redbean-node");
 const { toSqlDateTime } = require("../mobile/time");
 const { describeIssue } = require("./grouping");
+const { countEvent, series, clearOldStats } = require("./stats");
 
 const MAX_EVENTS_PER_ISSUE = 100;
 // Together with the size cap this bounds one project to about 1 GB
@@ -11,6 +12,21 @@ const MAX_ISSUES_PER_PROJECT = 2000;
 const EVENT_KEEP_DAYS = 90;
 
 const STATUSES = ["unresolved", "resolved", "ignored"];
+const SORTS = { lastSeen: "i.last_seen", firstSeen: "i.first_seen", events: "i.event_count", users: "users" };
+const MAX_BULK = 200;
+const TAG_VALUES_SHOWN = 5;
+
+/**
+ * @param {object} trx Transaction or database
+ * @param {number} issueId Issue
+ * @param {string} kind What happened
+ * @param {string} note Text that goes with it
+ * @param {Date} now Time
+ * @returns {Promise<void>}
+ */
+async function logActivity(trx, issueId, kind, note = "", now = new Date()) {
+    await trx("error_activity").insert({ issue_id: issueId, kind, note, created_date: toSqlDateTime(now) });
+}
 
 /**
  * @param {object} user User block of an event
@@ -101,6 +117,9 @@ async function recordEvent(projectId, event, now = new Date()) {
         environment: event.environment,
         last_release: event.release,
         last_seen: time,
+        error_type: (event.exceptions.at(-1)?.type ?? "").slice(0, 200),
+        error_value: (event.exceptions.at(-1)?.value || event.message).split("\n")[0].slice(0, 500),
+        handled: event.exceptions.every((exception) => exception.handled),
     };
 
     return R.knex.transaction(async (trx) => {
@@ -121,12 +140,14 @@ async function recordEvent(projectId, event, now = new Date()) {
             });
             issue = { id };
             change = "new";
+            await logActivity(trx, id, "first_seen", event.release, now);
         } else {
             const update = { ...latest };
             if (issue.status === "resolved") {
                 update.status = "unresolved";
                 update.regressed = true;
                 change = "regressed";
+                await logActivity(trx, issue.id, "regressed", event.release, now);
             }
             await trx("error_issue").where({ id: issue.id }).update(update).increment("event_count", 1);
         }
@@ -140,6 +161,7 @@ async function recordEvent(projectId, event, now = new Date()) {
         });
         await trim(trx, { issue_id: issue.id }, MAX_EVENTS_PER_ISSUE);
         await trim(trx, { project_id: projectId }, MAX_EVENTS_PER_PROJECT);
+        await countEvent(trx, issue.id, now);
 
         const userHash = userHashOf(event.user);
         if (userHash) {
@@ -171,7 +193,12 @@ function publicIssue(row) {
         projectId: row.project_id,
         projectName: row.project_name,
         title: row.title,
+        type: row.error_type || row.title,
+        // A message has no type, its title already is the message
+        value: row.error_type ? row.error_value : "",
+        handled: Boolean(row.handled),
         culprit: row.culprit,
+        projectPlatform: row.project_platform,
         level: row.level,
         platform: row.platform,
         environment: row.environment,
@@ -194,6 +221,7 @@ function issueQuery(userId) {
     return ownedIssues(userId).select(
         "i.*",
         "p.name as project_name",
+        "p.platform as project_platform",
         R.knex.raw("(SELECT COUNT(*) FROM error_issue_user u WHERE u.issue_id = i.id) AS users")
     );
 }
@@ -207,13 +235,18 @@ function issueQuery(userId) {
  * @param {?string} filter.environment Only this environment
  * @param {string} filter.search Text in the title or location
  * @param {?number} filter.hours Only issues seen in the last this many hours
- * @returns {Promise<object[]>} Newest first, at most 200
+ * @param {"lastSeen"|"firstSeen"|"events"|"users"} filter.sort Order, largest or newest first
+ * @param {"24h"|"14d"} filter.trend Span of the little chart of each issue
+ * @returns {Promise<object[]>} At most 200 issues
  */
 async function listIssues(
     userId,
-    { status = "unresolved", projectId, monitorId, environment, search = "", hours } = {}
+    { status = "unresolved", projectId, monitorId, environment, search = "", hours, sort, trend = "24h" } = {}
 ) {
-    const query = issueQuery(userId).orderBy("i.last_seen", "desc").limit(200);
+    const query = issueQuery(userId)
+        .orderBy(SORTS[sort] ?? SORTS.lastSeen, "desc")
+        .orderBy("i.id", "desc")
+        .limit(MAX_BULK);
     if (STATUSES.includes(status)) {
         query.where("i.status", status);
     }
@@ -237,7 +270,15 @@ async function listIssues(
             where.whereRaw("i.title LIKE ? ESCAPE '!'", [like]).orWhereRaw("i.culprit LIKE ? ESCAPE '!'", [like])
         );
     }
-    return (await query).map(publicIssue);
+    const issues = (await query).map(publicIssue);
+    const [buckets, width] = trend === "14d" ? [14, 24] : [24, 1];
+    const trends = await series(
+        issues.map((issue) => issue.id),
+        "issue",
+        buckets,
+        width
+    );
+    return issues.map((issue) => ({ ...issue, trend: trends.get(issue.id) }));
 }
 
 /**
@@ -269,10 +310,42 @@ async function requireIssue(userId, issueId) {
 }
 
 /**
+ * @param {object[]} events Stored events
+ * @returns {{key: string, values: {value: string, count: number}[], total: number}[]} How often each tag value occurs
+ */
+function tagSummary(events) {
+    const tags = new Map();
+    for (const event of events) {
+        const all = {
+            ...event.tags,
+            environment: event.environment,
+            release: event.release,
+            transaction: event.transaction,
+            url: event.request?.url,
+        };
+        for (const [key, value] of Object.entries(all)) {
+            if (value) {
+                const values = tags.get(key) ?? new Map();
+                values.set(String(value), (values.get(String(value)) ?? 0) + 1);
+                tags.set(key, values);
+            }
+        }
+    }
+    return [...tags].map(([key, values]) => ({
+        key,
+        total: [...values.values()].reduce((sum, count) => sum + count, 0),
+        values: [...values]
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, TAG_VALUES_SHOWN)
+            .map(([value, count]) => ({ value, count })),
+    }));
+}
+
+/**
  * @param {string} userId Owner
  * @param {number} issueId Issue
  * @param {?number} eventRowId Which stored event to show, the newest when empty
- * @returns {Promise<{issue: object, event: ?object, olderId: ?number, newerId: ?number}>} Issue with one event
+ * @returns {Promise<object>} The issue, one event, its neighbours, charts, tags and activity
  */
 async function getIssue(userId, issueId, eventRowId = null) {
     const issue = publicIssue(await requireIssue(userId, issueId));
@@ -282,41 +355,84 @@ async function getIssue(userId, issueId, eventRowId = null) {
               .andWhere("id", Number(eventRowId) || 0)
               .first()
         : await events().orderBy("id", "desc").first();
+
+    const daily = await series([issue.id], "issue", 30, 24);
+    const activity = await R.knex("error_activity").where({ issue_id: issue.id }).orderBy("id", "desc").limit(100);
+    const stored = await events().select("data");
+    const result = {
+        issue,
+        daily: daily.get(issue.id),
+        activity: activity.map((entry) => ({
+            id: entry.id,
+            kind: entry.kind,
+            note: entry.note,
+            time: entry.created_date,
+        })),
+        tags: tagSummary(stored.map((item) => JSON.parse(item.data))),
+        event: null,
+        firstId: null,
+        olderId: null,
+        newerId: null,
+        latestId: null,
+    };
     if (!row) {
-        return { issue, event: null, olderId: null, newerId: null };
+        return result;
     }
     const older = await events().andWhere("id", "<", row.id).orderBy("id", "desc").first("id");
     const newer = await events().andWhere("id", ">", row.id).orderBy("id", "asc").first("id");
+    const first = await events().orderBy("id", "asc").first("id");
+    const latest = await events().orderBy("id", "desc").first("id");
     return {
-        issue,
+        ...result,
         event: { ...JSON.parse(row.data), receivedAt: row.received_at },
+        firstId: older ? first.id : null,
         olderId: older?.id ?? null,
         newerId: newer?.id ?? null,
+        latestId: newer ? latest.id : null,
     };
 }
 
 /**
+ * Change the state of several issues, or delete them. All must belong to the user.
  * @param {string} userId Owner
- * @param {number} issueId Issue
- * @param {string} status New state
+ * @param {number[]} issueIds Issues
+ * @param {"unresolved"|"resolved"|"ignored"|"delete"} action What to do
  * @returns {Promise<void>}
  */
-async function setIssueStatus(userId, issueId, status) {
-    if (!STATUSES.includes(status)) {
-        throw new Error(`status must be one of ${STATUSES.join(", ")}`);
+async function updateIssues(userId, issueIds, action) {
+    if (action !== "delete" && !STATUSES.includes(action)) {
+        throw new Error(`action must be delete or one of ${STATUSES.join(", ")}`);
     }
-    const issue = await requireIssue(userId, issueId);
-    await R.knex("error_issue").where({ id: issue.id }).update({ status, regressed: false });
+    const wanted = [...new Set((Array.isArray(issueIds) ? issueIds : []).map(Number))].slice(0, MAX_BULK);
+    const owned = await ownedIssues(userId).whereIn("i.id", wanted).select("i.id");
+    if (owned.length === 0 || owned.length !== wanted.length) {
+        throw new Error("Issue not found");
+    }
+    if (action === "delete") {
+        await R.knex("error_issue").whereIn("id", wanted).delete();
+        return;
+    }
+    await R.knex.transaction(async (trx) => {
+        await trx("error_issue").whereIn("id", wanted).update({ status: action, regressed: false });
+        for (const id of wanted) {
+            await logActivity(trx, id, action);
+        }
+    });
 }
 
 /**
  * @param {string} userId Owner
  * @param {number} issueId Issue
+ * @param {string} text Note
  * @returns {Promise<void>}
  */
-async function deleteIssue(userId, issueId) {
+async function addNote(userId, issueId, text) {
+    const note = String(text ?? "").trim();
+    if (!note || note.length > 2000) {
+        throw new Error("A note needs 1 to 2000 characters");
+    }
     const issue = await requireIssue(userId, issueId);
-    await R.knex("error_issue").where({ id: issue.id }).delete();
+    await logActivity(R.knex, issue.id, "note", note);
 }
 
 /**
@@ -326,6 +442,7 @@ async function deleteIssue(userId, issueId) {
  * @returns {Promise<void>}
  */
 async function clearOldErrors(keepDays, now = new Date()) {
+    await clearOldStats(EVENT_KEEP_DAYS, now);
     const before = (days) => toSqlDateTime(new Date(now.getTime() - days * 24 * 60 * 60 * 1000));
     const eventDays = keepDays < 1 ? EVENT_KEEP_DAYS : Math.min(keepDays, EVENT_KEEP_DAYS);
     await R.knex("error_event").where("received_at", "<", before(eventDays)).delete();
@@ -339,7 +456,7 @@ module.exports = {
     listIssues,
     listEnvironments,
     getIssue,
-    setIssueStatus,
-    deleteIssue,
+    updateIssues,
+    addNote,
     clearOldErrors,
 };
