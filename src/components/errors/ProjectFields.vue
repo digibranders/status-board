@@ -23,11 +23,17 @@
 
         <fieldset v-if="fields.alertMode === 'new'">
             <legend>{{ $t("Notify via") }}</legend>
-            <label v-for="channel in $root.notificationList" :key="channel.id" class="ui-pfields__channel">
-                <input v-model="fields.notificationIds" type="checkbox" :value="channel.id" />
+            <AppCheckbox
+                v-for="channel in $root.notificationList"
+                :key="channel.id"
+                :model-value="fields.notificationIds.includes(channel.id)"
+                @update:model-value="toggleChannel(channel.id, $event)"
+            >
                 {{ channel.name }}
-            </label>
-            <p v-if="$root.notificationList.length === 0" class="ui-pfields__none">{{ $t("errorNoChannels") }}</p>
+            </AppCheckbox>
+            <p v-if="fields.notificationIds.length === 0" class="ui-pfields__none" role="alert">
+                {{ $t("errorNothingSent") }}
+            </p>
             <div>
                 <AppButton size="sm" variant="secondary" type="button" @click="$refs.channel.show()">
                     <template #icon><font-awesome-icon icon="plus" /></template>
@@ -68,6 +74,11 @@ export default {
         },
     },
     methods: {
+        toggleChannel(id, on) {
+            this.fields.notificationIds = on
+                ? [...this.fields.notificationIds, id]
+                : this.fields.notificationIds.filter((existing) => existing !== id);
+        },
         addChannel(id) {
             if (!this.fields.notificationIds.includes(id)) {
                 this.fields.notificationIds.push(id);
@@ -121,16 +132,9 @@ export default {
     color: var(--text-secondary);
 }
 
-.ui-pfields__channel {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--text-size-body-sm);
-}
-
 .ui-pfields__none {
     margin: 0;
     font-size: var(--text-size-body-sm);
-    color: var(--text-tertiary);
+    color: var(--color-pending);
 }
 </style>

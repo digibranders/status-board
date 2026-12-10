@@ -70,11 +70,10 @@
                     <thead>
                         <tr>
                             <th class="ui-errors__check">
-                                <input
-                                    type="checkbox"
-                                    :checked="selected.length === issues.length"
+                                <AppCheckbox
+                                    :model-value="selected.length === issues.length"
                                     :aria-label="$t('Select all')"
-                                    @change="selectAll($event.target.checked)"
+                                    @update:model-value="selectAll"
                                 />
                             </th>
                             <th>{{ $t("Issue") }}</th>
@@ -103,7 +102,11 @@
                             :class="{ 'ui-errors__picked': selected.includes(issue.id) }"
                         >
                             <td class="ui-errors__check">
-                                <input v-model="selected" type="checkbox" :value="issue.id" :aria-label="issue.title" />
+                                <AppCheckbox
+                                    :model-value="selected.includes(issue.id)"
+                                    :aria-label="issue.title"
+                                    @update:model-value="select(issue.id, $event)"
+                                />
                             </td>
                             <td class="ui-errors__issue">
                                 <router-link :to="`/errors/${issue.id}`">
@@ -257,6 +260,9 @@ export default {
                     }
                 })
                 .finally(() => (this.loading = false));
+        },
+        select(id, on) {
+            this.selected = on ? [...this.selected, id] : this.selected.filter((existing) => existing !== id);
         },
         selectAll(checked) {
             this.selected = checked ? this.issues.map((issue) => issue.id) : [];

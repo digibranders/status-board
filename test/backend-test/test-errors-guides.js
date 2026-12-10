@@ -19,6 +19,8 @@ describe("setup guides", () => {
                 assert.match(setup.files.map((file) => file.code).join("\n"), /traces_?[Ss]ample_?[Rr]ate\s*[:=]\s*0/);
             }
             assert.strictEqual(prompt.includes("SENTRY_AUTH_TOKEN="), platform.maps);
+            // A guide that promises source maps must say what uploads them
+            assert.strictEqual(/sourcemaps upload|withSentryConfig/.test(text), platform.maps);
         });
     }
 

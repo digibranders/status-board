@@ -1,6 +1,7 @@
 <template>
     <span class="ui-platform" :class="`ui-platform--${platform.family}`" :title="platform.name">
-        {{ platform.short }}
+        <font-awesome-icon v-if="platform.id === 'other'" icon="bug" />
+        <template v-else>{{ platform.short }}</template>
     </span>
 </template>
 

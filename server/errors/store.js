@@ -15,6 +15,8 @@ const STATUSES = ["unresolved", "resolved", "ignored"];
 const SORTS = { lastSeen: "i.last_seen", firstSeen: "i.first_seen", events: "i.event_count", users: "users" };
 const MAX_BULK = 200;
 const TAG_VALUES_SHOWN = 5;
+// Parsing events blocks the process that also runs the uptime checks, so only the newest are read for tags
+const TAG_SAMPLE = 20;
 
 /**
  * @param {object} trx Transaction or database
@@ -358,7 +360,7 @@ async function getIssue(userId, issueId, eventRowId = null) {
 
     const daily = await series([issue.id], "issue", 30, 24);
     const activity = await R.knex("error_activity").where({ issue_id: issue.id }).orderBy("id", "desc").limit(100);
-    const stored = await events().select("data");
+    const stored = await events().orderBy("id", "desc").limit(TAG_SAMPLE).select("data");
     const result = {
         issue,
         daily: daily.get(issue.id),

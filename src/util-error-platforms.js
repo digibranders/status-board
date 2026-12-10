@@ -29,6 +29,20 @@ export function platformOf(id) {
 const OFF = "// Status Board stores errors only";
 
 /**
+ * Next.js uploads maps from its build plugin. A Vite or plain bundler build needs these two commands.
+ * @param {string} folder Build output folder
+ * @returns {{name: string, code: string}} Step that uploads source maps
+ */
+function uploadStep(folder) {
+    return {
+        name: `After each production build (turn source maps on, in Vite: build.sourcemap = true)`,
+        code: `npm install --save-dev @sentry/cli
+npx sentry-cli sourcemaps inject ${folder}
+npx sentry-cli sourcemaps upload ${folder}`,
+    };
+}
+
+/**
  * @param {string} sdk Package name
  * @param {string} dsn DSN
  * @param {string} extra More lines for the init call
@@ -139,6 +153,7 @@ Sentry.init({
     <App />
 </Sentry.ErrorBoundary>`,
                     },
+                    uploadStep("dist"),
                 ],
                 verify: browserVerify,
             };
@@ -156,6 +171,7 @@ Sentry.init({
     tracesSampleRate: 0,
 });`,
                     },
+                    uploadStep("dist"),
                 ],
                 verify: browserVerify,
             };
@@ -226,8 +242,8 @@ export function agentPrompt(id, project) {
     const maps = platform.maps
         ? `
 ## Source maps
-The build uploads source maps when these are set where the app is built. Do not invent a token and do not write it
-into the repository. Tell me to create one in Status Board, then to set:
+Make the production build upload source maps, using the code above. It reads these where the app is built, and the
+build must still succeed when they are missing. Do not invent a token and do not write it into the repository. Tell me to create one in Status Board, then to set:
 \`\`\`
 SENTRY_URL=${project.baseUrl}
 SENTRY_ORG=status-board

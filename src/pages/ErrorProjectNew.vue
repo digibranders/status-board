@@ -62,7 +62,7 @@ export default {
                 platform: "",
                 monitorId: 0,
                 alertMode: "new",
-                notificationIds: this.$root.notificationList.filter((c) => c.isDefault).map((c) => c.id),
+                notificationIds: [],
             },
         };
     },
@@ -70,6 +70,17 @@ export default {
         platforms() {
             const needle = this.search.trim().toLowerCase();
             return PLATFORMS.filter((platform) => platform.name.toLowerCase().includes(needle));
+        },
+    },
+    watch: {
+        // The channels arrive after the page on a fresh load
+        "$root.notificationList": {
+            immediate: true,
+            handler(channels) {
+                if (this.form.notificationIds.length === 0) {
+                    this.form.notificationIds = channels.filter((channel) => channel.isDefault).map((c) => c.id);
+                }
+            },
         },
     },
     methods: {
