@@ -602,12 +602,13 @@ export default {
         /**
          * Retrieves monitor chart data.
          * @param {string} monitorID - The ID of the monitor.
-         * @param {number} period - The time period for the chart data, in hours.
+         * @param {number} from - Range start, unix seconds.
+         * @param {number} to - Range end, unix seconds.
          * @param {socketCB} callback - The callback function to handle the chart data.
          * @returns {void}
          */
-        getMonitorChartData(monitorID, period, callback) {
-            socket.emit("getMonitorChartData", monitorID, period, callback);
+        getMonitorChartData(monitorID, from, to, callback) {
+            socket.emit("getMonitorChartData", monitorID, from, to, callback);
         },
     },
 

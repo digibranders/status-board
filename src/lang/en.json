@@ -1769,5 +1769,10 @@
     "mobileAppApnsSandbox": "Development",
     "mobileAppApnsProduction": "TestFlight and App Store",
     "mobileAppApnsEnvironmentHelp": "Use Development for builds run from Xcode, and TestFlight and App Store for released builds. A phone's token only works in its own environment.",
-    "mobileAppApnsRemoveMsg": "Remove the APNs key? iPhones stop receiving alerts until you add a key again."
+    "mobileAppApnsRemoveMsg": "Remove the APNs key? iPhones stop receiving alerts until you add a key again.",
+    "Date range": "Date range",
+    "Event status": "Event status",
+    "Search messages": "Search messages",
+    "Select dates": "Select dates",
+    "No data for this range": "No data for this range"
 }
