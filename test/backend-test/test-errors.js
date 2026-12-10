@@ -9,6 +9,7 @@ require("../../server/better-auth");
 const TestDB = require("../mock-testdb");
 const { createIngest } = require("../../server/errors/ingest");
 const { createAlerter } = require("../../server/errors/alerts");
+const { normalizeEvent } = require("../../server/errors/normalize");
 const { createErrorIngestRouter } = require("../../server/routers/error-ingest-router");
 const projects = require("../../server/errors/projects");
 const store = require("../../server/errors/store");
@@ -220,8 +221,8 @@ describe("error tracking", () => {
         const alerter = createAlerter({ send: async (_channels, message) => messages.push(message) });
         const row = await R.knex("error_project").where({ id: project.id }).first();
         const issue = { change: "new", title: "@everyone <!channel> boom", culprit: "", issueId: 1 };
-        await alerter.alert(row, issue, { environment: "latest" });
-        await alerter.alert(row, issue, { environment: "vercel-preview" });
+        await alerter.alert(row, issue, normalizeEvent({ environment: "latest" }));
+        await alerter.alert(row, issue, normalizeEvent({ environment: "vercel-preview" }));
         assert.strictEqual(messages.length, 1);
         assert.ok(!messages[0].includes("@everyone"));
         assert.ok(!messages[0].includes("<!channel"));
