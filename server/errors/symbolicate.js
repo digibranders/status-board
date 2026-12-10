@@ -7,11 +7,13 @@ const { scrubCode } = require("./normalize");
 const { DEBUG_ID, markUsed } = require("./artifacts");
 
 const CONTEXT_LINES = 5;
-const CACHE_SIZE = 8;
+// Parsed maps take several times their file size in memory, and the server may be small
+const CACHE_BYTES = 24 * 1024 * 1024;
 // Reading a map blocks the process, and an event can name any number of them
 const MAX_MAPS_PER_EVENT = 8;
 
 const cache = new Map();
+let cachedBytes = 0;
 
 /**
  * @param {number} projectId Project
@@ -21,14 +23,17 @@ const cache = new Map();
 async function loadMap(projectId, debugId) {
     const key = `${projectId}/${debugId}`;
     if (cache.has(key)) {
-        const map = cache.get(key);
+        const entry = cache.get(key);
         cache.delete(key);
-        cache.set(key, map);
-        return map;
+        cache.set(key, entry);
+        return entry.map;
     }
     let map;
+    let bytes;
     try {
-        map = new AnyMap(await fs.readFile(path.join(artifactDir(projectId), `${debugId}.map`), "utf8"));
+        const text = await fs.readFile(path.join(artifactDir(projectId), `${debugId}.map`), "utf8");
+        bytes = text.length;
+        map = new AnyMap(text);
     } catch (e) {
         if (e.code !== "ENOENT") {
             log.warn("errors", `Cannot read source map ${key}: ${e.message}`);
@@ -36,9 +41,15 @@ async function loadMap(projectId, debugId) {
         return null;
     }
     await markUsed(projectId, debugId);
-    cache.set(key, map);
-    if (cache.size > CACHE_SIZE) {
-        cache.delete(cache.keys().next().value);
+    cache.set(key, { map, bytes });
+    cachedBytes += bytes;
+    // The newest map stays even when it alone is over the budget
+    for (const [oldest, entry] of cache) {
+        if (cachedBytes <= CACHE_BYTES || cache.size === 1) {
+            break;
+        }
+        cache.delete(oldest);
+        cachedBytes -= entry.bytes;
     }
     return map;
 }
