@@ -5,6 +5,7 @@ import { useApp } from "@/core/app/useApp";
 import { messageOf } from "@/core/errors";
 import { monitorDetails } from "@/core/monitors/details";
 import { isEditableType } from "@/core/monitors/edit";
+import { RecentErrors } from "@/features/errors/RecentErrors";
 import { downSince, latestState } from "@/core/store/monitorState";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
@@ -112,6 +113,8 @@ export default function MonitorDetailScreen() {
                     </View>
                 ))}
             </Card>
+
+            <RecentErrors monitorId={monitorId} />
 
             <Text variant="caption" tone="secondary" style={styles.section}>
                 Recent checks

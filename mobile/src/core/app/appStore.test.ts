@@ -164,6 +164,20 @@ describe("createAppStore()", () => {
         expect(store.getState().alarm).toEqual(alarm);
     });
 
+    it("counts each errorsChanged event so screens can reload, and keeps counting after sign out", async () => {
+        const { store, sockets, ready } = setup(session);
+        await ready;
+        expect(store.getState().errorsVersion).toBe(0);
+        await store.getState().bootstrap();
+
+        sockets[0]!.serverSends("errorsChanged", 7);
+        sockets[0]!.serverSends("errorsChanged", 9);
+        expect(store.getState().errorsVersion).toBe(2);
+
+        await store.getState().signOut();
+        expect(store.getState().errorsVersion).toBe(2);
+    });
+
     it("replaces the alarm with setAlarm", () => {
         const { store } = setup();
         const alarm = { session: { id: 8, stage: 2, startedAt: "2026-12-03 09:14:02", nextRingAt: null }, incidents: [] };

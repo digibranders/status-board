@@ -34,6 +34,8 @@ export interface ConnectionSink {
     onStatusPageList: (list: Record<string, StatusPageSummary>) => void;
     onUptime: (monitorId: number, window: number | string, value: number) => void;
     onAlarmState: (state: AlarmState) => void;
+    /** The server's error data changed for this project: an event arrived, or someone changed an issue or project */
+    onErrorsChanged: (projectId: number) => void;
 }
 
 /**
@@ -99,6 +101,7 @@ export function createConnection({
         target.on("statusPageList", (list: Record<string, StatusPageSummary>) => sink.onStatusPageList(list));
         target.on("uptime", (id: number, window: number | string, value: number) => sink.onUptime(id, window, value));
         target.on("alarmState", (state: AlarmState) => sink.onAlarmState(state));
+        target.on("errorsChanged", (projectId: number) => sink.onErrorsChanged(projectId));
     };
 
     return {

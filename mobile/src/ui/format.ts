@@ -93,3 +93,9 @@ export function formatClock(ms: number): string {
     const date = new Date(ms);
     return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
+
+/** Bar heights in points for a count chart: the tallest value fills `max`, and zero keeps a one point stub. */
+export function barHeights(values: number[], max: number): number[] {
+    const top = Math.max(0, ...values);
+    return values.map((value) => (top > 0 && value > 0 ? Math.max(1, Math.round((value / top) * max)) : 1));
+}

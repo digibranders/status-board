@@ -1,4 +1,4 @@
-import { describeSummary, formatClock, formatDuration, formatUptime, parseServerTime, timeAgo } from "./format";
+import { barHeights, describeSummary, formatClock, formatDuration, formatUptime, parseServerTime, timeAgo } from "./format";
 import type { Summary } from "../core/store/monitorState";
 
 const summary = (extra: Partial<Summary>): Summary => ({ kind: "allUp", total: 8, up: 8, down: 0, paused: 0, downNames: [], ...extra });
@@ -87,5 +87,16 @@ describe("formatClock()", () => {
     it("shows local time as HH:mm with leading zeros", () => {
         expect(formatClock(new Date(2026, 11, 3, 9, 5).getTime())).toBe("09:05");
         expect(formatClock(new Date(2026, 11, 3, 23, 40).getTime())).toBe("23:40");
+    });
+});
+
+describe("barHeights()", () => {
+    it("scales to the tallest value and keeps a one point stub for zero", () => {
+        expect(barHeights([0, 5, 10], 20)).toEqual([1, 10, 20]);
+    });
+
+    it("keeps a stub for every bar when nothing happened", () => {
+        expect(barHeights([0, 0], 20)).toEqual([1, 1]);
+        expect(barHeights([], 20)).toEqual([]);
     });
 });
