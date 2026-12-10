@@ -183,6 +183,25 @@
                 </span>
             </p>
 
+            <div class="ui-detail__range">
+                <SegmentedControl v-model="range" :options="rangeOptions" :label="$t('Date range')" />
+                <div v-if="range === 'custom'" class="ui-detail__dates">
+                    <Datepicker
+                        v-model="customRange"
+                        range
+                        auto-apply
+                        :enable-time-picker="false"
+                        :dark="$root.isDark"
+                        :min-date="minDate"
+                        :max-date="now.toDate()"
+                        :clearable="false"
+                        format="yyyy-MM-dd"
+                        :placeholder="$t('Select dates')"
+                    />
+                </div>
+                <p v-if="rangeSummary" class="ui-detail__summary" aria-live="polite">{{ rangeSummary }}</p>
+            </div>
+
             <AppCard class="ui-detail__status-card">
                 <div class="ui-detail__status-row">
                     <div class="ui-detail__hb">
@@ -290,7 +309,13 @@
 
             <!-- Ping Chart -->
             <AppCard v-if="showPingChartBox" class="ui-detail__section">
-                <PingChart :monitor-id="monitor.id" />
+                <PingChart
+                    :monitor-id="monitor.id"
+                    :points="range === 'recent' ? null : points"
+                    :bucket="bucket"
+                    :hours="rangeHours"
+                    :loading="chartLoading"
+                />
             </AppCard>
 
             <!-- Screenshot -->
@@ -324,6 +349,16 @@
                             {{ $t("Heartbeats") }}
                         </AppMenuItem>
                     </AppDropdownMenu>
+                </div>
+                <div class="ui-detail__filters">
+                    <SegmentedControl v-model="statusFilter" :options="statusOptions" :label="$t('Event status')" />
+                    <AppInput
+                        v-model="search"
+                        class="ui-detail__search"
+                        type="search"
+                        :placeholder="$t('Search messages')"
+                        :aria-label="$t('Search messages')"
+                    />
                 </div>
                 <table class="ui-detail__table">
                     <thead>
@@ -432,6 +467,11 @@ import "prismjs/components/prism-css";
 import { PrismEditor } from "vue-prism-editor";
 import "vue-prism-editor/dist/prismeditor.min.css";
 import ScreenshotDialog from "../components/ScreenshotDialog.vue";
+import Datepicker from "@vuepic/vue-datepicker";
+import { UP, DOWN, MAINTENANCE } from "../util.ts";
+
+// Hours covered by each preset. "recent" is the live view without a date limit.
+const RANGE_HOURS = { "3h": 3, "6h": 6, "24h": 24, "7d": 168, "30d": 720 };
 
 export default {
     components: {
@@ -447,6 +487,7 @@ export default {
         CertificateInfo,
         PrismEditor,
         ScreenshotDialog,
+        Datepicker,
     },
     data() {
         return {
@@ -470,9 +511,71 @@ export default {
             deleteChildrenMonitors: false,
             now: dayjs(),
             nowTimer: null,
+            range: "recent",
+            customRange: null,
+            points: [],
+            bucket: 60,
+            chartLoading: false,
+            rangeTimer: null,
+            statusFilter: -1,
+            search: "",
+            searchTimer: null,
         };
     },
     computed: {
+        rangeOptions() {
+            return [
+                { value: "recent", label: this.$t("recent") },
+                ...Object.keys(RANGE_HOURS).map((value) => ({ value, label: value })),
+                { value: "custom", label: this.$t("Custom") },
+            ];
+        },
+
+        statusOptions() {
+            return [
+                { value: -1, label: this.$t("All") },
+                { value: UP, label: this.$t("Up") },
+                { value: DOWN, label: this.$t("Down") },
+                { value: MAINTENANCE, label: this.$t("statusMaintenance") },
+            ];
+        },
+
+        // Daily stats are kept in memory for one year
+        minDate() {
+            return this.now.subtract(364, "day").toDate();
+        },
+
+        rangeHours() {
+            const bounds = this.rangeBounds();
+            return bounds ? (bounds.to - bounds.from) / 3600 : 0;
+        },
+
+        /**
+         * Uptime and average response of the selected range, empty in the live view.
+         * @returns {string} Summary line
+         */
+        rangeSummary() {
+            if (this.range === "recent" || this.chartLoading || !this.rangeBounds()) {
+                return "";
+            }
+            let up = 0;
+            let down = 0;
+            let ping = 0;
+            for (const point of this.points) {
+                up += point.up;
+                down += point.down;
+                ping += (point.avgPing || 0) * point.up;
+            }
+            if (up + down === 0) {
+                return this.$t("No data for this range");
+            }
+            const parts = [ `${this.$t("Uptime")} ${((up / (up + down)) * 100).toFixed(2)}%` ];
+            if (up > 0 && this.monitor.type !== "group") {
+                parts.push(`${this.pingTitle(true)} ${Math.round(ping / up)} ms`);
+            }
+            return parts.join(" · ");
+        },
+
         /**
          * The open critical incident of this monitor that nobody has acknowledged yet.
          * @returns {?object} Entry of the alarmState incidents, or null
@@ -661,12 +764,32 @@ export default {
     },
 
     watch: {
-        page(to) {
-            this.getImportantHeartbeatListPaged();
+        page() {
+            this.getEvents();
         },
 
-        monitor(to) {
-            this.getImportantHeartbeatListLength();
+        "monitor.id"() {
+            this.points = [];
+            this.page = 1;
+            this.getEvents();
+            this.getRangeStats();
+        },
+
+        range(value) {
+            if (value !== "custom") {
+                this.$root.storage()["detail-range"] = value;
+            }
+            this.applyRange();
+        },
+        customRange() {
+            this.applyRange();
+        },
+        statusFilter() {
+            this.applyFilters();
+        },
+        search() {
+            clearTimeout(this.searchTimer);
+            this.searchTimer = setTimeout(this.applyFilters, 300);
         },
         "monitor.type"() {
             if (this.monitor && this.monitor.type === "push") {
@@ -682,7 +805,18 @@ export default {
         this.nowTimer = setInterval(() => {
             this.now = dayjs();
         }, 30000);
-        this.getImportantHeartbeatListLength();
+        const saved = this.$root.storage()["detail-range"];
+        if (saved in RANGE_HOURS) {
+            // The watcher fetches the data
+            this.range = saved;
+        } else {
+            this.getEvents();
+        }
+        this.rangeTimer = setInterval(() => {
+            if (this.range in RANGE_HOURS) {
+                this.getRangeStats(true);
+            }
+        }, 5 * 60 * 1000);
 
         this.$root.emitter.on("newImportantHeartbeat", this.onNewImportantHeartbeat);
 
@@ -696,6 +830,8 @@ export default {
 
     beforeUnmount() {
         clearInterval(this.nowTimer);
+        clearInterval(this.rangeTimer);
+        clearTimeout(this.searchTimer);
         this.$root.emitter.off("newImportantHeartbeat", this.onNewImportantHeartbeat);
     },
 
@@ -836,7 +972,7 @@ export default {
         clearEvents() {
             this.$root.clearEvents(this.monitor.id, (res) => {
                 if (res.ok) {
-                    this.getImportantHeartbeatListLength();
+                    this.getEvents();
                 } else {
                     toast.error(res.msg);
                 }
@@ -901,51 +1037,115 @@ export default {
         },
 
         /**
-         * Retrieves the length of the important heartbeat list for this monitor.
+         * Time range of the current selection.
+         * @returns {?{from: number, to: number}} Unix seconds, or null for the live view and unfinished custom ranges
+         */
+        rangeBounds() {
+            if (this.range === "custom") {
+                const [ start, end ] = this.customRange || [];
+                if (!start || !end) {
+                    return null;
+                }
+                const day = (date) => dayjs.tz(dayjs(date).format("YYYY-MM-DD"), this.$root.timezone);
+                return { from: day(start).startOf("day").unix(),
+                    to: day(end).endOf("day").unix() };
+            }
+            const hours = RANGE_HOURS[this.range];
+            if (!hours) {
+                return null;
+            }
+            const to = dayjs().unix();
+            return { from: to - hours * 3600,
+                to };
+        },
+
+        /**
+         * Reload the chart and events for the selected range.
          * @returns {void}
          */
-        getImportantHeartbeatListLength() {
-            if (this.monitor) {
-                this.$root.getSocket().emit("monitorImportantHeartbeatListCount", this.monitor.id, (res) => {
-                    if (res.ok) {
-                        this.importantHeartBeatListLength = res.count;
-                        this.getImportantHeartbeatListPaged();
-                    }
-                });
+        applyRange() {
+            this.points = [];
+            this.getRangeStats();
+            this.applyFilters();
+        },
+
+        /**
+         * Go back to the first page. The page watcher fetches when the page changes.
+         * @returns {void}
+         */
+        applyFilters() {
+            if (this.page === 1) {
+                this.getEvents();
+            } else {
+                this.page = 1;
             }
         },
 
         /**
-         * Retrieves the important heartbeat list for the current page.
+         * Load the stat buckets of the selected range.
+         * @param {boolean} silent Refresh without the loading blur
          * @returns {void}
          */
-        getImportantHeartbeatListPaged() {
-            if (this.monitor) {
-                const offset = (this.page - 1) * this.perPage;
-                this.$root
-                    .getSocket()
-                    .emit("monitorImportantHeartbeatListPaged", this.monitor.id, offset, this.perPage, (res) => {
-                        if (res.ok) {
-                            this.displayedRecords = res.data;
-                        }
-                    });
+        getRangeStats(silent = false) {
+            const bounds = this.rangeBounds();
+            // Drop answers that arrive after the selection changed
+            const request = (this.rangeRequest = (this.rangeRequest || 0) + 1);
+            if (!this.monitor || !bounds) {
+                this.chartLoading = false;
+                return;
             }
+            this.chartLoading = !silent;
+            this.$root.getMonitorChartData(this.monitor.id, bounds.from, bounds.to, (res) => {
+                if (request !== this.rangeRequest) {
+                    return;
+                }
+                this.chartLoading = false;
+                if (res.ok) {
+                    this.points = res.data;
+                    this.bucket = res.bucket;
+                } else {
+                    this.$root.toastError(res.msg);
+                }
+            });
         },
 
         /**
-         * Updates the displayed records when a new important heartbeat arrives.
+         * Load the current page of events matching the range and filters.
+         * @returns {void}
+         */
+        getEvents() {
+            if (!this.monitor) {
+                return;
+            }
+            const request = (this.eventRequest = (this.eventRequest || 0) + 1);
+            const filter = {
+                ...this.rangeBounds(),
+                status: this.statusFilter,
+                search: this.search,
+                offset: (this.page - 1) * this.perPage,
+                limit: this.perPage,
+            };
+            this.$root.getSocket().emit("getMonitorEvents", this.monitor.id, filter, (res) => {
+                if (request !== this.eventRequest) {
+                    return;
+                }
+                if (res.ok) {
+                    this.displayedRecords = res.data;
+                    this.importantHeartBeatListLength = res.count;
+                } else {
+                    this.$root.toastError(res.msg);
+                }
+            });
+        },
+
+        /**
+         * Reloads the events when a new important heartbeat arrives, so filters still apply.
          * @param {object} heartbeat - The heartbeat object received.
          * @returns {void}
          */
         onNewImportantHeartbeat(heartbeat) {
-            if (heartbeat.monitorID === this.monitor?.id) {
-                if (this.page === 1) {
-                    this.displayedRecords.unshift(heartbeat);
-                    if (this.displayedRecords.length > this.perPage) {
-                        this.displayedRecords.pop();
-                    }
-                    this.importantHeartBeatListLength += 1;
-                }
+            if (heartbeat.monitorID === this.monitor?.id && this.page === 1) {
+                this.getEvents();
             }
         },
 
@@ -1083,6 +1283,45 @@ export default {
     max-width: 32rem;
     border-radius: var(--radius-control);
     cursor: zoom-in;
+}
+
+.ui-detail__range {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.ui-detail__range :deep(.ui-seg),
+.ui-detail__filters :deep(.ui-seg) {
+    flex-wrap: wrap;
+}
+
+.ui-detail__dates {
+    width: 17rem;
+    max-width: 100%;
+}
+
+.ui-detail__summary {
+    margin: 0;
+    font-size: var(--text-size-body-sm);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-secondary);
+}
+
+.ui-detail__filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.ui-detail__search {
+    width: 16rem;
+    max-width: 100%;
 }
 
 .ui-detail__table-card {

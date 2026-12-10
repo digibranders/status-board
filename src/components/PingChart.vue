@@ -1,27 +1,5 @@
 <template>
     <div>
-        <div class="period-options">
-            <AppDropdownMenu align="end">
-                <template #trigger>
-                    <span>
-                        <AppButton variant="secondary" size="sm">
-                            {{ chartPeriodOptions[chartPeriodHrs] }}
-                            <template #icon>
-                                <font-awesome-icon icon="chevron-down" />
-                            </template>
-                        </AppButton>
-                    </span>
-                </template>
-                <AppMenuItem
-                    v-for="(item, key) in chartPeriodOptions"
-                    :key="key"
-                    :class="{ 'ui-period-item--active': chartPeriodHrs == key }"
-                    @select="chartPeriodHrs = key"
-                >
-                    {{ item }}
-                </AppMenuItem>
-            </AppDropdownMenu>
-        </div>
         <div class="chart-wrapper" :class="{ loading: loading }">
             <Line :data="chartData" :options="chartOptions" />
         </div>
@@ -67,26 +45,25 @@ export default {
             type: Number,
             required: true,
         },
-    },
-    data() {
-        return {
-            loading: false,
-
-            // Time period for the chart to display, in hours
-            // Initial value is 0 as a workaround for triggering a data fetch on created()
-            chartPeriodHrs: "0",
-
-            chartPeriodOptions: {
-                0: this.$t("recent"),
-                3: "3h",
-                6: "6h",
-                24: "24h",
-                168: "1w",
-            },
-
-            chartRawData: null,
-            chartDataFetchInterval: null,
-        };
+        /** Stat buckets of the selected range, newest first. Null charts the live heartbeats. */
+        points: {
+            type: Array,
+            default: null,
+        },
+        /** Bucket size of the points in seconds */
+        bucket: {
+            type: Number,
+            default: 60,
+        },
+        /** Length of the selected range in hours */
+        hours: {
+            type: Number,
+            default: 0,
+        },
+        loading: {
+            type: Boolean,
+            default: false,
+        },
     },
     computed: {
         chartOptions() {
@@ -116,8 +93,8 @@ export default {
 
                 elements: {
                     point: {
-                        // Hide points on chart unless mouse-over
-                        radius: 0,
+                        // Hide points unless mouse-over, except when there are too few to draw a line
+                        radius: this.points && this.points.length < 3 ? 3 : 0,
                         hitRadius: 100,
                     },
                 },
@@ -131,6 +108,7 @@ export default {
                             displayFormats: {
                                 minute: "HH:mm",
                                 hour: "MM-DD HH:mm",
+                                day: "MM-DD",
                             },
                         },
                         ticks: {
@@ -216,76 +194,12 @@ export default {
             };
         },
         chartData() {
-            if (this.chartPeriodHrs === "0") {
+            if (this.points === null) {
                 return this.getChartDatapointsFromHeartbeatList();
             } else {
                 return this.getChartDatapointsFromStats();
             }
         },
-    },
-    watch: {
-        // Update chart data when the selected chart period changes
-        chartPeriodHrs: function (newPeriod) {
-            if (this.chartDataFetchInterval) {
-                clearInterval(this.chartDataFetchInterval);
-                this.chartDataFetchInterval = null;
-            }
-
-            // eslint-disable-next-line eqeqeq
-            if (newPeriod == "0") {
-                this.heartbeatList = null;
-                this.$root.storage()["chart-period"] = newPeriod;
-            } else {
-                this.loading = true;
-
-                let period;
-                try {
-                    period = parseInt(newPeriod);
-                } catch (e) {
-                    // Invalid period
-                    period = 24;
-                }
-
-                this.$root.getMonitorChartData(this.monitorId, period, (res) => {
-                    if (!res.ok) {
-                        this.$root.toastError(res.msg);
-                    } else {
-                        this.chartRawData = res.data;
-                        this.$root.storage()["chart-period"] = newPeriod;
-                    }
-                    this.loading = false;
-                });
-
-                this.chartDataFetchInterval = setInterval(
-                    () => {
-                        this.$root.getMonitorChartData(this.monitorId, period, (res) => {
-                            if (res.ok) {
-                                this.chartRawData = res.data;
-                            }
-                        });
-                    },
-                    5 * 60 * 1000
-                );
-            }
-        },
-    },
-    created() {
-        // Load chart period from storage if saved
-        let period = this.$root.storage()["chart-period"];
-        if (period != null) {
-            // Has this ever been not a string?
-            if (typeof period !== "string") {
-                period = period.toString();
-            }
-            this.chartPeriodHrs = period;
-        } else {
-            this.chartPeriodHrs = "0";
-        }
-    },
-    beforeUnmount() {
-        if (this.chartDataFetchInterval) {
-            clearInterval(this.chartDataFetchInterval);
-        }
     },
     methods: {
         /**
@@ -462,13 +376,12 @@ export default {
             let downData = []; // Down Data for Bar Chart, y-axis is number of down datapoints in this period
             let colorData = []; // Color Data for Bar Chart
 
-            const period = parseInt(this.chartPeriodHrs);
-            let aggregatePoints = period > 6 ? 12 : 4;
+            let aggregatePoints = this.hours > 6 ? 12 : 4;
 
             let aggregateBuffer = [];
 
-            if (this.chartRawData) {
-                for (const datapoint of this.chartRawData) {
+            if (this.points) {
+                for (const datapoint of this.points) {
                     // Empty datapoints are ignored
                     if (datapoint.up === 0 && datapoint.down === 0 && datapoint.maintenance === 0) {
                         continue;
@@ -479,13 +392,7 @@ export default {
                     // Insert empty datapoint to separate big gaps
                     if (lastHeartbeatTime && monitorInterval) {
                         const diff = Math.abs(beatTime.diff(lastHeartbeatTime));
-                        const oneSecond = 1000;
-                        const oneMinute = oneSecond * 60;
-                        const oneHour = oneMinute * 60;
-                        if (
-                            (period <= 24 && diff > Math.max(oneMinute * 10, monitorInterval * oneSecond * 10)) ||
-                            (period > 24 && diff > Math.max(oneHour * 10, monitorInterval * oneSecond * 10))
-                        ) {
+                        if (diff > Math.max(this.bucket, monitorInterval) * 10 * 1000) {
                             // Big gap detected
                             // Clear the aggregate buffer
                             if (aggregateBuffer.length > 0) {
@@ -521,7 +428,8 @@ export default {
                         }
                     }
 
-                    if (datapoint.up > 0 && this.chartRawData.length > aggregatePoints * 2) {
+                    // Daily buckets are plotted as they are, so the chart reaches both ends of the range
+                    if (datapoint.up > 0 && this.bucket < 86400 && this.points.length > aggregatePoints * 2) {
                         // Aggregate Up data using a sliding window
                         aggregateBuffer.push(datapoint);
 
@@ -606,26 +514,11 @@ export default {
 </script>
 
 <style scoped>
-.period-options {
-    padding: 0.1em 1em;
-    margin-bottom: -1.2em;
-    float: right;
-    position: relative;
-    z-index: 10;
-}
-
 .chart-wrapper {
     margin-bottom: 0.5em;
 }
 
 .chart-wrapper.loading {
     filter: blur(10px);
-}
-</style>
-
-<style>
-.ui-period-item--active {
-    background-color: var(--color-accent-500) !important;
-    color: white !important;
 }
 </style>
