@@ -109,6 +109,11 @@ function Navigator() {
                 <Stack.Protected guard={signedIn}>
                     <Stack.Screen name="(tabs)" />
                     <Stack.Screen name="incident/[key]" />
+                    <Stack.Screen name="error/[id]" />
+                    <Stack.Screen name="error-project/index" />
+                    <Stack.Screen name="error-project/[id]" />
+                    <Stack.Screen name="error-project/new" options={{ presentation: "modal" }} />
+                    <Stack.Screen name="error-project/edit" options={{ presentation: "modal" }} />
                     <Stack.Screen name="monitor/[id]" />
                     <Stack.Screen name="monitor/new" options={{ presentation: "modal" }} />
                     <Stack.Screen name="monitor/edit" options={{ presentation: "modal" }} />

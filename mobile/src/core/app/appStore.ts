@@ -32,6 +32,8 @@ export interface AppState {
     /** 24 hour uptime as a fraction from 0 to 1, by monitor id */
     uptime24: Record<number, number>;
     alarm: AlarmState;
+    /** Goes up by one on every `errorsChanged` event. Error screens put it in an effect dependency to reload. */
+    errorsVersion: number;
     /** Replace the alarm after a REST refresh. The socket's `alarmState` event does the same. */
     setAlarm: (alarm: AlarmState) => void;
     /** The server does not re-send `statusPageList` after add or save, so the app keeps its own list current. */
@@ -88,6 +90,7 @@ export function createAppStore(deps: AppDeps): StoreApi<AppState> {
                         }
                     },
                     onAlarmState: (alarm) => set({ alarm }),
+                    onErrorsChanged: () => set((s) => ({ errorsVersion: s.errorsVersion + 1 })),
                 },
             });
             connection.start();
@@ -97,6 +100,7 @@ export function createAppStore(deps: AppDeps): StoreApi<AppState> {
             session: null,
             sessionLoaded: false,
             connectionState: "offline",
+            errorsVersion: 0,
             ...emptyData(),
 
             setAlarm(alarm) {

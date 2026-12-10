@@ -102,8 +102,8 @@ function parseStoredTime(text) {
  * @param {string} args.msg General message passed to the provider
  * @param {?object} args.monitorJSON Monitor details
  * @param {?object} args.heartbeatJSON Heartbeat details
- * @param {?{kind: string, monitorId: number, monitorName: string}} args.meta Optional hint about the kind of notification
- * @returns {{kind: string, severity: string, type: string, monitorId: number, monitorName: string, incidentKey: string, cause: string, downSeconds: ?number}} Description
+ * @param {?{kind: string, monitorId: number, monitorName: string, issueId: ?number}} args.meta Optional hint about the kind of notification. `issueId` is read for kind "error" only.
+ * @returns {{kind: string, severity: string, type: string, monitorId: number, monitorName: string, incidentKey: string, cause: string, downSeconds: ?number, issueId: (number|undefined)}} Description, with `issueId` only for an error alert
  */
 function describeAlert({ msg, monitorJSON, heartbeatJSON, meta = null }) {
     const kind = resolveKind(heartbeatJSON, meta);
@@ -137,6 +137,8 @@ function describeAlert({ msg, monitorJSON, heartbeatJSON, meta = null }) {
         incidentKey: incidentKeyOf(kind, monitorId, heartbeatJSON),
         cause: clip(heartbeatJSON?.msg ?? msg),
         downSeconds,
+        // Lets the app open the issue. Only error alerts have one.
+        ...(kind === "error" && Number.isInteger(meta?.issueId) && meta.issueId > 0 ? { issueId: meta.issueId } : {}),
     };
 }
 
@@ -192,6 +194,9 @@ function buildAlertSpec(desc, options = {}) {
             message = cause;
         }
         payload = { v: PAYLOAD_VERSION, type, ring, incidentKey: kind === "cert" || kind === "domain" ? "" : incidentKey, monitorId };
+        if (desc.issueId !== undefined) {
+            payload.issueId = desc.issueId;
+        }
     }
 
     return { type, ring, stage: 1, tag: options.tag ?? tag, title, message, payload };

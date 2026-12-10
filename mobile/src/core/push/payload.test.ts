@@ -28,6 +28,13 @@ describe("parseAlertPayload()", () => {
         expect(parseAlertPayload({ dataString: JSON.stringify({ body: JSON.stringify(payload) }) })).toEqual(payload);
     });
 
+    it("keeps the issue id of an error alert and still reads an alert that has none", () => {
+        const errorNotice = { v: 2, type: "notice", ring: false, incidentKey: "", monitorId: 0, issueId: 41 };
+
+        expect(parseAlertPayload({ body: JSON.stringify(errorNotice) })).toEqual(errorNotice);
+        expect(parseAlertPayload({ ...errorNotice, issueId: undefined })?.issueId).toBeUndefined();
+    });
+
     it.each([
         ["a wrong version", { ...payload, v: 1 }],
         ["an unknown type", { ...payload, type: "page" }],

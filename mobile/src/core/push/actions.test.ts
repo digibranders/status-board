@@ -1,4 +1,4 @@
-import { ACTION_ACKNOWLEDGE, ACTION_SNOOZE, SNOOZE_MINUTES, incidentRoute, planAction } from "./actions";
+import { ACTION_ACKNOWLEDGE, ACTION_SNOOZE, SNOOZE_MINUTES, errorRoute, incidentRoute, planAction } from "./actions";
 import type { AlertPayload } from "./payload";
 
 const KEY = "12@2026-12-03 09:14:02.000";
@@ -16,6 +16,12 @@ const emergency: AlertPayload = {
 describe("incidentRoute()", () => {
     it("encodes spaces, at signs and colons", () => {
         expect(incidentRoute(KEY)).toBe("/incident/12%402026-12-03%2009%3A14%3A02.000");
+    });
+});
+
+describe("errorRoute()", () => {
+    it("is the error screen of the issue", () => {
+        expect(errorRoute(41)).toBe("/error/41");
     });
 });
 
@@ -62,5 +68,29 @@ describe("planAction()", () => {
     it("opens the incident list when the key is missing or empty", () => {
         expect(planAction(TAP, { v: 2, type: "alert", ring: false })).toEqual({ kind: "open", route: "/incidents" });
         expect(planAction(TAP, { v: 2, type: "alert", ring: false, incidentKey: "" })).toEqual({ kind: "open", route: "/incidents" });
+    });
+
+    describe("an error alert", () => {
+        const errorNotice: AlertPayload = { v: 2, type: "notice", ring: false, incidentKey: "", monitorId: 0, issueId: 41 };
+
+        it("opens the issue on a tap and on any button", () => {
+            expect(planAction(TAP, errorNotice)).toEqual({ kind: "open", route: "/error/41" });
+            expect(planAction(ACTION_ACKNOWLEDGE, errorNotice)).toEqual({ kind: "open", route: "/error/41" });
+        });
+
+        it.each([0, -3, 1.5, Number.NaN, "41", null])("opens the incident list when issueId is %p", (issueId) => {
+            const payload = { ...errorNotice, issueId } as unknown as AlertPayload;
+
+            expect(planAction(TAP, payload)).toEqual({ kind: "open", route: "/incidents" });
+        });
+
+        it("opens the issue even when an old server also sent an incident key", () => {
+            expect(planAction(TAP, { ...errorNotice, incidentKey: KEY })).toEqual({ kind: "open", route: "/error/41" });
+        });
+
+        it("ignores issueId on other alert types", () => {
+            expect(planAction(TAP, { ...errorNotice, type: "alert", incidentKey: KEY })).toEqual({ kind: "open", route: incidentRoute(KEY) });
+            expect(planAction(TAP, { ...emergency, issueId: 41 })).toEqual({ kind: "open", route: incidentRoute(KEY) });
+        });
     });
 });
