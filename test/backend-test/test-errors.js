@@ -9,6 +9,7 @@ require("../../server/better-auth");
 const TestDB = require("../mock-testdb");
 const { createIngest } = require("../../server/errors/ingest");
 const { createAlerter } = require("../../server/errors/alerts");
+const { normalizeEvent } = require("../../server/errors/normalize");
 const { createErrorIngestRouter } = require("../../server/routers/error-ingest-router");
 const projects = require("../../server/errors/projects");
 const store = require("../../server/errors/store");
@@ -118,7 +119,7 @@ describe("error tracking", () => {
 
     test("a resolved issue that returns is reopened and alerts again", async () => {
         const [issue] = await store.listIssues("alice");
-        await store.setIssueStatus("alice", issue.id, "resolved");
+        await store.updateIssues("alice", [issue.id], "resolved");
         await post(event(3));
         const { issue: after } = await store.getIssue("alice", issue.id);
         assert.strictEqual(after.status, "unresolved");
@@ -128,7 +129,7 @@ describe("error tracking", () => {
 
     test("an ignored issue stays ignored and silent", async () => {
         const [issue] = await store.listIssues("alice");
-        await store.setIssueStatus("alice", issue.id, "ignored");
+        await store.updateIssues("alice", [issue.id], "ignored");
         const count = alerts.length;
         await post(event(4));
         assert.strictEqual((await store.listIssues("alice", { status: "ignored" }))[0].count, 4);
@@ -147,12 +148,47 @@ describe("error tracking", () => {
         const [issue] = await store.listIssues("alice", { status: "all" });
         assert.deepStrictEqual(await store.listIssues("bob", { status: "all" }), []);
         await assert.rejects(() => store.getIssue("bob", issue.id), /not found/);
-        await assert.rejects(() => store.setIssueStatus("bob", issue.id, "resolved"), /not found/);
+        await assert.rejects(() => store.updateIssues("bob", [issue.id], "resolved"), /not found/);
+        await assert.rejects(() => store.updateIssues("bob", [issue.id], "delete"), /not found/);
+        await assert.rejects(() => store.addNote("bob", issue.id, "hello"), /not found/);
         await assert.rejects(() => projects.deleteProject("bob", project.id), /not found/);
     });
 
+    test("keeps counts per hour, activity and notes", async () => {
+        const [issue] = await store.listIssues("alice", { status: "all", trend: "14d" });
+        assert.strictEqual(issue.type, "TypeError");
+        assert.strictEqual(issue.handled, true);
+        assert.strictEqual(issue.trend.length, 14);
+        assert.strictEqual(issue.trend.at(-1), issue.count);
+        await store.addNote("alice", issue.id, "looking into it");
+        const detail = await store.getIssue("alice", issue.id);
+        assert.strictEqual(detail.daily.at(-1), issue.count);
+        assert.deepStrictEqual(
+            detail.activity.map((entry) => entry.kind),
+            ["note", "ignored", "regressed", "resolved", "first_seen"]
+        );
+        const environment = detail.tags.find((tag) => tag.key === "environment");
+        assert.deepStrictEqual(environment.values[0].value, "production");
+        const [shop] = await projects.listProjects("alice");
+        assert.strictEqual(shop.events, issue.count);
+        assert.strictEqual(
+            shop.trend.reduce((sum, n) => sum + n, 0),
+            issue.count
+        );
+    });
+
+    test("a project with alerts set up later stays silent", async () => {
+        const count = alerts.length;
+        await projects.updateProject("alice", project.id, { ...project, alertMode: "off", platform: "python" });
+        await post(event(7, { fingerprint: ["quiet-one"] }));
+        assert.strictEqual(alerts.length, count);
+        const saved = await projects.getProject("alice", project.id);
+        assert.strictEqual(saved.platform, "python");
+        await projects.updateProject("alice", project.id, { ...saved, alertMode: "new" });
+    });
+
     test("search treats wildcards as text", async () => {
-        assert.strictEqual((await store.listIssues("alice", { status: "all", search: "cannot" })).length, 1);
+        assert.strictEqual((await store.listIssues("alice", { status: "all", search: "cannot" })).length, 2);
         assert.strictEqual((await store.listIssues("alice", { status: "all", search: "%" })).length, 0);
     });
 
@@ -185,8 +221,8 @@ describe("error tracking", () => {
         const alerter = createAlerter({ send: async (_channels, message) => messages.push(message) });
         const row = await R.knex("error_project").where({ id: project.id }).first();
         const issue = { change: "new", title: "@everyone <!channel> boom", culprit: "", issueId: 1 };
-        await alerter.alert(row, issue, { environment: "latest" });
-        await alerter.alert(row, issue, { environment: "vercel-preview" });
+        await alerter.alert(row, issue, normalizeEvent({ environment: "latest" }));
+        await alerter.alert(row, issue, normalizeEvent({ environment: "vercel-preview" }));
         assert.strictEqual(messages.length, 1);
         assert.ok(!messages[0].includes("@everyone"));
         assert.ok(!messages[0].includes("<!channel"));

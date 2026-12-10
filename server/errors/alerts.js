@@ -1,6 +1,7 @@
 const { R } = require("redbean-node");
 const { log } = require("../../src/util");
 const { Settings } = require("../settings");
+const { alertDetails } = require("./alert-details");
 
 const WINDOW_MS = 60 * 60 * 1000;
 const MAX_ALERTS_PER_WINDOW = 10;
@@ -39,7 +40,7 @@ function createAlerter({ send = sendToChannels, now = Date.now } = {}) {
 
     return {
         async alert(project, issue, event) {
-            if (!issue.change || QUIET_ENVIRONMENT.test(event.environment)) {
+            if (!issue.change || project.alert_mode === "off" || QUIET_ENVIRONMENT.test(event.environment)) {
                 return;
             }
             const ids = JSON.parse(project.notification_ids || "[]");
@@ -63,6 +64,7 @@ function createAlerter({ send = sendToChannels, now = Date.now } = {}) {
             }
 
             const baseUrl = await Settings.get("primaryBaseURL");
+            const link = baseUrl ? `${baseUrl.replace(/\/+$/, "")}/errors/${issue.issueId}` : "";
             const lines =
                 recent.length > MAX_ALERTS_PER_WINDOW
                     ? [`[${project.name}] Many new errors. Further alerts are paused for up to an hour.`]
@@ -75,14 +77,14 @@ function createAlerter({ send = sendToChannels, now = Date.now } = {}) {
             if (recent.length <= MAX_ALERTS_PER_WINDOW) {
                 held.delete(project.id);
             }
-            if (baseUrl) {
-                lines.push(`${baseUrl.replace(/\/+$/, "")}/errors/${issue.issueId}`);
-            }
+            lines.push(link);
 
             await send(channels, lines.filter(Boolean).join("\n"), {
                 kind: "error",
                 monitorId: null,
                 monitorName: project.name,
+                // Email and webhook send these; chat and push keep to the message
+                error: recent.length > MAX_ALERTS_PER_WINDOW ? null : alertDetails(project.name, issue, event, link),
             });
         },
     };

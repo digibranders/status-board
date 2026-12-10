@@ -1,6 +1,7 @@
 const nodemailer = require("nodemailer");
 const NotificationProvider = require("./notification-provider");
 const { log } = require("../../src/util");
+const { detailsText } = require("../errors/alert-details");
 
 class SMTP extends NotificationProvider {
     name = "smtp";
@@ -8,7 +9,7 @@ class SMTP extends NotificationProvider {
     /**
      * @inheritdoc
      */
-    async send(notification, msg, monitorJSON = null, heartbeatJSON = null) {
+    async send(notification, msg, monitorJSON = null, heartbeatJSON = null, meta = null) {
         const okMsg = "Sent Successfully.";
 
         const config = {
@@ -73,6 +74,11 @@ class SMTP extends NotificationProvider {
         let useHTMLBody = false;
         if (heartbeatJSON) {
             body = `${msg}\nTime (${heartbeatJSON["timezone"]}): ${heartbeatJSON["localDateTime"]}`;
+        }
+        // An application error: one line to scan in the inbox, everything needed to act in the body
+        if (meta?.error) {
+            subject = msg.split("\n")[0];
+            body = `${msg}\n\n${detailsText(meta.error)}`;
         }
         // subject and body are templated
         if ((monitorJSON && heartbeatJSON) || msg.endsWith("Testing")) {

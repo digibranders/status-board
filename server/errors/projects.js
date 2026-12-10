@@ -2,6 +2,10 @@ const crypto = require("node:crypto");
 const fs = require("node:fs/promises");
 const { R } = require("redbean-node");
 const { artifactDir, chunkDir } = require("./paths");
+const { series } = require("./stats");
+const { PLATFORM_IDS } = require("../../src/util-error-platforms");
+
+const ALERT_MODES = ["new", "off"];
 
 /**
  * @param {string} token Upload token
@@ -59,6 +63,10 @@ function publicProject(row) {
         monitorId: row.monitor_id,
         notificationIds: JSON.parse(row.notification_ids || "[]"),
         unresolved: Number(row.unresolved ?? 0),
+        platform: row.platform,
+        alertMode: row.alert_mode,
+        events: Number(row.events ?? 0),
+        lastSeen: row.last_seen ?? null,
     };
 }
 
@@ -84,6 +92,8 @@ async function columnsFrom(userId, input) {
 
     return {
         name,
+        platform: PLATFORM_IDS.includes(input.platform) ? input.platform : "",
+        alert_mode: ALERT_MODES.includes(input.alertMode) ? input.alertMode : "new",
         monitor_id: monitorId,
         notification_ids: JSON.stringify(owned.map((row) => row.id)),
     };
@@ -91,7 +101,7 @@ async function columnsFrom(userId, input) {
 
 /**
  * @param {string} userId Owner
- * @returns {Promise<object[]>} Projects by name, each with its count of unresolved issues
+ * @returns {Promise<object[]>} Projects by name, with their counts and a chart of the last 24 hours
  */
 async function listProjects(userId) {
     const rows = await R.knex("error_project as p")
@@ -101,9 +111,28 @@ async function listProjects(userId) {
             "p.*",
             R.knex.raw(
                 "(SELECT COUNT(*) FROM error_issue i WHERE i.project_id = p.id AND i.status = 'unresolved') AS unresolved"
-            )
+            ),
+            R.knex.raw("(SELECT SUM(i.event_count) FROM error_issue i WHERE i.project_id = p.id) AS events"),
+            R.knex.raw("(SELECT MAX(i.last_seen) FROM error_issue i WHERE i.project_id = p.id) AS last_seen")
         );
-    return rows.map(publicProject);
+    const trends = await series(
+        rows.map((row) => row.id),
+        "project",
+        24,
+        1
+    );
+    return rows.map((row) => ({ ...publicProject(row), trend: trends.get(row.id) }));
+}
+
+/**
+ * @param {string} userId Owner
+ * @param {number} projectId Project
+ * @returns {Promise<object>} One project as the list shows it
+ */
+async function getProject(userId, projectId) {
+    const row = await requireProject(userId, projectId);
+    const all = await listProjects(userId);
+    return all.find((project) => project.id === row.id);
 }
 
 /**
@@ -196,6 +225,7 @@ async function findByToken(token) {
 
 module.exports = {
     listProjects,
+    getProject,
     createProject,
     updateProject,
     createUploadToken,

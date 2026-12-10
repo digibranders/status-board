@@ -6,11 +6,18 @@
                     <router-link to="/errors">{{ $t("Errors") }}</router-link>
                 </template>
                 <template #actions>
-                    <AppButton variant="primary" @click="open()">{{ $t("Add a project") }}</AppButton>
+                    <router-link to="/errors/projects/new">
+                        <AppButton variant="primary">
+                            <template #icon><font-awesome-icon icon="plus" /></template>
+                            {{ $t("Create project") }}
+                        </AppButton>
+                    </router-link>
                 </template>
             </PageHeader>
 
-            <Skeleton v-if="loading" height="10rem" />
+            <div v-if="loading" class="ui-eprojs">
+                <Skeleton v-for="n in 3" :key="n" height="11rem" />
+            </div>
 
             <EmptyState
                 v-else-if="projects.length === 0"
@@ -19,111 +26,83 @@
                 :description="$t('noErrorProjectsText')"
             />
 
-            <AppCard v-for="project in projects" :key="project.id" class="ui-eproj">
-                <template #header>{{ project.name }}</template>
-                <p class="ui-eproj__meta">
-                    {{ $t("errorsSummary", { count: project.unresolved }) }}
-                    <span v-if="project.notificationIds.length === 0">{{ $t("errorNoChannels") }}</span>
-                </p>
+            <template v-else>
+                <AppInput
+                    v-model="search"
+                    type="text"
+                    class="ui-eprojs__search"
+                    :placeholder="$t('Search projects')"
+                    :aria-label="$t('Search projects')"
+                />
+                <div class="ui-eprojs">
+                    <article v-for="project in visible" :key="project.id" class="ui-eprojs__card">
+                        <header>
+                            <PlatformIcon :id="project.platform" />
+                            <div class="ui-eprojs__name">
+                                <router-link :to="`/errors?project=${project.id}`">{{ project.name }}</router-link>
+                                <span>
+                                    {{
+                                        $t("errorProjectCounts", { issues: project.unresolved, events: project.events })
+                                    }}
+                                </span>
+                            </div>
+                            <router-link
+                                :to="`/errors/projects/${project.id}/settings`"
+                                class="ui-eprojs__gear"
+                                :aria-label="$t('Project settings')"
+                                :title="$t('Project settings')"
+                            >
+                                <font-awesome-icon icon="cog" />
+                            </router-link>
+                        </header>
 
-                <label class="ui-eproj__label" :for="`dsn-${project.id}`">DSN</label>
-                <CopyableInput :id="`dsn-${project.id}`" :model-value="dsn(project)" disabled />
+                        <Sparkline :points="project.trend" :label="$t('Events in the last 24 hours')" />
 
-                <details class="ui-eproj__setup">
-                    <summary>{{ $t("Source map upload") }}</summary>
-                    <p>{{ $t("errorUploadHelp") }}</p>
-                    <pre>{{ uploadSettings(project) }}</pre>
-                    <template v-if="tokens[project.id]">
-                        <p>{{ $t("errorTokenOnce") }}</p>
-                        <CopyableInput :model-value="tokens[project.id]" disabled />
-                    </template>
-                    <AppButton
-                        size="sm"
-                        variant="secondary"
-                        @click="project.hasToken ? askToken(project) : makeToken(project)"
-                    >
-                        {{ project.hasToken ? $t("Replace upload token") : $t("Create upload token") }}
-                    </AppButton>
-                </details>
-
-                <div class="ui-eproj__actions">
-                    <AppButton size="sm" variant="secondary" @click="askKey(project)">
-                        {{ $t("Reset DSN key") }}
-                    </AppButton>
-                    <AppButton size="sm" variant="secondary" @click="open(project)">{{ $t("Edit") }}</AppButton>
-                    <AppButton size="sm" variant="danger" @click="askDelete(project)">{{ $t("Delete") }}</AppButton>
+                        <footer>
+                            <span v-if="project.lastSeen" :title="$root.datetime(project.lastSeen)">
+                                {{ $t("errorLastEvent", { time: ago(project.lastSeen) }) }}
+                            </span>
+                            <span v-else>{{ $t("errorNoEventYet") }}</span>
+                            <router-link :to="`/errors/projects/${project.id}/setup`">
+                                <AppButton size="sm" :variant="project.lastSeen ? 'ghost' : 'primary'">
+                                    {{ project.lastSeen ? $t("Setup guide") : $t("Finish setup") }}
+                                </AppButton>
+                            </router-link>
+                        </footer>
+                    </article>
                 </div>
-            </AppCard>
-
-            <AppDialog v-model="editing">
-                <template #title>{{ form.id ? $t("Edit project") : $t("Add a project") }}</template>
-                <form id="error-project-form" class="ui-eproj__form" @submit.prevent="save">
-                    <AppInput v-model="form.name" type="text" :label="$t('Name')" required />
-                    <AppSelect v-model="form.monitorId" :label="$t('Linked monitor')" :options="monitorOptions" />
-                    <fieldset class="ui-eproj__channels">
-                        <legend>{{ $t("Alert channels") }}</legend>
-                        <p v-if="$root.notificationList.length === 0">
-                            <router-link to="/settings/notifications">{{ $t("errorAddChannelFirst") }}</router-link>
-                        </p>
-                        <label v-for="channel in $root.notificationList" :key="channel.id">
-                            <input v-model="form.notificationIds" type="checkbox" :value="channel.id" />
-                            {{ channel.name }}
-                        </label>
-                    </fieldset>
-                </form>
-                <template #footer>
-                    <AppButton variant="secondary" @click="editing = false">{{ $t("Cancel") }}</AppButton>
-                    <AppButton variant="primary" type="submit" form="error-project-form">{{ $t("Save") }}</AppButton>
-                </template>
-            </AppDialog>
-
-            <Confirm ref="confirmDelete" btn-style="btn-danger" :yes-text="$t('Yes')" :no-text="$t('No')" @yes="remove">
-                {{ $t("deleteErrorProjectMsg") }}
-            </Confirm>
-            <Confirm ref="confirmKey" :yes-text="$t('Yes')" :no-text="$t('No')" @yes="resetKey">
-                {{ $t("resetErrorKeyMsg") }}
-            </Confirm>
-            <Confirm ref="confirmToken" :yes-text="$t('Yes')" :no-text="$t('No')" @yes="makeToken(selected)">
-                {{ $t("replaceErrorTokenMsg") }}
-            </Confirm>
+            </template>
         </div>
     </transition>
 </template>
 
 <script>
-import Confirm from "../components/Confirm.vue";
-import CopyableInput from "../components/CopyableInput.vue";
+import PlatformIcon from "../components/errors/PlatformIcon.vue";
+import Sparkline from "../components/errors/Sparkline.vue";
 import errors from "../mixins/errors";
 
 export default {
-    components: { Confirm, CopyableInput },
+    components: { PlatformIcon, Sparkline },
     mixins: [errors],
     data() {
         return {
             loading: true,
             projects: [],
-            tokens: {},
-            editing: false,
-            selected: null,
-            form: { id: null, name: "", monitorId: 0, notificationIds: [] },
+            search: "",
         };
     },
     computed: {
-        monitorOptions() {
-            return [
-                { value: 0, label: this.$t("None") },
-                ...Object.values(this.$root.monitorList).map((monitor) => ({
-                    value: monitor.id,
-                    label: monitor.pathName,
-                })),
-            ];
-        },
-        baseUrl() {
-            return new URL(this.$root.info.primaryBaseURL || window.location.origin);
+        visible() {
+            const needle = this.search.trim().toLowerCase();
+            return this.projects.filter((project) => project.name.toLowerCase().includes(needle));
         },
     },
     mounted() {
+        this.$root.emitter.on("errorsChanged", this.load);
         this.load();
+    },
+    beforeUnmount() {
+        this.$root.emitter.off("errorsChanged", this.load);
     },
     methods: {
         load() {
@@ -131,128 +110,70 @@ export default {
                 .then((res) => (this.projects = res.projects))
                 .finally(() => (this.loading = false));
         },
-        dsn(project) {
-            const { protocol, host, pathname } = this.baseUrl;
-            return `${protocol}//${project.publicKey}@${host}${pathname.replace(/\/+$/, "")}/${project.id}`;
-        },
-        uploadSettings(project) {
-            return [
-                `SENTRY_URL=${this.baseUrl.origin}`,
-                "SENTRY_ORG=status-board",
-                `SENTRY_PROJECT=${project.slug}`,
-                "SENTRY_AUTH_TOKEN=<upload token>",
-            ].join("\n");
-        },
-        open(project = null) {
-            const defaults = this.$root.notificationList.filter((channel) => channel.isDefault).map((c) => c.id);
-            this.form = {
-                id: project?.id ?? null,
-                name: project?.name ?? "",
-                monitorId: project?.monitorId ?? 0,
-                notificationIds: project ? [...project.notificationIds] : defaults,
-            };
-            this.editing = true;
-        },
-        save() {
-            const { id, ...input } = this.form;
-            const call = id
-                ? this.callErrors("saveErrorProject", id, input)
-                : this.callErrors("addErrorProject", input);
-            call.then(() => {
-                this.editing = false;
-                this.load();
-            });
-        },
-        askDelete(project) {
-            this.selected = project;
-            this.$refs.confirmDelete.show();
-        },
-        askKey(project) {
-            this.selected = project;
-            this.$refs.confirmKey.show();
-        },
-        resetKey() {
-            this.callErrors("resetErrorProjectKey", this.selected.id).then(this.load);
-        },
-        askToken(project) {
-            this.selected = project;
-            this.$refs.confirmToken.show();
-        },
-        makeToken(project) {
-            this.callErrors("createErrorUploadToken", project.id).then((res) => {
-                this.tokens = { ...this.tokens, [project.id]: res.token };
-                this.load();
-            });
-        },
-        remove() {
-            this.callErrors("deleteErrorProject", this.selected.id).then(this.load);
-        },
     },
 };
 </script>
 
 <style scoped>
-.ui-eproj {
+.ui-eprojs__search {
+    max-width: 22rem;
     margin-bottom: var(--space-4);
 }
 
-.ui-eproj__meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-    margin: 0 0 var(--space-3);
-    font-size: var(--text-size-body-sm);
-    color: var(--text-secondary);
-}
-
-.ui-eproj__label {
-    font-size: var(--text-size-caption);
-    color: var(--text-tertiary);
-}
-
-.ui-eproj__setup {
-    margin-top: var(--space-3);
-    font-size: var(--text-size-body-sm);
-    color: var(--text-secondary);
-}
-
-.ui-eproj__setup summary {
-    cursor: pointer;
-    color: var(--text-primary);
-}
-
-.ui-eproj__setup pre {
-    padding: 0.75rem;
-    border-radius: var(--radius-control);
-    background-color: var(--surface-base);
-    font-family: var(--font-mono);
-    color: var(--text-primary);
-}
-
-.ui-eproj__actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--space-2);
-    margin-top: var(--space-4);
-}
-
-.ui-eproj__form {
+.ui-eprojs {
     display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
     gap: var(--space-4);
 }
 
-.ui-eproj__channels {
-    display: grid;
-    gap: var(--space-2);
-    margin: 0;
-    padding: 0;
-    border: 0;
-    font-size: var(--text-size-body-sm);
+.ui-eprojs__card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: 1rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-panel);
+    background-color: var(--surface-raised);
 }
 
-.ui-eproj__channels legend {
-    float: none;
-    font-size: var(--text-size-body-sm);
+.ui-eprojs__card header,
+.ui-eprojs__card footer {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.ui-eprojs__name {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+}
+
+.ui-eprojs__name :deep(a) {
+    overflow: hidden;
+    font-weight: 600;
+    color: var(--text-primary);
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ui-eprojs__name span,
+.ui-eprojs__card footer {
+    font-size: var(--text-size-caption);
     color: var(--text-secondary);
+}
+
+.ui-eprojs__card footer {
+    justify-content: space-between;
+}
+
+.ui-eprojs__gear {
+    padding: 0.25rem;
+    color: var(--text-tertiary);
+}
+
+.ui-eprojs__gear:hover {
+    color: var(--text-primary);
 }
 </style>

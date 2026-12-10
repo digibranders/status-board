@@ -6,18 +6,19 @@ Status Board accepts events from the official Sentry SDKs. Keep the SDK in each 
 
 Use a current SDK. Status Board accepts the envelope format only, so SDKs old enough to post to the legacy `store` endpoint do not work.
 
-1. Open **Errors**, then **Projects**, then **Add a project**. Pick the alert channels and, if you like, the uptime monitor of the same app.
-2. Copy the DSN and set it where the app reads its Sentry DSN.
-3. Turn off what Status Board does not store, so the app stops collecting it:
+1. Open **Errors**, then **Create project**. Pick the platform, name it, choose whether to be alerted and by which channels, and link the uptime monitor of the same app if you like.
+2. The setup guide that follows has a prompt for a coding agent, and the same steps by hand: install, code with the DSN filled in, source maps, and a test error.
+3. The guide shows when the first event arrives.
 
-| SDK                              | Settings                                                                                                     |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| JavaScript, Next.js, Node, React | `tracesSampleRate: 0`, remove `replayIntegration`, `profileSessionSampleRate` and `nodeProfilingIntegration` |
-| Python                           | `traces_sample_rate=0`, remove `profiles_sample_rate`                                                        |
-
-4. Send a test error and check that it appears.
+Status Board stores errors only. The guides turn tracing off, and SDKs are told to stop sending replays, profiles and logs.
 
 Status Board must be reachable over HTTPS from the browsers of the people using your sites. Set **Settings, General, Primary Base URL** so DSNs and alert links use that address.
+
+## Work with issues
+
+- The list filters by project, environment and time, searches titles and locations, and sorts by last seen, first seen, events or users. Select rows to resolve, ignore, reopen or delete several at once.
+- An issue shows a 30 day chart, the stored events one by one, the stack trace with source and local variables, breadcrumbs, request, tags, and what happened to it. Add notes there.
+- **Copy fix prompt** puts the error and an instruction to fix it on the clipboard, for a coding agent. **Copy as Markdown** copies the report alone.
 
 ### Next.js `tunnelRoute`
 
@@ -44,6 +45,8 @@ SENTRY_AUTH_TOKEN=<upload token>
 With `@sentry/nextjs`, pass `sentryUrl: process.env.SENTRY_URL`, `org`, `project` and `authToken` to `withSentryConfig`. Maps are matched by Debug ID, so they need an SDK and build plugin recent enough to inject one (JavaScript SDK 7.47 or later).
 
 ## Alerts
+
+Phone push and chat channels get a short message: project, error, location, environment and link. **Email** also gets the error, stack, release, time, page, user, browser, system, device, recent breadcrumbs and IDs. A **webhook** gets the same under an `error` field beside `msg`; a custom webhook body can use `{{ error.url }}` and the like. These leave Status Board and can include a user's email address and the page address. Local variables, cookies and headers are never included.
 
 An alert goes out when an issue is new, or when a resolved issue happens again. Ignored issues never alert. Events whose environment name contains `preview`, `dev`, `test` or `local` never alert. After 10 alerts from one project within an hour, one notice follows and the rest are held. The next alert says how many were held.
 
