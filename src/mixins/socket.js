@@ -138,6 +138,10 @@ export default {
                 this.alarmState = state;
             });
 
+            socket.on("errorsChanged", (projectId) => {
+                this.emitter.emit("errorsChanged", projectId);
+            });
+
             socket.on("monitorList", (data) => {
                 this.assignMonitorUrlParser(data);
                 this.monitorList = data;
