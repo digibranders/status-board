@@ -7,6 +7,7 @@ const { getIncidentFeed } = require("../mobile/incidents");
 const { listDeliveries } = require("../mobile/delivery");
 const { generalErrorResponse } = require("../util2");
 const { getAlarmEngine } = require("../mobile/alarm");
+const { getDefaultAppUpdateChecker } = require("../mobile/app-update");
 
 /**
  * REST routes for the mobile app. Everything else the app does goes over Socket.IO, as in the web app.
@@ -16,11 +17,13 @@ const { getAlarmEngine } = require("../mobile/alarm");
  * @param {object} options Options
  * @param {(userId: string) => (Promise<void>|void)} options.onChannelsChanged Called when a route may have created a notification channel, so live clients can be told
  * @param {object} options.engine Alarm engine, defaults to the process-wide one and is looked up when a route first needs it
+ * @param {{getLatest: () => Promise<?object>}} options.appUpdate Source of the latest app release, defaults to the process-wide checker
  * @returns {express.Router} Router
  */
-function createMobileRouter({ onChannelsChanged = () => undefined, engine = null } = {}) {
+function createMobileRouter({ onChannelsChanged = () => undefined, engine = null, appUpdate = null } = {}) {
     const router = express.Router();
     const alarm = () => engine ?? getAlarmEngine();
+    const updates = () => appUpdate ?? getDefaultAppUpdateChecker();
 
     /**
      * @param {unknown} value Value from the request body
@@ -168,6 +171,15 @@ function createMobileRouter({ onChannelsChanged = () => undefined, engine = null
     router.get("/api/mobile/alarm", async (req, res) => {
         try {
             res.json({ ok: true, ...(await alarm().getState(req.userId)) });
+        } catch (e) {
+            generalErrorResponse(res, e);
+        }
+    });
+
+    router.get("/api/mobile/app-update", async (req, res) => {
+        try {
+            const latest = await updates().getLatest();
+            res.json({ ok: true, ...(latest ?? { version: null }) });
         } catch (e) {
             generalErrorResponse(res, e);
         }
