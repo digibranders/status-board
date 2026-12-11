@@ -342,6 +342,23 @@ function buildAndroidMessage(device, spec, form = "data") {
     };
 }
 
+/**
+ * Spec for the notice that a newer app version can be installed. Old apps ignore `kind` and show a plain notice.
+ * @param {string} version Version of the new app
+ * @returns {object} Spec for the message builders
+ */
+function buildUpdateSpec(version) {
+    return {
+        type: "notice",
+        ring: false,
+        stage: 1,
+        tag: `notice-update-${version}`,
+        title: "Status Board update available",
+        message: `Version ${version} is ready to install.`,
+        payload: { v: PAYLOAD_VERSION, type: "notice", ring: false, kind: "update", version },
+    };
+}
+
 /** APNs rejects a collapse id longer than 64 bytes */
 const MAX_COLLAPSE_ID_BYTES = 64;
 
@@ -392,6 +409,7 @@ module.exports = {
     buildAndroidMessage,
     buildApnsRequest,
     buildEmergencySpec,
+    buildUpdateSpec,
     describeAlert,
     formatDuration,
     incidentKeyOf,

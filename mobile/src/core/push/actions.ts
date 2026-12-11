@@ -11,6 +11,7 @@ export type PlannedAction =
     | { kind: "none" };
 
 const INCIDENT_LIST = "/incidents";
+const SETTINGS = "/settings";
 
 /** The route of an incident: `/incident/${encodeURIComponent(key)}`. */
 export function incidentRoute(incidentKey: string): string {
@@ -33,6 +34,9 @@ function routeForKey(key: string | undefined): string {
 export function planAction(actionId: string, payload: AlertPayload | null): PlannedAction {
     if (!payload || payload.type === "test") {
         return { kind: "none" };
+    }
+    if (payload.kind === "update") {
+        return { kind: "open", route: SETTINGS };
     }
     const { issueId } = payload;
     if (payload.type === "notice" && typeof issueId === "number" && Number.isInteger(issueId) && issueId > 0) {

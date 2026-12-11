@@ -1,4 +1,5 @@
 import type { AlarmState } from "../alarm/alarmState";
+import { parseUpdateInfo, type UpdateInfo } from "../update/update";
 import { ApiError } from "./socketClient";
 
 type FetchLike = typeof fetch;
@@ -143,6 +144,17 @@ export function createMobileRest({ serverUrl, token }: { serverUrl: string; toke
         },
         async deliveries(incidentKey: string): Promise<Delivery[]> {
             return (await call<{ deliveries: Delivery[] }>("GET", `/deliveries${query({ incidentKey })}`)).deliveries;
+        },
+        async getAppUpdate(): Promise<UpdateInfo | null> {
+            try {
+                return parseUpdateInfo(await call<unknown>("GET", "/app-update"));
+            } catch (error) {
+                // A server older than the update feature has no such route, which means no release
+                if (error instanceof ApiError && error.code === "server" && error.message.endsWith("(404)")) {
+                    return null;
+                }
+                throw error;
+            }
         },
     };
 }

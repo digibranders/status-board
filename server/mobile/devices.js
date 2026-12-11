@@ -148,6 +148,14 @@ async function getEnabledDevices(userId) {
 }
 
 /**
+ * @returns {Promise<string[]>} Ids of the accounts that have at least one enabled phone
+ */
+async function getUserIdsWithPhones() {
+    const rows = await R.getAll("SELECT DISTINCT user_id FROM mobile_device WHERE enabled = ?", [true]);
+    return rows.map((row) => row.user_id);
+}
+
+/**
  * @param {string} userId Caller, who may only remove their own devices
  * @param {number} id Device id
  * @returns {Promise<boolean>} True when a device was deleted
@@ -181,6 +189,7 @@ module.exports = {
     MOBILE_PUSH_TYPE,
     ensureMobilePushChannel,
     getEnabledDevices,
+    getUserIdsWithPhones,
     listDevices,
     recordPushResult,
     registerDevice,

@@ -94,3 +94,15 @@ describe("planAction()", () => {
         });
     });
 });
+
+describe("planAction() for an app update notice", () => {
+    const updateNotice: AlertPayload = { v: 2, type: "notice", ring: false, kind: "update", version: "1.4.0" };
+
+    it("opens Settings, where the update row and the install button are", () => {
+        expect(planAction(TAP, updateNotice)).toEqual({ kind: "open", route: "/settings" });
+    });
+
+    it("opens Settings even when the notice also carries an incident key", () => {
+        expect(planAction(TAP, { ...updateNotice, incidentKey: KEY })).toEqual({ kind: "open", route: "/settings" });
+    });
+});
