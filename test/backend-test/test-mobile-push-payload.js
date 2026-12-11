@@ -151,6 +151,19 @@ describe("describeAlert()", () => {
         assert.strictEqual(desc.cause.length, 200);
     });
 
+    test("carries the issue id of an error alert and nothing else does", () => {
+        const errorMeta = { kind: "error", monitorId: null, monitorName: "Storefront web", issueId: 41 };
+        const desc = describeAlert({ msg: "[Storefront web] New error", monitorJSON: null, heartbeatJSON: null, meta: errorMeta });
+        assert.strictEqual(desc.type, "notice");
+        assert.strictEqual(desc.issueId, 41);
+
+        const noIssue = describeAlert({ msg: "m", monitorJSON: null, heartbeatJSON: null, meta: { kind: "error", monitorName: "Storefront web" } });
+        assert.strictEqual("issueId" in noIssue, false);
+        const cert = describeAlert({ msg: "m", monitorJSON: null, heartbeatJSON: null, meta: { kind: "cert", monitorId: 3, issueId: 41 } });
+        assert.strictEqual("issueId" in cert, false);
+        assert.strictEqual("issueId" in describeWith("normal", downBeat), false);
+    });
+
     test("keys a down beat by downSince", () => {
         assert.strictEqual(describeWith("critical", downBeat).incidentKey, "12@2026-12-03 09:14:02");
     });
@@ -237,6 +250,25 @@ describe("buildAlertSpec()", () => {
         assert.strictEqual(spec.tag, "notice-cert-3");
         assert.strictEqual(spec.ring, false);
         assert.deepStrictEqual(spec.payload, { v: 2, type: "notice", ring: false, incidentKey: "", monitorId: 3 });
+    });
+
+    test("notice for an error carries the issue id in the payload, and only then", () => {
+        const spec = buildAlertSpec(
+            describeAlert({
+                msg: "[Storefront web] New error: TypeError",
+                monitorJSON: null,
+                heartbeatJSON: null,
+                meta: { kind: "error", monitorId: null, monitorName: "Storefront web", issueId: 41 },
+            })
+        );
+        assert.strictEqual(spec.type, "notice");
+        assert.strictEqual(spec.title, "Error in Storefront web");
+        assert.deepStrictEqual(spec.payload, { v: 2, type: "notice", ring: false, incidentKey: "", monitorId: 0, issueId: 41 });
+
+        const without = buildAlertSpec(
+            describeAlert({ msg: "m", monitorJSON: null, heartbeatJSON: null, meta: { kind: "error", monitorName: "Storefront web" } })
+        );
+        assert.strictEqual("issueId" in without.payload, false);
     });
 
     test("notice for a domain", () => {

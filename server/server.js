@@ -197,6 +197,7 @@ const { getSessionFromBearer } = require("./mobile/session");
 const { createMobileRouter } = require("./routers/mobile-router");
 const { mobileSocketHandler } = require("./socket-handlers/mobile-socket-handler");
 const { getAlarmEngine, setAlarmEmitter, startAlarmTick } = require("./mobile/alarm");
+const { startAppUpdateChecks } = require("./mobile/app-update");
 const { createIngest } = require("./errors/ingest");
 const { createErrorIngestRouter } = require("./routers/error-ingest-router");
 const { createErrorUploadRouter } = require("./routers/error-upload-router");
@@ -1462,6 +1463,7 @@ app.use(function (req, res, next) {
         await initBackgroundJobs();
 
         checkVersion.startInterval();
+        startAppUpdateChecks();
     });
 
     // Start cloudflared at the end if configured

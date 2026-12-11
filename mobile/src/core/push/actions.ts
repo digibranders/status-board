@@ -11,10 +11,16 @@ export type PlannedAction =
     | { kind: "none" };
 
 const INCIDENT_LIST = "/incidents";
+const SETTINGS = "/settings";
 
 /** The route of an incident: `/incident/${encodeURIComponent(key)}`. */
 export function incidentRoute(incidentKey: string): string {
     return `/incident/${encodeURIComponent(incidentKey)}`;
+}
+
+/** The route of an error issue: `/error/${issueId}`. */
+export function errorRoute(issueId: number): string {
+    return `/error/${issueId}`;
 }
 
 function routeForKey(key: string | undefined): string {
@@ -28,6 +34,13 @@ function routeForKey(key: string | undefined): string {
 export function planAction(actionId: string, payload: AlertPayload | null): PlannedAction {
     if (!payload || payload.type === "test") {
         return { kind: "none" };
+    }
+    if (payload.kind === "update") {
+        return { kind: "open", route: SETTINGS };
+    }
+    const { issueId } = payload;
+    if (payload.type === "notice" && typeof issueId === "number" && Number.isInteger(issueId) && issueId > 0) {
+        return { kind: "open", route: errorRoute(issueId) };
     }
     if (payload.type !== "emergency") {
         return { kind: "open", route: routeForKey(payload.incidentKey) };

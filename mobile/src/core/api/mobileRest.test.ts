@@ -109,3 +109,40 @@ describe("createMobileRest()", () => {
         });
     });
 });
+
+describe("getAppUpdate()", () => {
+    it("reads the latest release the server offers", async () => {
+        const { rest, calls } = client(200, {
+            ok: true,
+            version: "1.4.0",
+            apkUrl: "https://example.test/status-board-1.4.0.apk",
+            sha256Url: "https://example.test/status-board-1.4.0.apk.sha256",
+            releaseUrl: "https://example.test/releases/app-v1.4.0",
+            notes: "Faster alerts",
+        });
+
+        const info = await rest.getAppUpdate();
+
+        expect(calls[0]?.url).toBe(`${server}/api/mobile/app-update`);
+        expect(info?.version).toBe("1.4.0");
+        expect(info?.apkUrl).toBe("https://example.test/status-board-1.4.0.apk");
+    });
+
+    it("returns null when the server has no release", async () => {
+        const { rest } = client(200, { ok: true, version: null });
+
+        expect(await rest.getAppUpdate()).toBeNull();
+    });
+
+    it("treats a server without the update route as having no release", async () => {
+        const { rest } = client(404, { ok: false });
+
+        expect(await rest.getAppUpdate()).toBeNull();
+    });
+
+    it("still reports other failures", async () => {
+        const { rest } = client(500, { ok: false, msg: "GitHub is unreachable" });
+
+        await expect(rest.getAppUpdate()).rejects.toThrow("GitHub is unreachable");
+    });
+});

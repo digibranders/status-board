@@ -16,6 +16,11 @@ export interface AlertPayload {
     // alert, recovery, notice
     incidentKey?: string;
     monitorId?: number;
+    // notice about an error, sent by servers that track errors: the issue to open. Older servers omit it.
+    issueId?: number;
+    // notice that a newer app version can be installed. Older apps and servers omit both fields.
+    kind?: string;
+    version?: string;
 }
 
 /** What Expo needs to show an Android data message locally while the app is open. */

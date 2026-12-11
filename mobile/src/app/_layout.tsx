@@ -17,6 +17,8 @@ import { performAction } from "@/core/push/perform";
 import { refreshRegistration } from "@/core/push/register";
 import { shouldRefreshRegistration } from "@/core/push/registered";
 import { registerAlertTask } from "@/core/push/task";
+import { checkForUpdates } from "@/core/update/updateStore";
+import { UpdatePopup } from "@/features/update/UpdatePopup";
 import { ThemeProvider, useTheme } from "@/ui/theme";
 
 void SplashScreen.preventAutoHideAsync();
@@ -87,12 +89,14 @@ function Navigator() {
         }
         syncAlarm();
         refresh(false);
+        void checkForUpdates();
         // A phone registered before an update has no task yet
         registerAlertTask().catch(() => undefined);
         const subscription = AppState.addEventListener("change", (state) => {
             if (state === "active") {
                 syncAlarm();
                 refresh(false);
+                void checkForUpdates();
             }
         });
         const tokenSubscription = Notifications.addPushTokenListener(() => refresh(true));
@@ -109,6 +113,11 @@ function Navigator() {
                 <Stack.Protected guard={signedIn}>
                     <Stack.Screen name="(tabs)" />
                     <Stack.Screen name="incident/[key]" />
+                    <Stack.Screen name="error/[id]" />
+                    <Stack.Screen name="error-project/index" />
+                    <Stack.Screen name="error-project/[id]" />
+                    <Stack.Screen name="error-project/new" options={{ presentation: "modal" }} />
+                    <Stack.Screen name="error-project/edit" options={{ presentation: "modal" }} />
                     <Stack.Screen name="monitor/[id]" />
                     <Stack.Screen name="monitor/new" options={{ presentation: "modal" }} />
                     <Stack.Screen name="monitor/edit" options={{ presentation: "modal" }} />
@@ -124,6 +133,7 @@ function Navigator() {
                     <Stack.Screen name="(auth)" />
                 </Stack.Protected>
             </Stack>
+            {signedIn && <UpdatePopup />}
         </>
     );
 }

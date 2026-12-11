@@ -52,6 +52,8 @@ const config: ExpoConfig = {
             "android.permission.VIBRATE",
             "android.permission.ACCESS_NOTIFICATION_POLICY",
             "android.permission.USE_FULL_SCREEN_INTENT",
+            // Lets the in-app updater open the system installer for the new APK
+            "android.permission.REQUEST_INSTALL_PACKAGES",
         ],
         predictiveBackGestureEnabled: false,
     },

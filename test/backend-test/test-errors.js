@@ -228,6 +228,17 @@ describe("error tracking", () => {
         assert.ok(!messages[0].includes("<!channel"));
     });
 
+    test("the alert meta names the issue, so a phone can open it", async () => {
+        const metas = [];
+        const alerter = createAlerter({ send: async (_channels, _message, meta) => metas.push(meta) });
+        const row = await R.knex("error_project").where({ id: project.id }).first();
+        const issue = { change: "new", title: "TypeError: cannot read 41", culprit: "app.js", issueId: 41 };
+        await alerter.alert(row, issue, normalizeEvent({ environment: "production" }));
+        assert.strictEqual(metas.length, 1);
+        assert.strictEqual(metas[0].kind, "error");
+        assert.strictEqual(metas[0].issueId, 41);
+    });
+
     test("with history kept forever, old events still expire and issues stay", async () => {
         const later = new Date(Date.now() + 100 * 24 * 60 * 60 * 1000);
         const before = (await store.listIssues("alice", { status: "all" })).length;

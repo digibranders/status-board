@@ -1,6 +1,9 @@
 import Constants from "expo-constants";
+import { useEffect } from "react";
 import { Alert, StyleSheet, View } from "react-native";
 import { appStore, useApp } from "@/core/app/useApp";
+import { checkForUpdates } from "@/core/update/updateStore";
+import { UpdateRow } from "@/features/update/UpdateRow";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { Screen } from "@/ui/Screen";
@@ -14,6 +17,11 @@ export default function SettingsScreen() {
     const { scheme } = useTheme();
     const session = useApp((s) => s.session);
     const connectionState = useApp((s) => s.connectionState);
+
+    // Opening Settings, for example from an update notice, looks for a newer release right away
+    useEffect(() => {
+        void checkForUpdates();
+    }, []);
 
     function confirmSignOut() {
         Alert.alert("Sign out?", "This phone stops receiving alerts until you sign in again.", [
@@ -37,6 +45,9 @@ export default function SettingsScreen() {
             </Group>
             <Group title="Appearance">
                 <Item label="Theme" value={scheme === "dark" ? "Dark, follows your phone" : "Light, follows your phone"} />
+            </Group>
+            <Group title="Updates">
+                <UpdateRow />
             </Group>
             <Group title="About">
                 <Item label="Version" value={Constants.expoConfig?.version ?? ""} mono />
