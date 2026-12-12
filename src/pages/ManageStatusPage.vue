@@ -2,15 +2,13 @@
     <transition name="slide-fade" appear>
         <div>
             <PageHeader :title="$t('Status Pages')" :subtitle="$t('statusPagesSubtitle')">
-                <template #actions>
-                    <router-link to="/add-status-page">
-                        <AppButton variant="primary">
-                            <template #icon>
-                                <font-awesome-icon icon="plus" />
-                            </template>
-                            {{ $t("New Status Page") }}
-                        </AppButton>
-                    </router-link>
+                <template v-if="Object.keys($root.statusPageList).length > 0" #actions>
+                    <AppButton variant="primary" to="/add-status-page">
+                        <template #icon>
+                            <font-awesome-icon icon="plus" />
+                        </template>
+                        {{ $t("New Status Page") }}
+                    </AppButton>
                 </template>
             </PageHeader>
 
@@ -22,14 +20,12 @@
                         :title="$t('Publish your first status page')"
                         :description="$t('statusPagesEmptyText')"
                     >
-                        <router-link to="/add-status-page">
-                            <AppButton variant="primary">
-                                <template #icon>
-                                    <font-awesome-icon icon="plus" />
-                                </template>
-                                {{ $t("New Status Page") }}
-                            </AppButton>
-                        </router-link>
+                        <AppButton variant="primary" to="/add-status-page">
+                            <template #icon>
+                                <font-awesome-icon icon="plus" />
+                            </template>
+                            {{ $t("New Status Page") }}
+                        </AppButton>
                     </EmptyState>
 
                     <!-- use <a> instead of <router-link>, because the heartbeat won't load. -->
@@ -53,6 +49,9 @@
                                         </AppButton>
                                     </span>
                                 </template>
+                                <AppMenuItem icon="edit" @select="editStatusPage(statusPage.slug)">
+                                    {{ $t("Edit") }}
+                                </AppMenuItem>
                                 <AppMenuItem icon="trash" danger @select="deleteDialog(statusPage.slug)">
                                     {{ $t("Delete") }}
                                 </AppMenuItem>
@@ -111,6 +110,14 @@ export default {
                 return getResBaseURL() + icon;
             }
         },
+        /**
+         * Open the status page in edit mode
+         * @param {string} slug Status page slug
+         * @returns {void}
+         */
+        editStatusPage(slug) {
+            window.location.href = `/status/${slug}?edit`;
+        },
         deleteDialog(slug) {
             this.$data.selectedStatusSlug = slug;
             this.$refs.confirmDelete.show();
@@ -149,41 +156,40 @@ export default {
     background-color: var(--surface-hover);
 }
 
-.ui-status-list__item:hover .ui-status-list__actions {
-    visibility: visible;
+.ui-status-list__item:hover .ui-status-list__actions,
+.ui-status-list__item:focus-within .ui-status-list__actions {
+    opacity: 1;
 }
 
 .ui-status-list__logo {
-    width: 4.375rem;
-    height: 4.375rem;
+    width: 2.25rem;
+    height: 2.25rem;
     min-height: 1px;
     border-radius: var(--radius-control);
+    object-fit: contain;
+    flex-shrink: 0;
 }
 
 .ui-status-list__info {
     flex: 1 1 auto;
+    min-width: 0;
 }
 
 .ui-status-list__item-title {
     font-weight: 600;
-    font-size: 1.25rem;
+    font-size: 0.9375rem;
     color: var(--text-primary);
 }
 
 .ui-status-list__slug {
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     color: var(--text-secondary);
 }
 
 .ui-status-list__actions {
-    visibility: hidden;
+    opacity: 0.65;
     display: flex;
     align-items: center;
-}
-
-@media (max-width: 770px) {
-    .ui-status-list__actions {
-        visibility: visible;
-    }
+    transition: opacity 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 </style>

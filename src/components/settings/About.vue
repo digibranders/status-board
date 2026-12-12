@@ -1,13 +1,14 @@
 <template>
     <div class="ui-about">
         <div class="ui-about__logo">
-            <img class="ui-about__icon" width="200" height="200" src="/icon.svg" alt="" />
+            <img class="ui-about__icon" width="72" height="72" src="/icon.svg" alt="" />
             <div class="ui-about__name">{{ $t("Status Board") }}</div>
             <div>{{ $t("versionIs", { version: $root.info.version }) }}</div>
             <div class="ui-about__frontend-version">{{ $t("frontendVersionIs", { version: $root.frontendVersion }) }}</div>
 
             <div v-if="!$root.isFrontendBackendVersionMatched" class="ui-about__warning" role="alert">
-                ⚠️ {{ $t("Frontend Version do not match backend version!") }}
+                <font-awesome-icon icon="exclamation-triangle" />
+                <span>{{ $t("Frontend Version do not match backend version!") }}</span>
             </div>
 
             <div class="ui-about__update-link">
@@ -70,11 +71,11 @@ export default {
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    margin: 4em 1em;
+    margin: 1.5rem 1rem;
 }
 
 .ui-about__icon {
-    margin: 1rem 0;
+    margin: 0.75rem 0;
 }
 
 .ui-about__name {
@@ -89,6 +90,9 @@ export default {
 }
 
 .ui-about__warning {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
     margin-top: 1.5rem;
     padding: 0.75rem 1rem;
     border-radius: var(--radius-control);

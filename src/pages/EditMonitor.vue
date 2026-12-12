@@ -72,7 +72,6 @@
                                             { value: 'smtp', label: 'SMTP' },
                                             { value: 'snmp', label: 'SNMP' },
                                             ...(!$root.info.isContainer ? [{ value: 'tailscale-ping', label: 'Tailscale Ping' }] : []),
-                                            { value: 'websocket-upgrade', label: 'Websocket Upgrade' },
                                         ] },
                                         { group: $t('monitorTypeDatabase'), options: [
                                             { value: 'sqlserver', label: 'Microsoft SQL Server' },
@@ -178,7 +177,7 @@
                             </div>
 
                             <template v-if="monitor.type === 'websocket-upgrade'">
-                                <h2 class="mt-5 mb-2">{{ $t("WebSocket Options") }}</h2>
+                                <h4 class="ui-monitor-form__subheading">{{ $t("WebSocket Options") }}</h4>
 
                                 <!-- Websocket Subprotocol Docs: https://www.iana.org/assignments/websocket/websocket.xml#subprotocol-name -->
                                 <div class="my-3">
@@ -206,6 +205,7 @@
                                     <AppTextarea
                                         id="ws-headers"
                                         v-model="monitor.headers"
+                                        :rows="5"
                                         :label="$t('Headers')"
                                         :placeholder="headersPlaceholder"
                                     />
@@ -1447,13 +1447,18 @@
                                 {{ $t("Not available, please setup.") }}
                             </p>
 
-                            <div v-for="notification in $root.notificationList" :key="notification.id" class="my-3">
+                            <div v-for="notification in $root.notificationList" :key="notification.id" class="ui-monitor-form__switch-row my-3">
                                 <AppSwitch v-model="monitor.notificationIDList[notification.id]">
                                     {{ notification.name }}
-                                    <a href="#" @click="$refs.notificationDialog.show(notification.id)">
-                                        {{ $t("Edit") }}
-                                    </a>
                                 </AppSwitch>
+
+                                <a
+                                    href="#"
+                                    class="ui-monitor-form__inline-link"
+                                    @click.prevent="$refs.notificationDialog.show(notification.id)"
+                                >
+                                    {{ $t("Edit") }}
+                                </a>
 
                                 <AppBadge v-if="notification.isDefault == true" variant="accent">
                                     {{ $t("Default") }}
@@ -1906,7 +1911,7 @@
                                 <ActionSelect
                                     id="monitorGroupSelector"
                                     v-model="monitor.parent"
-                                    :action-aria-label="$t('openModalTo', 'setup a new monitor group')"
+                                    :action-aria-label="$t('openModalTo', ['setup a new monitor group'])"
                                     :options="parentMonitorOptionsList"
                                     :disabled="sortedGroupMonitorList.length === 0 && draftGroupName == null"
                                     :icon="'plus'"
@@ -1916,7 +1921,7 @@
 
                             <!-- Description -->
                             <div class="my-3">
-                                <AppInput v-model="monitor.description" type="text" :label="$t('Description')" />
+                                <AppTextarea v-model="monitor.description" :rows="2" :label="$t('Description')" />
                                 <div class="form-text">{{ $t("descriptionHelpText") }}</div>
                             </div>
 
@@ -1925,7 +1930,7 @@
                             </div>
                             <!-- WebSocket Authentication -->
                             <template v-if="monitor.type === 'websocket-upgrade'">
-                                <h2 class="mt-5 mb-2">{{ $t("Authentication") }}</h2>
+                                <h4 class="ui-monitor-form__subheading">{{ $t("Authentication") }}</h4>
 
                                 <!-- Auth Method -->
                                 <div class="my-3">
@@ -2077,7 +2082,7 @@
                                     monitor.type === 'json-query'
                                 "
                             >
-                                <h2 class="mt-5 mb-2">{{ $t("Proxy") }}</h2>
+                                <h4 class="ui-monitor-form__subheading">{{ $t("Proxy") }}</h4>
                                 <p v-if="$root.proxyList.length === 0">
                                     {{ $t("Not available, please setup.") }}
                                 </p>
@@ -2106,7 +2111,7 @@
 
                                     <label class="form-check-label" :for="`proxy-${proxy.id}`">
                                         {{ proxy.host }}:{{ proxy.port }} ({{ proxy.protocol }})
-                                        <a href="#" @click="$refs.proxyDialog.show(proxy.id)">{{ $t("Edit") }}</a>
+                                        <a href="#" class="ui-monitor-form__inline-link" @click.prevent="$refs.proxyDialog.show(proxy.id)">{{ $t("Edit") }}</a>
                                     </label>
 
                                     <AppBadge v-if="proxy.default === true" variant="accent">
@@ -2122,7 +2127,7 @@
                             <!-- Kafka SASL Options -->
                             <!-- Kafka Producer only -->
                             <template v-if="monitor.type === 'kafka-producer'">
-                                <h2 class="mt-5 mb-2">{{ $t("Kafka SASL Options") }}</h2>
+                                <h4 class="ui-monitor-form__subheading">{{ $t("Kafka SASL Options") }}</h4>
                                 <div class="my-3">
                                     <AppCombobox
                                         v-model="monitor.kafkaProducerSaslOptions.mechanism"
@@ -2200,7 +2205,7 @@
                                     monitor.type === 'json-query'
                                 "
                             >
-                                <h2 class="mt-5 mb-2">{{ $t("HTTP Options") }}</h2>
+                                <h4 class="ui-monitor-form__subheading">{{ $t("HTTP Options") }}</h4>
 
                                 <!-- Method -->
                                 <div class="my-3">
@@ -2229,6 +2234,7 @@
                                     <AppTextarea
                                         id="body"
                                         v-model="monitor.body"
+                                        :rows="5"
                                         :label="$t('Body')"
                                         :placeholder="bodyPlaceholder"
                                     />
@@ -2239,6 +2245,7 @@
                                     <AppTextarea
                                         id="headers"
                                         v-model="monitor.headers"
+                                        :rows="5"
                                         :label="$t('Headers')"
                                         :placeholder="headersPlaceholder"
                                     />
@@ -2410,7 +2417,7 @@
 
                             <!-- Globalping HTTP Options -->
                             <template v-if="monitor.type === 'globalping' && monitor.subtype === 'http'">
-                                <h2 class="mt-5 mb-2">{{ $t("HTTP Options") }}</h2>
+                                <h4 class="ui-monitor-form__subheading">{{ $t("HTTP Options") }}</h4>
 
                                 <!-- Method -->
                                 <div class="my-3">
@@ -2422,6 +2429,7 @@
                                     <AppTextarea
                                         id="headers"
                                         v-model="monitor.headers"
+                                        :rows="5"
                                         :label="$t('Headers')"
                                         :placeholder="headersPlaceholder"
                                     />
@@ -2541,7 +2549,7 @@
                                 </template>
 
                                 <!-- Response -->
-                                <h2 class="mt-5 mb-2">{{ $t("Response") }}</h2>
+                                <h4 class="ui-monitor-form__subheading">{{ $t("Response") }}</h4>
                                 <div class="my-3">
                                     <AppSelect
                                         v-model="monitor.responsecheck"
@@ -2640,7 +2648,7 @@
                             <!-- gRPC Options -->
                             <template v-if="monitor.type === 'grpc-keyword'">
                                 <!-- Proto service enable TLS -->
-                                <h2 class="mt-5 mb-2">{{ $t("GRPC Options") }}</h2>
+                                <h4 class="ui-monitor-form__subheading">{{ $t("GRPC Options") }}</h4>
                                 <div class="my-3">
                                     <AppCheckbox v-model="monitor.grpcEnableTls">
                                         {{ $t("Enable TLS") }}
@@ -2679,6 +2687,7 @@
                                     <AppTextarea
                                         id="protobuf"
                                         v-model="monitor.grpcProtobuf"
+                                        :rows="5"
                                         :label="$t('Proto Content')"
                                         :placeholder="protoBufDataPlaceholder"
                                     />
@@ -2689,6 +2698,7 @@
                                     <AppTextarea
                                         id="body"
                                         v-model="monitor.grpcBody"
+                                        :rows="5"
                                         :label="$t('Body')"
                                         :placeholder="bodyPlaceholder"
                                     />
@@ -2697,11 +2707,9 @@
                     </FormSection>
 
                     <div class="ui-monitor-form__bar">
-                        <router-link :to="cancelRoute">
-                            <AppButton variant="ghost" type="button">
-                                {{ $t("Cancel") }}
-                            </AppButton>
-                        </router-link>
+                        <AppButton variant="ghost" type="button" :to="cancelRoute">
+                            {{ $t("Cancel") }}
+                        </AppButton>
                         <AppButton
                             id="monitor-submit-btn"
                             variant="primary"
@@ -3223,9 +3231,10 @@ message HealthCheckResponse {
         },
 
         "monitor.interval"(value, oldValue) {
-            // Link interval and retryInterval if they are the same value.
-            if (this.monitor.retryInterval === oldValue) {
-                this.monitor.retryInterval = value;
+            const numeric = Number(value);
+            // Link interval and retryInterval if they are the same value and new value is valid.
+            if (Number.isFinite(numeric) && numeric >= this.minInterval && this.monitor.retryInterval === oldValue) {
+                this.monitor.retryInterval = numeric;
             }
             // Converting monitor.interval to human readable format.
             this.monitor.humanReadableInterval = timeDurationFormatter.secondsToHumanReadableFormat(value);
@@ -3849,6 +3858,11 @@ message HealthCheckResponse {
                 this.monitor.name = this.defaultFriendlyName;
             }
 
+            // If retries are disabled, the retry interval input is hidden; ensure it stays valid for backend validation.
+            if (!this.monitor.maxretries && (!Number.isFinite(Number(this.monitor.retryInterval)) || Number(this.monitor.retryInterval) < this.minInterval)) {
+                this.monitor.retryInterval = Math.max(Number(this.monitor.interval) || 60, this.minInterval);
+            }
+
             if (!this.isInputValid()) {
                 this.processing = false;
                 return;
@@ -4096,12 +4110,6 @@ message HealthCheckResponse {
 </script>
 
 <style scoped>
-.ui-edit-monitor h2 {
-    font-size: 1.0625rem;
-    font-weight: 600;
-    color: var(--text-primary);
-}
-
 .ui-edit-monitor h4 {
     font-size: 0.9375rem;
     font-weight: 600;
@@ -4147,11 +4155,35 @@ message HealthCheckResponse {
     display: flex;
     justify-content: flex-end;
     gap: var(--space-2);
-    margin: 0 calc(var(--space-4) * -1);
+    margin: var(--space-4) calc(var(--space-4) * -1) 0;
     padding: var(--space-3) var(--space-4);
     border-top: 1px solid var(--border-subtle);
     background-color: color-mix(in srgb, var(--surface-base) 92%, transparent);
     backdrop-filter: blur(6px);
+}
+
+.ui-monitor-form__subheading {
+    margin: 1.5rem 0 0.75rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.ui-monitor-form__switch-row {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    flex-wrap: wrap;
+}
+
+.ui-monitor-form__inline-link {
+    font-size: 0.8125rem;
+    color: var(--color-accent-400);
+    text-decoration: none;
+}
+
+.ui-monitor-form__inline-link:hover {
+    text-decoration: underline;
 }
 
 .ui-editmonitor__btn-group {

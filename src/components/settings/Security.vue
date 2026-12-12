@@ -1,7 +1,7 @@
 <template>
     <div class="ui-security">
-        <div v-if="settingsLoaded && !settings.disableAuth" class="ui-security__section">
-            <AppButton id="logout-btn" variant="danger" @click="$root.logout">
+        <div v-if="settingsLoaded && !settings.disableAuth" class="ui-security__account">
+            <AppButton id="logout-btn" variant="secondary" @click="$root.logout">
                 {{ $t("logoutCurrentUser", { username: $root.username }) }}
             </AppButton>
         </div>
@@ -80,7 +80,7 @@
                     <AppButton
                         v-if="!settings.disableAuth"
                         id="disableAuth-btn"
-                        variant="primary"
+                        variant="danger"
                         @click="confirmDisableAuth"
                     >
                         {{ $t("Disable Auth") }}
@@ -236,10 +236,14 @@ export default {
 }
 
 .ui-security__subheading {
-    font-size: 1.0625rem;
+    font-size: var(--text-size-section);
     font-weight: 600;
     color: var(--text-primary);
     margin: 0 0 1rem;
+}
+
+.ui-security__account {
+    margin-bottom: 1.5rem;
 }
 
 .ui-security__form {

@@ -198,10 +198,15 @@ class TimeDurationFormatter {
      * @returns {string} String converted to Days Mins Seconds Format
      */
     secondsToHumanReadableFormat(seconds) {
-        const days = Math.floor(seconds / 86400);
-        const hours = Math.floor((seconds % 86400) / 3600);
-        const minutes = Math.floor(((seconds % 86400) % 3600) / 60);
-        const secs = ((seconds % 86400) % 3600) % 60;
+        const numericSeconds = Number(seconds);
+        if (!Number.isFinite(numericSeconds) || numericSeconds < 0) {
+            return "";
+        }
+        const wholeSeconds = Math.floor(numericSeconds);
+        const days = Math.floor(wholeSeconds / 86400);
+        const hours = Math.floor((wholeSeconds % 86400) / 3600);
+        const minutes = Math.floor(((wholeSeconds % 86400) % 3600) / 60);
+        const secs = ((wholeSeconds % 86400) % 3600) % 60;
 
         if (this.durationFormatInstance !== undefined) {
             // use Intl.DurationFormat if available

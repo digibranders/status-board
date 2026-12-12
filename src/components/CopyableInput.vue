@@ -14,9 +14,14 @@
             <!-- A hidden textarea for copying text on non-https -->
             <textarea ref="hiddenTextarea" class="ui-copyable__hidden-textarea"></textarea>
 
-            <a class="ui-copyable__copy" @click="copyToClipboard(model)">
+            <button
+                type="button"
+                class="ui-copyable__copy"
+                :aria-label="$t('Copy to Clipboard')"
+                @click="copyToClipboard(model)"
+            >
                 <font-awesome-icon :icon="icon" />
-            </a>
+            </button>
         </template>
     </AppInput>
 </template>
@@ -143,11 +148,26 @@ export default {
 }
 
 .ui-copyable__copy {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: var(--radius-control);
     color: var(--text-tertiary);
     cursor: pointer;
+    transition: color 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .ui-copyable__copy:hover {
     color: var(--text-primary);
+}
+
+.ui-copyable__copy:focus-visible {
+    outline: 2px solid var(--color-accent-500);
+    outline-offset: 1px;
 }
 </style>

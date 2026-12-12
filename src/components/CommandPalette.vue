@@ -150,6 +150,15 @@ export default {
                 });
             }
 
+            items.push({
+                id: "toggle-theme",
+                group: this.$t("Settings"),
+                label: this.$t("Toggle theme"),
+                hint: this.$root.isDark ? this.$t("Light") : this.$t("Dark"),
+                icon: this.$root.isDark ? "sun" : "moon",
+                action: "toggleTheme",
+            });
+
             return items;
         },
 
@@ -238,6 +247,10 @@ export default {
          */
         run(item) {
             this.$emit("update:modelValue", false);
+            if (item.action === "toggleTheme") {
+                this.$root.userTheme = this.$root.isDark ? "light" : "dark";
+                return;
+            }
             this.$router.push(item.to);
         },
     },
@@ -293,6 +306,7 @@ export default {
     min-width: 0;
     border: 0;
     background: transparent;
+    font-family: var(--font-sans);
     font-size: var(--text-size-section);
     color: var(--text-primary);
 }

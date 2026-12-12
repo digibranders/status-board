@@ -50,7 +50,7 @@ export default {
         maxlength: [ String, Number ],
         rows: {
             type: [ String, Number ],
-            default: 3,
+            default: 4,
         },
     },
     emits: [ "update:modelValue" ],
@@ -73,22 +73,6 @@ export default {
 </script>
 
 <style scoped>
-.ui-field {
-    display: flex;
-    flex-direction: column;
-    gap: 0.375rem;
-}
-
-.ui-field__label {
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: var(--text-secondary);
-}
-
-.ui-field__required {
-    color: var(--color-down);
-}
-
 .ui-field__control--textarea {
     width: 100%;
     background-color: var(--surface-raised);
@@ -99,6 +83,7 @@ export default {
     font-size: 0.875rem;
     padding: 0.5rem 0.75rem;
     resize: vertical;
+    color-scheme: inherit;
     transition: border-color 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -119,15 +104,5 @@ export default {
 .ui-field__control--textarea:disabled {
     opacity: 0.5;
     cursor: not-allowed;
-}
-
-.ui-field__error {
-    font-size: 0.75rem;
-    color: var(--color-down);
-}
-
-.ui-field__help {
-    font-size: 0.75rem;
-    color: var(--text-tertiary);
 }
 </style>

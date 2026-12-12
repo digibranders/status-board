@@ -1,19 +1,27 @@
 <template>
     <div class="ui-docker">
-        <p v-if="$root.dockerHostList.length === 0">
-            {{ $t("Not available, please setup.") }}
-        </p>
+        <EmptyState
+            v-if="$root.dockerHostList.length === 0"
+            icon="cog"
+            :title="$t('Not available, please setup.')"
+        >
+            <AppButton variant="primary" type="button" @click="$refs.dockerHostDialog.show()">
+                {{ $t("Setup Docker Host") }}
+            </AppButton>
+        </EmptyState>
 
-        <AppCard v-if="$root.dockerHostList.length > 0" class="ui-docker__list">
-            <div v-for="(dockerHost, index) in $root.dockerHostList" :key="index" class="ui-docker__row">
-                <span>{{ dockerHost.name }}</span>
-                <a href="#" class="ui-docker__edit-link" @click="$refs.dockerHostDialog.show(dockerHost.id)">{{ $t("Edit") }}</a>
-            </div>
-        </AppCard>
+        <template v-else>
+            <AppCard class="ui-docker__list">
+                <div v-for="(dockerHost, index) in $root.dockerHostList" :key="index" class="ui-docker__row">
+                    <span>{{ dockerHost.name }}</span>
+                    <a href="#" class="ui-docker__edit-link" @click.prevent="$refs.dockerHostDialog.show(dockerHost.id)">{{ $t("Edit") }}</a>
+                </div>
+            </AppCard>
 
-        <AppButton variant="primary" type="button" @click="$refs.dockerHostDialog.show()">
-            {{ $t("Setup Docker Host") }}
-        </AppButton>
+            <AppButton variant="primary" type="button" @click="$refs.dockerHostDialog.show()">
+                {{ $t("Setup Docker Host") }}
+            </AppButton>
+        </template>
 
         <DockerHostDialog ref="dockerHostDialog" />
     </div>

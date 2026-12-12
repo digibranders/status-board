@@ -30,7 +30,7 @@
         </div>
 
         <div class="ui-incident__actions">
-            <AppButton variant="secondary" data-testid="post-incident-button" @click="$emit('post')">
+            <AppButton variant="primary" data-testid="post-incident-button" @click="$emit('post')">
                 <template #icon>
                     <font-awesome-icon icon="bullhorn" />
                 </template>

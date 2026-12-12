@@ -53,14 +53,12 @@
                         </template>
                         {{ $t("Resume") }}
                     </AppButton>
-                    <router-link :to="'/edit/' + monitor.id">
-                        <AppButton variant="secondary">
-                            <template #icon>
-                                <font-awesome-icon icon="edit" />
-                            </template>
-                            {{ $t("Edit") }}
-                        </AppButton>
-                    </router-link>
+                    <AppButton variant="secondary" :to="'/edit/' + monitor.id">
+                        <template #icon>
+                            <font-awesome-icon icon="edit" />
+                        </template>
+                        {{ $t("Edit") }}
+                    </AppButton>
                     <AppDropdownMenu align="end">
                         <template #trigger>
                             <span>
@@ -206,11 +204,6 @@
                 <div class="ui-detail__status-row">
                     <div class="ui-detail__hb">
                         <HeartbeatBar :monitor-id="monitor.id" />
-                        <span class="ui-detail__interval">
-                            {{ $t("checkEverySecond", [monitor.interval]) }} ({{
-                                secondsToHumanReadableFormat(monitor.interval)
-                            }})
-                        </span>
                     </div>
                     <AppBadge :variant="statusBadgeVariant" class="ui-detail__status-badge" data-testid="monitor-status">
                         {{ status.text }}
@@ -261,12 +254,23 @@
 
             <!-- Stats -->
             <div class="ui-detail__stats">
-                <StatTile :label="$t('Current state')" :tone="stateTone" :value="stateDuration" />
+                <StatTile
+                    :label="$t('Current state')"
+                    :tone="stateTone"
+                    :value="stateDuration"
+                    :hint="monitor.active ? status.text : $t('Paused')"
+                />
                 <StatTile :label="$t('Last checked')" :value="lastCheckedText" />
                 <StatTile v-if="monitor.type !== 'group'" :label="pingTitle()" :hint="'(' + $t('Current') + ')'">
-                    <a href="#" class="ui-detail__link" @click.prevent="showPingChartBox = !showPingChartBox">
+                    <a
+                        v-if="typeof ping === 'number'"
+                        href="#"
+                        class="ui-detail__link"
+                        @click.prevent="showPingChartBox = !showPingChartBox"
+                    >
                         <CountUp :value="ping" />
                     </a>
+                    <span v-else>{{ ping }}</span>
                 </StatTile>
                 <StatTile v-if="monitor.type !== 'group'" :label="pingTitle(true)" :hint="'(' + $t('hours', 24) + ')'">
                     <CountUp :value="avgPing" />
@@ -1232,13 +1236,6 @@ export default {
     min-width: 0;
 }
 
-.ui-detail__interval {
-    display: block;
-    margin-top: 0.5rem;
-    font-size: 0.8125rem;
-    color: var(--text-tertiary);
-}
-
 .ui-detail__status-badge {
     font-size: 0.875rem;
     padding: 0.375rem 1rem;
@@ -1268,9 +1265,13 @@ export default {
 
 .ui-detail__stats {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
     gap: 0.875rem;
     margin-top: var(--space-4);
+}
+
+.ui-detail__stats :deep(.ui-stat__value) {
+    white-space: nowrap;
 }
 
 .ui-detail__cert-warn {

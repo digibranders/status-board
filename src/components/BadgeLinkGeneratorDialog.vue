@@ -177,7 +177,7 @@
         </div>
 
         <template #footer>
-            <AppButton variant="danger" @click="isOpen = false">
+            <AppButton variant="secondary" @click="isOpen = false">
                 {{ $t("Close") }}
             </AppButton>
         </template>

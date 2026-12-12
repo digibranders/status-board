@@ -1,23 +1,34 @@
 <template>
     <div class="ui-remote-browsers">
         <div class="ui-remote-browsers__section">
-            <p v-if="$root.remoteBrowserList.length === 0">
-                {{ $t("Not available, please setup.") }}
-            </p>
+            <EmptyState
+                v-if="$root.remoteBrowserList.length === 0"
+                icon="desktop"
+                :title="$t('Not available, please setup.')"
+            >
+                <AppButton variant="primary" type="button" @click="$refs.remoteBrowserDialog.show()">
+                    <template #icon>
+                        <font-awesome-icon icon="plus" />
+                    </template>
+                    {{ $t("Add Remote Browser") }}
+                </AppButton>
+            </EmptyState>
 
-            <AppCard v-if="$root.remoteBrowserList.length > 0" class="ui-remote-browsers__list">
-                <div v-for="(remoteBrowser, index) in $root.remoteBrowserList" :key="index" class="ui-remote-browsers__row">
-                    <span>{{ remoteBrowser.name }}</span>
-                    <a href="#" class="ui-remote-browsers__edit-link" @click="$refs.remoteBrowserDialog.show(remoteBrowser.id)">{{ $t("Edit") }}</a>
-                </div>
-            </AppCard>
+            <template v-else>
+                <AppCard class="ui-remote-browsers__list">
+                    <div v-for="(remoteBrowser, index) in $root.remoteBrowserList" :key="index" class="ui-remote-browsers__row">
+                        <span>{{ remoteBrowser.name }}</span>
+                        <a href="#" class="ui-remote-browsers__edit-link" @click.prevent="$refs.remoteBrowserDialog.show(remoteBrowser.id)">{{ $t("Edit") }}</a>
+                    </div>
+                </AppCard>
 
-            <AppButton variant="primary" type="button" @click="$refs.remoteBrowserDialog.show()">
-                <template #icon>
-                    <font-awesome-icon icon="plus" />
-                </template>
-                {{ $t("Add Remote Browser") }}
-            </AppButton>
+                <AppButton variant="primary" type="button" @click="$refs.remoteBrowserDialog.show()">
+                    <template #icon>
+                        <font-awesome-icon icon="plus" />
+                    </template>
+                    {{ $t("Add Remote Browser") }}
+                </AppButton>
+            </template>
         </div>
 
         <div class="ui-remote-browsers__section ui-remote-browsers__section--bordered">
@@ -70,7 +81,7 @@ export default {
 }
 
 .ui-remote-browsers__subheading {
-    font-size: 1.0625rem;
+    font-size: var(--text-size-section);
     font-weight: 600;
     color: var(--text-primary);
     margin: 0 0 0.75rem;

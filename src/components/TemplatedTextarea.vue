@@ -98,13 +98,14 @@ export default {
     width: 100%;
     min-height: 150px;
     background-color: var(--surface-raised);
-    border: 1px solid var(--border-default);
+    border: 1px solid var(--border-strong);
     border-radius: var(--radius-control);
     color: var(--text-primary);
     font-family: var(--font-sans);
     font-size: 0.875rem;
     padding: 0.5rem 0.75rem;
     resize: vertical;
+    color-scheme: inherit;
     transition: border-color 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 

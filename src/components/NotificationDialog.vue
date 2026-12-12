@@ -1,10 +1,10 @@
 <template>
-    <form @submit.prevent="submit">
-        <AppDialog v-model="isOpen" size="md">
-            <template #title>
-                {{ $t("Setup Notification") }}
-            </template>
+    <AppDialog v-model="isOpen" size="md">
+        <template #title>
+            {{ $t("Setup Notification") }}
+        </template>
 
+        <form id="notification-dialog-form" @submit.prevent="submit">
             <div class="ui-notif__quick" role="group" :aria-label="$t('Popular services')">
                 <button
                     v-for="pick in quickPicks"
@@ -66,25 +66,26 @@
                     {{ $t("Apply on all existing monitors") }}
                 </AppSwitch>
             </div>
+        </form>
 
-            <template #footer>
-                <AppButton
-                    v-if="id"
-                    variant="danger"
-                    :disabled="processing"
-                    @click="deleteConfirm"
-                >
-                    {{ $t("Delete") }}
-                </AppButton>
-                <AppButton variant="secondary" :disabled="processing" @click="test">
-                    {{ $t("Test") }}
-                </AppButton>
-                <AppButton type="submit" variant="primary" :loading="processing" :disabled="processing">
-                    {{ $t("Save") }}
-                </AppButton>
-            </template>
-        </AppDialog>
-    </form>
+        <template #footer>
+            <AppButton
+                v-if="id"
+                type="button"
+                variant="danger"
+                :disabled="processing"
+                @click="deleteConfirm"
+            >
+                {{ $t("Delete") }}
+            </AppButton>
+            <AppButton type="button" variant="secondary" :disabled="processing" @click="test">
+                {{ $t("Test") }}
+            </AppButton>
+            <AppButton type="submit" form="notification-dialog-form" variant="primary" :loading="processing" :disabled="processing">
+                {{ $t("Save") }}
+            </AppButton>
+        </template>
+    </AppDialog>
 
     <Confirm
         ref="confirmDelete"
@@ -176,8 +177,6 @@ export default {
                 max: this.$t("maxMessenger"),
                 fluxer: "Fluxer",
                 GoogleChat: "Google Chat (Google Workspace)",
-                gorush: "Gorush",
-                gotify: "Gotify",
                 GrafanaOncall: "Grafana Oncall",
                 HaloPSA: "Halo PSA",
                 HeiiOnCall: "Heii On-Call",

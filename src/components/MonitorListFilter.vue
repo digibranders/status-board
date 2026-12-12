@@ -7,10 +7,9 @@
             />
             <span
                 v-else-if="!filterState.status?.length && filterState.active?.length === 1"
-                class="badge status-pill"
-                :class="filterState.active[0] ? 'running' : 'paused'"
+                class="ui-filter-pill"
             >
-                <font-awesome-icon :icon="filterState.active[0] ? 'play' : 'pause'" class="icon-small" />
+                <font-awesome-icon :icon="filterState.active[0] ? 'play' : 'pause'" class="ui-filter-pill__icon" />
                 {{ filterState.active[0] ? $t("Running") : $t("filterActivePaused") }}
             </span>
             <span v-else>
@@ -19,12 +18,12 @@
         </template>
         <template #dropdown>
             <li>
-                <div class="dropdown-item" tabindex="0" @click.stop="toggleStatusFilter(1)">
-                    <div class="d-flex align-items-center justify-content-between">
+                <div class="ui-filter-item" tabindex="0" @click.stop="toggleStatusFilter(1)">
+                    <div class="ui-filter-row">
                         <Status :status="1" />
-                        <span class="ps-3">
+                        <span class="ui-filter-count">
                             {{ $root.stats.up }}
-                            <span v-if="filterState.status?.includes(1)" class="px-1 filter-active">
+                            <span v-if="filterState.status?.includes(1)" class="ui-filter-check">
                                 <font-awesome-icon icon="check" />
                             </span>
                         </span>
@@ -32,12 +31,12 @@
                 </div>
             </li>
             <li>
-                <div class="dropdown-item" tabindex="0" @click.stop="toggleStatusFilter(0)">
-                    <div class="d-flex align-items-center justify-content-between">
+                <div class="ui-filter-item" tabindex="0" @click.stop="toggleStatusFilter(0)">
+                    <div class="ui-filter-row">
                         <Status :status="0" />
-                        <span class="ps-3">
+                        <span class="ui-filter-count">
                             {{ $root.stats.down }}
-                            <span v-if="filterState.status?.includes(0)" class="px-1 filter-active">
+                            <span v-if="filterState.status?.includes(0)" class="ui-filter-check">
                                 <font-awesome-icon icon="check" />
                             </span>
                         </span>
@@ -45,12 +44,12 @@
                 </div>
             </li>
             <li>
-                <div class="dropdown-item" tabindex="0" @click.stop="toggleStatusFilter(2)">
-                    <div class="d-flex align-items-center justify-content-between">
+                <div class="ui-filter-item" tabindex="0" @click.stop="toggleStatusFilter(2)">
+                    <div class="ui-filter-row">
                         <Status :status="2" />
-                        <span class="ps-3">
+                        <span class="ui-filter-count">
                             {{ $root.stats.pending }}
-                            <span v-if="filterState.status?.includes(2)" class="px-1 filter-active">
+                            <span v-if="filterState.status?.includes(2)" class="ui-filter-check">
                                 <font-awesome-icon icon="check" />
                             </span>
                         </span>
@@ -58,12 +57,12 @@
                 </div>
             </li>
             <li>
-                <div class="dropdown-item" tabindex="0" @click.stop="toggleStatusFilter(3)">
-                    <div class="d-flex align-items-center justify-content-between">
+                <div class="ui-filter-item" tabindex="0" @click.stop="toggleStatusFilter(3)">
+                    <div class="ui-filter-row">
                         <Status :status="3" />
-                        <span class="ps-3">
+                        <span class="ui-filter-count">
                             {{ $root.stats.maintenance }}
-                            <span v-if="filterState.status?.includes(3)" class="px-1 filter-active">
+                            <span v-if="filterState.status?.includes(3)" class="ui-filter-check">
                                 <font-awesome-icon icon="check" />
                             </span>
                         </span>
@@ -71,18 +70,18 @@
                 </div>
             </li>
             <li>
-                <hr class="dropdown-divider" />
+                <hr class="ui-filter-divider" />
             </li>
             <li>
-                <div class="dropdown-item" tabindex="0" @click.stop="toggleActiveFilter(true)">
-                    <div class="d-flex align-items-center justify-content-between">
-                        <span class="badge status-pill running">
-                            <font-awesome-icon icon="play" class="icon-small" />
+                <div class="ui-filter-item" tabindex="0" @click.stop="toggleActiveFilter(true)">
+                    <div class="ui-filter-row">
+                        <span class="ui-filter-pill">
+                            <font-awesome-icon icon="play" class="ui-filter-pill__icon" />
                             {{ $t("Running") }}
                         </span>
-                        <span class="ps-3">
+                        <span class="ui-filter-count">
                             {{ $root.stats.active }}
-                            <span v-if="filterState.active?.includes(true)" class="px-1 filter-active">
+                            <span v-if="filterState.active?.includes(true)" class="ui-filter-check">
                                 <font-awesome-icon icon="check" />
                             </span>
                         </span>
@@ -90,15 +89,15 @@
                 </div>
             </li>
             <li>
-                <div class="dropdown-item" tabindex="0" @click.stop="toggleActiveFilter(false)">
-                    <div class="d-flex align-items-center justify-content-between">
-                        <span class="badge status-pill paused">
-                            <font-awesome-icon icon="pause" class="icon-small" />
+                <div class="ui-filter-item" tabindex="0" @click.stop="toggleActiveFilter(false)">
+                    <div class="ui-filter-row">
+                        <span class="ui-filter-pill">
+                            <font-awesome-icon icon="pause" class="ui-filter-pill__icon" />
                             {{ $t("filterActivePaused") }}
                         </span>
-                        <span class="ps-3">
+                        <span class="ui-filter-count">
                             {{ $root.stats.pause }}
-                            <span v-if="filterState.active?.includes(false)" class="px-1 filter-active">
+                            <span v-if="filterState.active?.includes(false)" class="ui-filter-check">
                                 <font-awesome-icon icon="check" />
                             </span>
                         </span>
@@ -121,18 +120,18 @@
             </span>
         </template>
         <template #dropdown>
-            <li class="list-unstyled m-0 p-0">
+            <li class="ui-filter-list-reset">
                 <div class="tags-dropdown-scroll">
-                    <ul class="list-unstyled m-0 p-0">
+                    <ul class="ui-filter-list">
                         <li v-for="tag in tagsList" :key="tag.id">
-                            <div class="dropdown-item" tabindex="0" @click.stop="toggleTagFilter(tag)">
-                                <div class="d-flex align-items-center justify-content-between">
+                            <div class="ui-filter-item" tabindex="0" @click.stop="toggleTagFilter(tag)">
+                                <div class="ui-filter-row">
                                     <span class="tag-name-wrapper" :title="tag.name">
                                         <Tag :item="tag" :size="'sm'" :scrollable="true" :constrained="true" />
                                     </span>
-                                    <span class="ps-3">
+                                    <span class="ui-filter-count">
                                         {{ getTaggedMonitorCount(tag) }}
-                                        <span v-if="filterState.tags?.includes(tag.id)" class="px-1 filter-active">
+                                        <span v-if="filterState.tags?.includes(tag.id)" class="ui-filter-check">
                                             <font-awesome-icon icon="check" />
                                         </span>
                                     </span>
@@ -140,7 +139,7 @@
                             </div>
                         </li>
                         <li v-if="tagsList.length === 0">
-                            <div class="dropdown-item disabled px-3">
+                            <div class="ui-filter-empty">
                                 {{ $t("No tags found.") }}
                             </div>
                         </li>
@@ -280,32 +279,76 @@ export default {
 };
 </script>
 
-<style lang="scss" scoped>
-.dropdown-item {
+<style scoped>
+.ui-filter-item {
+    display: block;
+    padding: 0.4375rem 0.625rem;
+    border-radius: calc(var(--radius-control) - 2px);
+    color: var(--text-primary);
+    font-size: 0.8125rem;
     cursor: pointer;
+    user-select: none;
 }
 
-.dropdown-divider {
-    margin: 0.5rem 0;
-    border-top: 1px solid var(--border-default);
+.ui-filter-item:hover,
+.ui-filter-item:focus-visible {
+    background-color: var(--surface-hover);
+    outline: none;
 }
 
-.status-pill {
-    min-width: 64px;
-    display: inline-block;
-    text-align: center;
+.ui-filter-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
 
-    &.running,
-    &.paused {
-        background-color: transparent !important;
-        border: 1px solid var(--border-default);
-        color: var(--text-primary);
+.ui-filter-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+}
 
-        .icon-small {
-            font-size: 0.75em;
-            margin-right: 4px;
-        }
-    }
+.ui-filter-check {
+    color: var(--color-accent-400);
+    font-size: 0.75rem;
+}
+
+.ui-filter-divider {
+    margin: 0.375rem 0;
+    border: 0;
+    border-top: 1px solid var(--border-subtle);
+}
+
+.ui-filter-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    border: 1px solid var(--border-default);
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+.ui-filter-pill__icon {
+    font-size: 0.6875rem;
+}
+
+.ui-filter-list-reset,
+.ui-filter-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.ui-filter-empty {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.8125rem;
+    color: var(--text-tertiary);
 }
 
 .tags-dropdown-scroll {

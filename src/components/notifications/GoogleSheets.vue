@@ -25,11 +25,11 @@
 
     <ToggleSection :heading="$t('Google Apps Script Code')">
         <div class="ui-notif__field">
-            <textarea
+            <AppTextarea
                 readonly
-                class="ui-notif__textarea"
-                rows="15"
-                :value="scriptCode"
+                rows="12"
+                :model-value="scriptCode"
+                class="ui-notif__mono"
             />
             <AppButton variant="secondary" size="sm" type="button" class="ui-notif__copy-btn" @click="copyScript">
                 {{ $t("Copy to Clipboard") }}
@@ -77,12 +77,12 @@ export default {
         },
     },
     methods: {
-        copyScript() {
+        async copyScript() {
             try {
-                navigator.clipboard.writeText(GOOGLE_APPS_SCRIPT_CODE);
-                alert(this.$t("Copied to clipboard!"));
+                await navigator.clipboard.writeText(GOOGLE_APPS_SCRIPT_CODE);
+                this.$root.toastSuccess(this.$t("Copied to clipboard!"));
             } catch (error) {
-                alert(this.$t("Failed to copy to clipboard"));
+                this.$root.toastError(this.$t("Failed to copy to clipboard"));
             }
         },
     },
@@ -115,22 +115,9 @@ export default {
     line-height: 1.8;
 }
 
-.ui-notif__textarea {
-    width: 100%;
-    background-color: var(--surface-raised);
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-control);
-    color: var(--text-primary);
+.ui-notif__mono :deep(.ui-field__control--textarea) {
     font-family: var(--font-mono);
     font-size: 0.75rem;
-    padding: 0.5rem 0.75rem;
-    resize: vertical;
-}
-
-.ui-notif__textarea:focus {
-    outline: none;
-    border-color: var(--color-accent-500);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-500) 20%, transparent);
 }
 
 .ui-notif__copy-btn {

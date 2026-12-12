@@ -42,7 +42,7 @@
         </div>
 
         <template #footer>
-            <AppButton variant="danger" data-testid="monitor-settings-close" @click="isOpen = false">
+            <AppButton variant="secondary" data-testid="monitor-settings-close" @click="isOpen = false">
                 {{ $t("Close") }}
             </AppButton>
         </template>

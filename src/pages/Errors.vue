@@ -4,15 +4,11 @@
             <PageHeader :title="$t('Issues')">
                 <template #meta>{{ loading ? "" : $t("errorsSummary", { count: issues.length }) }}</template>
                 <template #actions>
-                    <router-link to="/errors/projects">
-                        <AppButton variant="secondary">{{ $t("Projects") }}</AppButton>
-                    </router-link>
-                    <router-link to="/errors/projects/new">
-                        <AppButton variant="primary">
-                            <template #icon><font-awesome-icon icon="plus" /></template>
-                            {{ $t("Create project") }}
-                        </AppButton>
-                    </router-link>
+                    <AppButton variant="secondary" to="/errors/projects">{{ $t("Projects") }}</AppButton>
+                    <AppButton v-if="projects.length > 0" variant="primary" to="/errors/projects/new">
+                        <template #icon><font-awesome-icon icon="plus" /></template>
+                        {{ $t("Create project") }}
+                    </AppButton>
                 </template>
             </PageHeader>
 
@@ -54,9 +50,7 @@
                     :title="$t('No error projects yet')"
                     :description="$t('noErrorProjectsText')"
                 >
-                    <router-link to="/errors/projects/new">
-                        <AppButton variant="primary">{{ $t("Create project") }}</AppButton>
-                    </router-link>
+                    <AppButton variant="primary" to="/errors/projects/new">{{ $t("Create project") }}</AppButton>
                 </EmptyState>
 
                 <EmptyState

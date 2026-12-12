@@ -112,10 +112,20 @@ export default {
 
 .ui-pfields__choice {
     display: flex;
+    align-items: flex-start;
     gap: var(--space-3);
     padding: 0.75rem;
     border: 1px solid var(--border-default);
     border-radius: var(--radius-control);
+    cursor: pointer;
+}
+
+.ui-pfields__choice input[type="radio"] {
+    width: 1rem;
+    height: 1rem;
+    margin-top: 0.2rem;
+    flex-shrink: 0;
+    accent-color: var(--color-accent-500);
     cursor: pointer;
 }
 

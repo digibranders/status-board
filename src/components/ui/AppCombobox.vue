@@ -236,10 +236,8 @@ export default {
 </script>
 
 <style>
-.ui-field { display: flex; flex-direction: column; gap: 0.375rem; }
-.ui-field__label { font-size: 0.8125rem; font-weight: 500; color: var(--text-secondary); }
-
 .ui-combobox__tags {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -272,21 +270,21 @@ export default {
 .ui-combobox__inline-root { flex: 1; min-width: 6rem; display: inline-flex; }
 
 .ui-combobox__inline-wrap {
-    position: relative;
+    position: static;
 }
 
 .ui-combobox__list {
     position: absolute;
     top: calc(100% + 0.375rem);
     left: 0;
+    right: 0;
     display: flex;
     flex-direction: column;
     gap: 0.125rem;
     max-height: 16rem;
     overflow-y: auto;
-    width: max-content;
-    min-width: 12rem;
-    max-width: 20rem;
+    width: auto;
+    max-width: 100%;
     background-color: var(--surface-overlay);
     border: 1px solid var(--border-overlay);
     border-radius: var(--radius-panel);
@@ -331,8 +329,8 @@ export default {
     border-radius: var(--radius-panel);
     padding: 0.25rem;
     width: max-content;
-    min-width: min(12rem, var(--reka-combobox-trigger-width));
-    max-width: 20rem;
+    min-width: var(--reka-combobox-trigger-width);
+    max-width: max(22rem, var(--reka-combobox-trigger-width));
     max-height: 20rem;
     overflow-y: auto;
     z-index: 75;

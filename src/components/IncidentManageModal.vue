@@ -17,15 +17,14 @@
             </div>
 
             <div class="ui-incident__field">
-                <label for="incident-content" class="ui-incident__label">{{ $t("Content") }}</label>
-                <textarea
+                <AppTextarea
                     id="incident-content"
                     v-model="form.content"
-                    class="ui-incident__textarea"
+                    :label="$t('Content')"
                     rows="4"
                     :placeholder="$t('Incident description')"
                     required
-                ></textarea>
+                />
             </div>
 
             <div class="ui-incident__field">
@@ -182,32 +181,6 @@ export default {
 <style scoped>
 .ui-incident__field {
     margin-bottom: 1rem;
-}
-
-.ui-incident__label {
-    display: block;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: var(--text-secondary);
-    margin-bottom: 0.375rem;
-}
-
-.ui-incident__textarea {
-    width: 100%;
-    background-color: var(--surface-raised);
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-control);
-    color: var(--text-primary);
-    font-family: var(--font-sans);
-    font-size: 0.875rem;
-    padding: 0.5rem 0.75rem;
-    resize: vertical;
-}
-
-.ui-incident__textarea:focus {
-    outline: none;
-    border-color: var(--color-accent-500);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-500) 20%, transparent);
 }
 
 .ui-incident__help {

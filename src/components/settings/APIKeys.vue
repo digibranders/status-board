@@ -4,7 +4,7 @@
             {{ $t("apiKeysDisabledMsg") }}
         </div>
         <div v-else>
-            <div class="ui-apikeys__add-btn">
+            <div v-if="Object.keys(keyList).length > 0" class="ui-apikeys__add-btn">
                 <AppButton variant="primary" type="button" @click="$refs.apiKeyDialog.show()">
                     <template #icon>
                         <font-awesome-icon icon="plus" />
@@ -14,26 +14,32 @@
             </div>
 
             <div>
-                <span
+                <EmptyState
                     v-if="Object.keys(keyList).length === 0"
-                    class="ui-apikeys__empty"
+                    icon="cog"
+                    :title="$t('No API Keys')"
                 >
-                    {{ $t("No API Keys") }}
-                </span>
+                    <AppButton variant="primary" type="button" @click="$refs.apiKeyDialog.show()">
+                        <template #icon>
+                            <font-awesome-icon icon="plus" />
+                        </template>
+                        {{ $t("Add API Key") }}
+                    </AppButton>
+                </EmptyState>
 
                 <AppCard v-for="(item, index) in keyList" :key="index" class="ui-apikeys__item" :class="`ui-apikeys__item--${item.status}`">
                     <div class="ui-apikeys__row">
                         <div class="ui-apikeys__left">
-                            <div class="ui-apikeys__circle"></div>
+                            <StatusDot :state="item.status === 'active' ? 'up' : item.status === 'inactive' ? 'down' : 'unknown'" />
                             <div class="ui-apikeys__info">
                                 <div class="ui-apikeys__title">{{ item.name }}</div>
-                                <div class="ui-apikeys__status">
-                                    {{ $t("apiKey-" + item.status) }}
-                                </div>
-                                <div class="ui-apikeys__date">{{ $t("createdAt", { date: item.createdDate }) }}</div>
-                                <div class="ui-apikeys__date">
-                                    {{ $t("Expires") }}:
-                                    {{ item.expires || $t("Never") }}
+                                <div class="ui-apikeys__meta">
+                                    <span class="ui-apikeys__status">{{ $t("apiKey-" + item.status) }}</span>
+                                    <span class="ui-apikeys__date">{{ $t("createdAt", { date: item.createdDate }) }}</span>
+                                    <span class="ui-apikeys__date">
+                                        {{ $t("Expires") }}:
+                                        {{ item.expires || $t("Never") }}
+                                    </span>
                                 </div>
                             </div>
                         </div>
@@ -176,14 +182,6 @@ export default {
     padding: 1.25rem 0;
 }
 
-.ui-apikeys__empty {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: 1rem 0;
-    color: var(--text-secondary);
-}
-
 .ui-apikeys__item {
     margin-bottom: 0.5rem;
 }
@@ -202,50 +200,31 @@ export default {
     gap: 0.75rem;
 }
 
-.ui-apikeys__circle {
-    width: 1.5625rem;
-    height: 1.5625rem;
-    border-radius: 999px;
-    flex-shrink: 0;
-    background-color: var(--text-tertiary);
-}
-
-.ui-apikeys__item--active .ui-apikeys__circle {
-    background-color: var(--color-up);
-}
-
-.ui-apikeys__item--inactive .ui-apikeys__circle {
-    background-color: var(--color-down);
-}
-
 .ui-apikeys__item--expired .ui-apikeys__left {
-    opacity: 0.4;
-}
-
-.ui-apikeys__item--expired .ui-apikeys__circle {
-    background-color: var(--text-tertiary);
+    opacity: 0.5;
 }
 
 .ui-apikeys__title {
-    font-weight: 700;
-    font-size: 1.125rem;
+    font-weight: 600;
+    font-size: 1rem;
     color: var(--text-primary);
+    margin-bottom: 0.25rem;
+}
+
+.ui-apikeys__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.75rem;
+    font-size: 0.8125rem;
 }
 
 .ui-apikeys__status {
-    font-size: 0.8125rem;
     color: var(--text-secondary);
 }
 
 .ui-apikeys__date {
-    margin-top: 0.3125rem;
-    display: block;
-    font-size: 0.8125rem;
     color: var(--text-tertiary);
-    background-color: var(--surface-hover);
-    border-radius: 20px;
-    padding: 0 0.625rem;
-    width: fit-content;
 }
 
 .ui-apikeys__buttons {

@@ -1,5 +1,5 @@
 <template>
-    <div class="ui-mlist" :style="boxStyle">
+    <div class="ui-mlist">
         <div class="ui-mlist__header">
             <!-- Line 1: Checkbox + Status + Tags + Search Bar -->
             <div class="ui-mlist__filter-row">
@@ -19,9 +19,15 @@
 
                 <div class="ui-mlist__search">
                     <font-awesome-icon icon="search" class="ui-mlist__search-icon" />
-                    <a v-if="searchText != ''" class="ui-mlist__clear-search" @click="clearSearchText">
+                    <button
+                        v-if="searchText != ''"
+                        type="button"
+                        class="ui-mlist__clear-search"
+                        :aria-label="$t('Clear')"
+                        @click="clearSearchText"
+                    >
                         <font-awesome-icon icon="times" />
-                    </a>
+                    </button>
                     <form @submit.prevent>
                         <input
                             v-model="searchText"
@@ -146,24 +152,6 @@ export default {
         };
     },
     computed: {
-        /**
-         * Improve the sticky appearance of the list by increasing its
-         * height as user scrolls down.
-         * Not used on mobile.
-         * @returns {object} Style for monitor list
-         */
-        boxStyle() {
-            if (window.innerWidth > 550) {
-                return {
-                    height: `calc(100vh - 160px + ${this.windowTop}px)`,
-                };
-            } else {
-                return {
-                    height: "calc(100vh - 160px)",
-                };
-            }
-        },
-
         /**
          * Returns a sorted list of monitors based on the applied filters and search text.
          * @returns {Array} The sorted list of monitors.
@@ -591,7 +579,8 @@ export default {
 
 <style scoped>
 .ui-mlist {
-    height: calc(100vh - 8.5rem);
+    height: auto;
+    max-height: calc(100vh - 8.5rem);
     position: sticky;
     top: 0.625rem;
     display: flex;
@@ -659,7 +648,16 @@ export default {
 
 .ui-mlist__clear-search {
     position: absolute;
-    right: 0.625rem;
+    right: 0.375rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: var(--radius-control);
     color: var(--text-tertiary);
     cursor: pointer;
     font-size: 0.75rem;
@@ -668,6 +666,11 @@ export default {
 
 .ui-mlist__clear-search:hover {
     color: var(--text-primary);
+}
+
+.ui-mlist__clear-search:focus-visible {
+    outline: 2px solid var(--color-accent-500);
+    outline-offset: 1px;
 }
 
 .ui-mlist__selection-row {
@@ -693,14 +696,25 @@ export default {
 
 .ui-mlist__empty {
     text-align: center;
-    margin-top: 0.75rem;
+    padding: 0.75rem 0.5rem;
     font-size: 0.875rem;
     color: var(--text-secondary);
+}
+
+.ui-mlist__empty :deep(a) {
+    color: var(--color-accent-400);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.ui-mlist__empty :deep(a:hover) {
+    text-decoration: underline;
 }
 
 @media (max-width: 770px) {
     .ui-mlist {
         height: auto;
+        max-height: none;
         position: static;
     }
 }

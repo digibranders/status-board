@@ -174,10 +174,13 @@
         </nav>
 
         <AppButton
-            v-if="numActiveToasts != 0"
+            v-if="numActiveToasts >= 2"
             variant="secondary"
+            size="sm"
             icon-only
             class="ui-clear-toasts"
+            :aria-label="$t('Clear all notifications')"
+            :title="$t('Clear all notifications')"
             @click="clearToasts"
         >
             <template #icon>
@@ -235,16 +238,15 @@ export default {
 
         this.toastContainer = document.querySelector(".bottom-right.toast-container");
 
-        this.toastContainerObserver = new MutationObserver((mutations) => {
-            for (const mutation of mutations) {
-                if (mutation.type === "childList") {
-                    this.numActiveToasts = mutation.target.children.length;
-                }
+        this.toastContainerObserver = new MutationObserver(() => {
+            if (this.toastContainer != null) {
+                this.numActiveToasts = this.toastContainer.querySelectorAll(".Vue-Toastification__toast").length;
             }
         });
 
         if (this.toastContainer != null) {
-            this.toastContainerObserver.observe(this.toastContainer, { childList: true });
+            this.numActiveToasts = this.toastContainer.querySelectorAll(".Vue-Toastification__toast").length;
+            this.toastContainerObserver.observe(this.toastContainer, { childList: true, subtree: true });
         }
     },
 
@@ -633,7 +635,7 @@ export default {
 .ui-clear-toasts {
     position: fixed;
     right: 1.25rem;
-    bottom: 1.25rem;
+    bottom: 2rem;
     z-index: 100;
 }
 </style>

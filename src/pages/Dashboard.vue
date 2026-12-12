@@ -1,14 +1,12 @@
 <template>
     <div class="ui-dashboard" :class="{ 'ui-dashboard--mobile': $root.isMobile }">
         <div v-if="!$root.isMobile && showMonitorSidebar" class="ui-dashboard__sidebar">
-            <router-link to="/add" class="ui-dashboard__add-link">
-                <AppButton variant="primary">
-                    <template #icon>
-                        <font-awesome-icon icon="plus" />
-                    </template>
-                    {{ $t("Add New Monitor") }}
-                </AppButton>
-            </router-link>
+            <AppButton variant="primary" to="/add" class="ui-dashboard__add-btn">
+                <template #icon>
+                    <font-awesome-icon icon="plus" />
+                </template>
+                {{ $t("Add New Monitor") }}
+            </AppButton>
             <MonitorList :scrollbar="true" />
         </div>
 
@@ -65,13 +63,9 @@ export default {
     top: 1.75rem;
 }
 
-.ui-dashboard__add-link {
-    display: block;
-    margin-bottom: 0.875rem;
-}
-
-.ui-dashboard__add-link :deep(.ui-btn) {
+.ui-dashboard__add-btn {
     width: 100%;
+    margin-bottom: 0.875rem;
 }
 
 .ui-dashboard__content {

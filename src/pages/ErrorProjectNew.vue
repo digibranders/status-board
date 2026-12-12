@@ -106,7 +106,7 @@ export default {
 
 <style scoped>
 .ui-enew {
-    max-width: 52rem;
+    max-width: 62rem;
 }
 
 .ui-enew__form {

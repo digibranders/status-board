@@ -228,11 +228,19 @@
             <!-- Logo & Title -->
             <h1 class="mb-4 title-flex">
                 <!-- Logo -->
-                <span class="logo-wrapper" @click="showImageCropUploadMethod">
+                <span
+                    class="logo-wrapper"
+                    :role="editMode ? 'button' : undefined"
+                    :tabindex="editMode ? 0 : undefined"
+                    :aria-label="editMode ? $t('Upload logo') : undefined"
+                    @click="showImageCropUploadMethod"
+                    @keydown.enter.prevent="showImageCropUploadMethod"
+                >
                     <button
                         v-if="editMode"
                         type="button"
                         class="ui-icon-btn small-reset-btn reset-top-left"
+                        :aria-label="$t('Reset to default')"
                         @click.stop="resetToDefaultImage"
                     >
                         <font-awesome-icon icon="times" class="text-danger" />
@@ -269,14 +277,12 @@
                         {{ $t("Edit Status Page") }}
                     </AppButton>
 
-                    <a href="/manage-status-page">
-                        <AppButton variant="secondary">
-                            <template #icon>
-                                <font-awesome-icon icon="tachometer-alt" />
-                            </template>
-                            {{ $t("Go to Dashboard") }}
-                        </AppButton>
-                    </a>
+                    <AppButton variant="secondary" to="/manage-status-page">
+                        <template #icon>
+                            <font-awesome-icon icon="tachometer-alt" />
+                        </template>
+                        {{ $t("Go to Dashboard") }}
+                    </AppButton>
                 </div>
 
                 <div v-else>
@@ -436,7 +442,7 @@
             <!-- eslint-disable vue/no-v-html-->
             <div
                 v-if="!enableEditMode"
-                class="alert-heading p-2"
+                class="ui-status-page__rich-text"
                 data-testid="description"
                 v-html="descriptionHTML"
             ></div>
@@ -541,13 +547,13 @@
                     tag="div"
                     :contenteditable="enableEditMode"
                     :noNL="false"
-                    class="alert-heading p-2"
+                    class="ui-status-page__rich-text"
                     data-testid="custom-footer-editable"
                 />
                 <!-- eslint-disable vue/no-v-html-->
                 <div
                     v-if="!enableEditMode"
-                    class="alert-heading p-2"
+                    class="ui-status-page__rich-text"
                     data-testid="footer-text"
                     v-html="footerHTML"
                 ></div>
@@ -1124,26 +1130,37 @@ export default {
         },
 
         /**
+         * Refresh the status page countdown text.
+         * @returns {boolean} True if countdown is still running
+         */
+        refreshUpdateCountdownText() {
+            // rounding here as otherwise we sometimes skip numbers in cases of time drift
+            const countdown = dayjs.duration(
+                Math.round(
+                    this.lastUpdateTime.add(Math.max(5, this.config.autoRefreshInterval), "seconds").diff(dayjs()) /
+                        1000
+                ),
+                "seconds"
+            );
+
+            if (countdown.as("seconds") < 0) {
+                return false;
+            }
+            this.updateCountdownText = countdown.format("mm:ss");
+            return true;
+        },
+
+        /**
          * Setup timer to display countdown to refresh
          * @returns {void}
          */
         updateUpdateTimer() {
             clearInterval(this.updateCountdown);
+            this.refreshUpdateCountdownText();
 
             this.updateCountdown = setInterval(() => {
-                // rounding here as otherwise we sometimes skip numbers in cases of time drift
-                const countdown = dayjs.duration(
-                    Math.round(
-                        this.lastUpdateTime.add(Math.max(5, this.config.autoRefreshInterval), "seconds").diff(dayjs()) /
-                            1000
-                    ),
-                    "seconds"
-                );
-
-                if (countdown.as("seconds") < 0) {
+                if (!this.refreshUpdateCountdownText()) {
                     clearInterval(this.updateCountdown);
-                } else {
-                    this.updateCountdownText = countdown.format("mm:ss");
                 }
             }, 1000);
         },
@@ -1572,6 +1589,13 @@ export default {
     margin: 0 0 0.375rem;
     font-size: var(--text-size-section);
     font-weight: 600;
+}
+
+.ui-status-page__rich-text {
+    padding: 0.5rem;
+    font-size: var(--text-size-body);
+    line-height: 1.6;
+    color: var(--text-secondary);
 }
 
 .ui-sb-group {

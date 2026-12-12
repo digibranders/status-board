@@ -2,7 +2,7 @@
     <div>
         <header class="ui-404__header">
             <router-link :to="$root.isMobile ? '/dashboard' : '/'" class="ui-404__brand">
-                <object class="ui-404__brand-icon" width="40" height="40" data="/icon.svg" />
+                <img class="ui-404__brand-icon" width="40" height="40" src="/icon.svg" alt="" />
                 <span class="ui-404__brand-title">Status Board</span>
             </router-link>
         </header>
@@ -45,11 +45,9 @@
                         </template>
                         {{ $t("Go back") }}
                     </AppButton>
-                    <router-link to="/dashboard">
-                        <AppButton variant="primary">
-                            {{ $t("Go to Dashboard") }}
-                        </AppButton>
-                    </router-link>
+                    <AppButton variant="primary" to="/dashboard">
+                        {{ $t("Go to Dashboard") }}
+                    </AppButton>
                 </div>
             </div>
         </transition>

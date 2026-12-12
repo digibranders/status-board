@@ -158,7 +158,7 @@ export default {
 
 .ui-login__remember {
     display: flex;
-    justify-content: center;
+    justify-content: flex-start;
 }
 
 .ui-login__submit {

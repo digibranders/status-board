@@ -1,11 +1,13 @@
 <template>
     <transition name="slide-fade" appear>
         <div>
-            <h1 class="ui-add-status-page__title">
-                {{ $t("Add New Status Page") }}
-            </h1>
+            <PageHeader :title="$t('Add New Status Page')">
+                <template #breadcrumb>
+                    <router-link to="/manage-status-page">{{ $t("Status Pages") }}</router-link>
+                </template>
+            </PageHeader>
 
-            <form @submit.prevent="submit">
+            <form class="ui-add-status-page__form" @submit.prevent="submit">
                 <AppCard>
                     <div class="ui-add-status-page__field">
                         <AppInput
@@ -106,11 +108,8 @@ export default {
 </script>
 
 <style scoped>
-.ui-add-status-page__title {
-    margin: 0 0 1rem;
-    font-size: 1.375rem;
-    font-weight: 600;
-    color: var(--text-primary);
+.ui-add-status-page__form {
+    max-width: 42rem;
 }
 
 .ui-add-status-page__field {
@@ -130,9 +129,11 @@ export default {
 .ui-add-status-page__help ul {
     margin: 0;
     padding-left: 1.25rem;
+    line-height: 1.75;
 }
 
 .ui-add-status-page__help mark {
+    margin: 0 0.125rem;
     padding: 0.0625rem 0.375rem;
     font-family: var(--font-mono);
     font-size: 0.75rem;
@@ -147,10 +148,12 @@ export default {
 }
 
 .ui-add-status-page__submit {
+    display: flex;
+    justify-content: flex-end;
     margin-top: 0.5rem;
 }
 
 .ui-add-status-page__submit-btn {
-    width: 100%;
+    min-width: 7rem;
 }
 </style>

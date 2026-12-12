@@ -18,12 +18,12 @@
 
                         <!-- Description -->
                         <div class="ui-edit-maintenance__field">
-                            <label for="description" class="ui-edit-maintenance__label">{{ $t("Description") }}</label>
-                            <textarea
+                            <AppTextarea
                                 id="description"
                                 v-model="maintenance.description"
-                                class="ui-edit-maintenance__textarea"
-                            ></textarea>
+                                :label="$t('Description')"
+                                :rows="4"
+                            />
                             <div class="ui-edit-maintenance__help">
                                 {{ $t("markdownSupported") }}
                             </div>
@@ -54,7 +54,9 @@
 
                         <!-- Status pages to display maintenance info on -->
                         <h2 class="ui-edit-maintenance__subtitle">{{ $t("Status Pages") }}</h2>
-                        {{ $t("affectedStatusPages") }}
+                        <div class="ui-edit-maintenance__help ui-edit-maintenance__help--inline">
+                            {{ $t("affectedStatusPages") }}
+                        </div>
 
                         <div class="ui-edit-maintenance__field">
                             <!-- Show on all pages -->
@@ -358,6 +360,9 @@
                     </FormSection>
 
                     <div class="ui-edit-maintenance__bottom-bar">
+                        <AppButton variant="ghost" type="button" to="/maintenance">
+                            {{ $t("Cancel") }}
+                        </AppButton>
                         <AppButton id="monitor-submit-btn" variant="primary" type="submit" :disabled="processing" :loading="processing">
                             {{ $t("Save") }}
                         </AppButton>
@@ -876,30 +881,17 @@ export default {
     margin-bottom: 0.5rem;
 }
 
-.ui-edit-maintenance__textarea {
-    width: 100%;
-    min-height: 150px;
-    background-color: var(--surface-raised);
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-control);
-    color: var(--text-primary);
-    font-family: var(--font-sans);
-    font-size: 0.875rem;
-    padding: 0.5rem 0.75rem;
-    resize: vertical;
-}
-
-.ui-edit-maintenance__textarea:focus {
-    outline: none;
-    border-color: var(--color-accent-500);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-500) 20%, transparent);
-}
-
-.ui-edit-maintenance__weekday-picker,
-.ui-edit-maintenance__day-picker {
+.ui-edit-maintenance__weekday-picker {
     display: flex;
     gap: 0.625rem;
     flex-wrap: wrap;
+}
+
+.ui-edit-maintenance__day-picker {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(2.25rem, 1fr));
+    gap: 0.5rem 0.625rem;
+    max-width: 24rem;
 }
 
 .ui-edit-maintenance__picker-col {
@@ -945,10 +937,11 @@ export default {
     z-index: 10;
     display: flex;
     justify-content: flex-end;
-    margin: 0 calc(var(--space-4) * -1);
+    gap: var(--space-2);
+    margin: var(--space-4) calc(var(--space-4) * -1) 0;
     padding: var(--space-3) var(--space-4);
     border-top: 1px solid var(--border-subtle);
-    background-color: color-mix(in srgb, var(--surface-overlay) 92%, transparent);
-    backdrop-filter: blur(4px);
+    background-color: color-mix(in srgb, var(--surface-base) 92%, transparent);
+    backdrop-filter: blur(6px);
 }
 </style>
