@@ -4,9 +4,7 @@
             <Skeleton v-if="loading" height="14rem" />
 
             <EmptyState v-else-if="!issue" icon="search" :title="$t('Issue not found')">
-                <router-link to="/errors">
-                    <AppButton variant="secondary">{{ $t("Back to errors") }}</AppButton>
-                </router-link>
+                <AppButton variant="secondary" to="/errors">{{ $t("Back to errors") }}</AppButton>
             </EmptyState>
 
             <template v-else>

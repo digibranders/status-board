@@ -140,12 +140,12 @@
                         v-model="settings.chromeExecutable"
                         :label="$t('chromeExecutable')"
                         :placeholder="$t('chromeExecutableAutoDetect')"
-                        :help="$t('chromeExecutableDescription')"
                     />
                     <AppButton variant="secondary" type="button" @click="testChrome">
                         {{ $t("Test") }}
                     </AppButton>
                 </div>
+                <div class="ui-general__help">{{ $t("chromeExecutableDescription") }}</div>
             </div>
 
             <h3 class="ui-general__group-title">{{ $t("Integrations") }}</h3>

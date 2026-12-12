@@ -1,27 +1,36 @@
 <template>
     <div class="ui-notif">
         <div class="ui-notif__section">
-            <p v-if="$root.notificationList.length === 0">
-                {{ $t("Not available, please setup.") }}
-            </p>
-            <p v-else>
-                {{ $t("notificationDescription") }}
-            </p>
+            <EmptyState
+                v-if="$root.notificationList.length === 0"
+                icon="bell"
+                :title="$t('Not available, please setup.')"
+                :description="$t('notificationDescription')"
+            >
+                <AppButton variant="primary" type="button" @click="$refs.notificationDialog.show()">
+                    {{ $t("Setup Notification") }}
+                </AppButton>
+            </EmptyState>
+            <template v-else>
+                <p>
+                    {{ $t("notificationDescription") }}
+                </p>
 
-            <AppCard v-if="$root.notificationList.length > 0" class="ui-notif__list">
-                <div
-                    v-for="(notification, index) in $root.notificationList"
-                    :key="index"
-                    class="ui-notif__list-row"
-                >
-                    <span>{{ notification.name }}</span>
-                    <a href="#" class="ui-notif__edit-link" @click="$refs.notificationDialog.show(notification.id)">{{ $t("Edit") }}</a>
-                </div>
-            </AppCard>
+                <AppCard class="ui-notif__list">
+                    <div
+                        v-for="(notification, index) in $root.notificationList"
+                        :key="index"
+                        class="ui-notif__list-row"
+                    >
+                        <span>{{ notification.name }}</span>
+                        <a href="#" class="ui-notif__edit-link" @click.prevent="$refs.notificationDialog.show(notification.id)">{{ $t("Edit") }}</a>
+                    </div>
+                </AppCard>
 
-            <AppButton variant="primary" type="button" @click="$refs.notificationDialog.show()">
-                {{ $t("Setup Notification") }}
-            </AppButton>
+                <AppButton variant="primary" type="button" @click="$refs.notificationDialog.show()">
+                    {{ $t("Setup Notification") }}
+                </AppButton>
+            </template>
         </div>
 
         <div class="ui-notif__section ui-notif__section--bordered">
@@ -290,7 +299,7 @@ export default {
 }
 
 .ui-notif__subheading {
-    font-size: 1.0625rem;
+    font-size: var(--text-size-section);
     font-weight: 600;
     color: var(--text-primary);
     margin: 0 0 0.75rem;

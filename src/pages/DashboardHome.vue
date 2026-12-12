@@ -16,14 +16,12 @@
                     :title="$t('Monitor your first site')"
                     :description="$t('monitorFirstSiteText')"
                 >
-                    <router-link to="/add">
-                        <AppButton variant="primary">
-                            <template #icon>
-                                <font-awesome-icon icon="plus" />
-                            </template>
-                            {{ $t("Add New Monitor") }}
-                        </AppButton>
-                    </router-link>
+                    <AppButton variant="primary" to="/add">
+                        <template #icon>
+                            <font-awesome-icon icon="plus" />
+                        </template>
+                        {{ $t("Add New Monitor") }}
+                    </AppButton>
                 </EmptyState>
             </AppCard>
 
@@ -140,7 +138,7 @@
                         </table>
                     </div>
 
-                    <div class="ui-home__pagination">
+                    <div v-if="importantHeartBeatListLength > perPage" class="ui-home__pagination">
                         <pagination
                             v-model="page"
                             :records="importantHeartBeatListLength"
@@ -686,6 +684,17 @@ export default {
 
 .ui-home__name-col {
     min-width: 10rem;
+}
+
+.ui-home__table td :deep(a) {
+    color: var(--text-primary);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.ui-home__table td :deep(a:hover) {
+    color: var(--color-accent-400);
+    text-decoration: underline;
 }
 
 .ui-home__msg {

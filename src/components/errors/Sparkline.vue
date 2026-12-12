@@ -1,7 +1,7 @@
 <template>
     <svg
         class="ui-spark"
-        :viewBox="`0 0 ${points.length * 4} 24`"
+        :viewBox="`0 0 ${Math.max(1, points.length) * 4} 24`"
         preserveAspectRatio="none"
         role="img"
         :aria-label="label"
@@ -48,7 +48,7 @@ export default {
 .ui-spark {
     display: block;
     width: 100%;
-    height: 1.75rem;
+    height: 2rem;
     fill: var(--color-accent-400);
 }
 

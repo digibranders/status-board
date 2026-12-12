@@ -7,7 +7,7 @@ export default {
             styleElapsedTime: localStorage.styleElapsedTime,
             statusPageTheme: "light",
             forceStatusPageTheme: false,
-            path: "",
+            path: typeof window !== "undefined" ? window.location.pathname : "",
         };
     },
 
@@ -41,8 +41,8 @@ export default {
                 return this.statusPageTheme;
             }
 
-            // Entry no need dark
-            if (this.path === "") {
+            // Entry root redirects immediately; avoid forcing light on app routes before router settles
+            if (this.path === "/") {
                 return "light";
             }
 
@@ -85,11 +85,6 @@ export default {
 
         userHeartbeatBar(to, from) {
             localStorage.heartbeatBarTheme = to;
-        },
-
-        heartbeatBarTheme(to, from) {
-            document.body.classList.remove(from);
-            document.body.classList.add(this.heartbeatBarTheme);
         },
     },
 

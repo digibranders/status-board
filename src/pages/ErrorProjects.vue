@@ -6,12 +6,10 @@
                     <router-link to="/errors">{{ $t("Errors") }}</router-link>
                 </template>
                 <template #actions>
-                    <router-link to="/errors/projects/new">
-                        <AppButton variant="primary">
-                            <template #icon><font-awesome-icon icon="plus" /></template>
-                            {{ $t("Create project") }}
-                        </AppButton>
-                    </router-link>
+                    <AppButton variant="primary" to="/errors/projects/new">
+                        <template #icon><font-awesome-icon icon="plus" /></template>
+                        {{ $t("Create project") }}
+                    </AppButton>
                 </template>
             </PageHeader>
 
@@ -63,11 +61,13 @@
                                 {{ $t("errorLastEvent", { time: ago(project.lastSeen) }) }}
                             </span>
                             <span v-else>{{ $t("errorNoEventYet") }}</span>
-                            <router-link :to="`/errors/projects/${project.id}/setup`">
-                                <AppButton size="sm" :variant="project.lastSeen ? 'ghost' : 'primary'">
-                                    {{ project.lastSeen ? $t("Setup guide") : $t("Finish setup") }}
-                                </AppButton>
-                            </router-link>
+                            <AppButton
+                                size="sm"
+                                :variant="project.lastSeen ? 'ghost' : 'primary'"
+                                :to="`/errors/projects/${project.id}/setup`"
+                            >
+                                {{ project.lastSeen ? $t("Setup guide") : $t("Finish setup") }}
+                            </AppButton>
                         </footer>
                     </article>
                 </div>

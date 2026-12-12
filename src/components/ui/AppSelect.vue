@@ -12,12 +12,33 @@
                         <font-awesome-icon icon="chevron-up" />
                     </SelectScrollUpButton>
                     <SelectViewport class="ui-select__viewport">
-                        <template v-for="opt in normalizedOptions" :key="opt.value">
-                            <div v-if="opt.group" class="ui-select__group-label">
-                                {{ opt.group }}
-                            </div>
-                            <SelectItem :value="opt.value" :data-value="opt.value" class="ui-select__item" :disabled="opt.disabled">
-                                <SelectItemText>{{ opt.label }}</SelectItemText>
+                        <template v-for="(entry, idx) in groupedEntries" :key="entry.key ?? idx">
+                            <SelectGroup v-if="entry.group">
+                                <SelectLabel class="ui-select__group-label">
+                                    {{ entry.group }}
+                                </SelectLabel>
+                                <SelectItem
+                                    v-for="opt in entry.options"
+                                    :key="opt.value"
+                                    :value="opt.value"
+                                    :data-value="opt.value"
+                                    class="ui-select__item"
+                                    :disabled="opt.disabled"
+                                >
+                                    <SelectItemText>{{ opt.label }}</SelectItemText>
+                                    <SelectItemIndicator class="ui-select__indicator">
+                                        <font-awesome-icon icon="check" />
+                                    </SelectItemIndicator>
+                                </SelectItem>
+                            </SelectGroup>
+                            <SelectItem
+                                v-else
+                                :value="entry.value"
+                                :data-value="entry.value"
+                                class="ui-select__item"
+                                :disabled="entry.disabled"
+                            >
+                                <SelectItemText>{{ entry.label }}</SelectItemText>
                                 <SelectItemIndicator class="ui-select__indicator">
                                     <font-awesome-icon icon="check" />
                                 </SelectItemIndicator>
@@ -37,7 +58,7 @@
 import forwardAttrs from "./forward-attrs";
 import {
     SelectRoot, SelectTrigger, SelectValue, SelectPortal, SelectContent,
-    SelectViewport, SelectItem, SelectItemText, SelectItemIndicator,
+    SelectViewport, SelectGroup, SelectLabel, SelectItem, SelectItemText, SelectItemIndicator,
     SelectScrollUpButton, SelectScrollDownButton,
 } from "reka-ui";
 
@@ -50,7 +71,7 @@ export default {
     name: "AppSelect",
     components: {
         SelectRoot, SelectTrigger, SelectValue, SelectPortal, SelectContent,
-        SelectViewport, SelectItem, SelectItemText, SelectItemIndicator,
+        SelectViewport, SelectGroup, SelectLabel, SelectItem, SelectItemText, SelectItemIndicator,
         SelectScrollUpButton, SelectScrollDownButton,
     },
     mixins: [ forwardAttrs ],
@@ -72,19 +93,21 @@ export default {
     },
     emits: [ "update:modelValue" ],
     computed: {
-        normalizedOptions() {
+        groupedEntries() {
             const out = [];
             for (const opt of this.options) {
                 if (opt && typeof opt === "object" && "options" in opt) {
-                    out.push({ group: opt.group, header: true, value: `__group_${opt.group}`, label: opt.group, disabled: true });
-                    for (const sub of opt.options) {
-                        out.push(this.normalizeOne(sub));
-                    }
+                    out.push({
+                        key: `__group_${opt.group}`,
+                        group: opt.group,
+                        options: opt.options.map((sub) => this.normalizeOne(sub)),
+                    });
                 } else {
-                    out.push(this.normalizeOne(opt));
+                    const norm = this.normalizeOne(opt);
+                    out.push({ key: norm.value, ...norm });
                 }
             }
-            return out.filter((o) => !o.header);
+            return out;
         },
     },
     methods: {
@@ -99,18 +122,6 @@ export default {
 </script>
 
 <style>
-.ui-field {
-    display: flex;
-    flex-direction: column;
-    gap: 0.375rem;
-}
-
-.ui-field__label {
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: var(--text-secondary);
-}
-
 .ui-select__trigger {
     display: flex;
     align-items: center;

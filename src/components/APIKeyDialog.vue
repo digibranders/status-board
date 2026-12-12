@@ -1,10 +1,10 @@
 <template>
-    <form @submit.prevent="submit">
-        <AppDialog v-model="isAddOpen" size="sm">
-            <template #title>
-                {{ $t("Add API Key") }}
-            </template>
+    <AppDialog v-model="isAddOpen" size="sm">
+        <template #title>
+            {{ $t("Add API Key") }}
+        </template>
 
+        <form id="api-key-dialog-form" @submit.prevent="submit">
             <!-- Name -->
             <AppInput id="name" v-model="key.name" type="text" :label="$t('Name')" required />
 
@@ -29,29 +29,29 @@
                     </AppCheckbox>
                 </div>
             </div>
+        </form>
 
-            <template #footer>
-                <AppButton id="monitor-submit-btn" variant="primary" :loading="processing" :disabled="processing" type="submit">
-                    {{ $t("Generate") }}
-                </AppButton>
-            </template>
-        </AppDialog>
+        <template #footer>
+            <AppButton id="monitor-submit-btn" form="api-key-dialog-form" variant="primary" :loading="processing" :disabled="processing" type="submit">
+                {{ $t("Generate") }}
+            </AppButton>
+        </template>
+    </AppDialog>
 
-        <AppDialog v-model="isKeyOpen" size="sm">
-            <template #title>
-                {{ $t("Key Added") }}
-            </template>
+    <AppDialog v-model="isKeyOpen" size="sm">
+        <template #title>
+            {{ $t("Key Added") }}
+        </template>
 
-            <p>{{ $t("apiKeyAddedMsg") }}</p>
-            <CopyableInput v-model="clearKey" disabled="disabled" />
+        <p>{{ $t("apiKeyAddedMsg") }}</p>
+        <CopyableInput v-model="clearKey" disabled="disabled" />
 
-            <template #footer>
-                <AppButton variant="primary" @click="isKeyOpen = false">
-                    {{ $t("Continue") }}
-                </AppButton>
-            </template>
-        </AppDialog>
-    </form>
+        <template #footer>
+            <AppButton variant="primary" @click="isKeyOpen = false">
+                {{ $t("Continue") }}
+            </AppButton>
+        </template>
+    </AppDialog>
 </template>
 
 <script lang="ts">

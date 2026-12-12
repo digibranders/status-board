@@ -150,9 +150,11 @@ export default {
                         mode: "nearest",
                         intersect: false,
                         padding: 10,
-                        backgroundColor: this.$root.theme === "light" ? "rgba(212,232,222,1.0)" : "rgba(32,42,38,1.0)",
-                        bodyColor: this.$root.theme === "light" ? "rgba(12,12,18,1.0)" : "rgba(220,220,220,1.0)",
-                        titleColor: this.$root.theme === "light" ? "rgba(12,12,18,1.0)" : "rgba(220,220,220,1.0)",
+                        borderWidth: 1,
+                        borderColor: this.$root.theme === "light" ? "rgba(228, 228, 231, 1)" : "rgba(44, 44, 52, 1)",
+                        backgroundColor: this.$root.theme === "light" ? "rgba(255, 255, 255, 0.96)" : "rgba(24, 24, 29, 0.96)",
+                        bodyColor: this.$root.theme === "light" ? "#18181b" : "#f4f4f5",
+                        titleColor: this.$root.theme === "light" ? "#18181b" : "#f4f4f5",
                         // No longer rely solely on datasetIndex === 0; we want to hide tooltips only for the bars
                         filter: function (tooltipItem) {
                             const ds = tooltipItem?.chart?.data?.datasets?.[tooltipItem.datasetIndex];

@@ -1,5 +1,30 @@
 <template>
+    <router-link
+        v-if="to"
+        :to="to"
+        class="ui-btn"
+        :class="[`ui-btn--${variant}`, `ui-btn--${size}`, { 'ui-btn--icon-only': iconOnly, 'is-disabled': disabled || loading }]"
+        :aria-disabled="disabled || loading ? 'true' : undefined"
+        :tabindex="disabled || loading ? -1 : undefined"
+    >
+        <font-awesome-icon v-if="loading" icon="spinner" class="ui-btn__spinner" />
+        <slot v-else name="icon" />
+        <span v-if="$slots.default" class="ui-btn__label"><slot /></span>
+    </router-link>
+    <a
+        v-else-if="href"
+        :href="disabled || loading ? undefined : href"
+        class="ui-btn"
+        :class="[`ui-btn--${variant}`, `ui-btn--${size}`, { 'ui-btn--icon-only': iconOnly, 'is-disabled': disabled || loading }]"
+        :aria-disabled="disabled || loading ? 'true' : undefined"
+        :tabindex="disabled || loading ? -1 : undefined"
+    >
+        <font-awesome-icon v-if="loading" icon="spinner" class="ui-btn__spinner" />
+        <slot v-else name="icon" />
+        <span v-if="$slots.default" class="ui-btn__label"><slot /></span>
+    </a>
     <button
+        v-else
         :type="type"
         :disabled="disabled || loading"
         class="ui-btn"
@@ -30,6 +55,8 @@ export default {
         disabled: Boolean,
         loading: Boolean,
         iconOnly: Boolean,
+        to: [ String, Object ],
+        href: String,
     },
 };
 </script>
@@ -42,6 +69,7 @@ export default {
     gap: 0.5rem;
     font-family: var(--font-sans);
     font-weight: 500;
+    text-decoration: none;
     border-radius: var(--radius-control);
     border: 1px solid transparent;
     cursor: pointer;
@@ -52,11 +80,12 @@ export default {
     white-space: nowrap;
 }
 
-.ui-btn:active:not(:disabled) {
+.ui-btn:active:not(:disabled):not(.is-disabled) {
     transform: scale(0.98);
 }
 
-.ui-btn:disabled {
+.ui-btn:disabled,
+.ui-btn.is-disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
@@ -76,12 +105,12 @@ export default {
 
 /* Variants */
 .ui-btn--primary {
-    background-color: var(--color-accent-500);
+    background-color: var(--color-accent-600);
     color: white;
 }
 
-.ui-btn--primary:hover:not(:disabled) {
-    background-color: var(--color-accent-600);
+.ui-btn--primary:hover:not(:disabled):not(.is-disabled) {
+    background-color: var(--color-accent-700);
 }
 
 .ui-btn--secondary {
@@ -90,7 +119,7 @@ export default {
     color: var(--text-primary);
 }
 
-.ui-btn--secondary:hover:not(:disabled) {
+.ui-btn--secondary:hover:not(:disabled):not(.is-disabled) {
     background-color: var(--surface-hover);
     border-color: var(--border-strong);
 }
@@ -100,7 +129,7 @@ export default {
     color: var(--text-secondary);
 }
 
-.ui-btn--ghost:hover:not(:disabled) {
+.ui-btn--ghost:hover:not(:disabled):not(.is-disabled) {
     background-color: var(--surface-hover);
     color: var(--text-primary);
 }
@@ -111,7 +140,7 @@ export default {
     color: var(--color-down);
 }
 
-.ui-btn--danger:hover:not(:disabled) {
+.ui-btn--danger:hover:not(:disabled):not(.is-disabled) {
     background-color: color-mix(in srgb, var(--color-down) 12%, transparent);
     border-color: var(--color-down);
 }

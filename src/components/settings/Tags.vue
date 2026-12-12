@@ -1,6 +1,6 @@
 <template>
     <div class="ui-tags">
-        <div class="ui-tags__add">
+        <div v-if="tagsList.length > 0" class="ui-tags__add">
             <AppButton variant="primary" @click.stop="addTag">
                 <template #icon>
                     <font-awesome-icon icon="plus" />
@@ -9,7 +9,20 @@
             </AppButton>
         </div>
 
-        <AppCard class="ui-tags__list">
+        <EmptyState
+            v-if="tagsList.length === 0"
+            icon="cog"
+            :title="$t('No tags found.')"
+        >
+            <AppButton variant="primary" @click.stop="addTag">
+                <template #icon>
+                    <font-awesome-icon icon="plus" />
+                </template>
+                {{ $t("Add New Tag") }}
+            </AppButton>
+        </EmptyState>
+
+        <AppCard v-else class="ui-tags__list">
             <div
                 v-for="(tag, index) in tagsList"
                 :key="tag.id"

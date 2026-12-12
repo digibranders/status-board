@@ -11,9 +11,7 @@
                         <span>{{ $t("Project settings") }}</span>
                     </template>
                     <template #actions>
-                        <router-link :to="`/errors/projects/${project.id}/setup`">
-                            <AppButton variant="secondary">{{ $t("Setup guide") }}</AppButton>
-                        </router-link>
+                        <AppButton variant="secondary" :to="`/errors/projects/${project.id}/setup`">{{ $t("Setup guide") }}</AppButton>
                     </template>
                 </PageHeader>
 
@@ -150,7 +148,7 @@ export default {
 
 <style scoped>
 .ui-eset {
-    max-width: 52rem;
+    max-width: 62rem;
 }
 
 .ui-eset__section {

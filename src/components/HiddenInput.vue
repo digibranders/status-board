@@ -12,12 +12,24 @@
         :readonly="readonly"
     >
         <template #suffix>
-            <a v-if="visibility == 'password'" class="ui-hidden-input__toggle" @click="showInput()">
+            <button
+                v-if="visibility == 'password'"
+                type="button"
+                class="ui-hidden-input__toggle"
+                :aria-label="$t('Show')"
+                @click="showInput()"
+            >
                 <font-awesome-icon icon="eye" />
-            </a>
-            <a v-if="visibility == 'text'" class="ui-hidden-input__toggle" @click="hideInput()">
+            </button>
+            <button
+                v-if="visibility == 'text'"
+                type="button"
+                class="ui-hidden-input__toggle"
+                :aria-label="$t('Hide')"
+                @click="hideInput()"
+            >
                 <font-awesome-icon icon="eye-slash" />
-            </a>
+            </button>
         </template>
     </AppInput>
 </template>
@@ -102,11 +114,26 @@ export default {
 
 <style scoped>
 .ui-hidden-input__toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: var(--radius-control);
     color: var(--text-tertiary);
     cursor: pointer;
+    transition: color 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .ui-hidden-input__toggle:hover {
     color: var(--text-primary);
+}
+
+.ui-hidden-input__toggle:focus-visible {
+    outline: 2px solid var(--color-accent-500);
+    outline-offset: 1px;
 }
 </style>

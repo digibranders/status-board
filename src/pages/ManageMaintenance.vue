@@ -2,15 +2,13 @@
     <transition name="slide-fade" appear>
         <div>
             <PageHeader :title="$t('Maintenance')" :subtitle="$t('maintenanceSubtitle')">
-                <template #actions>
-                    <router-link to="/add-maintenance">
-                        <AppButton variant="primary">
-                            <template #icon>
-                                <font-awesome-icon icon="plus" />
-                            </template>
-                            {{ $t("Schedule Maintenance") }}
-                        </AppButton>
-                    </router-link>
+                <template v-if="Object.keys(sortedMaintenanceList).length > 0" #actions>
+                    <AppButton variant="primary" to="/add-maintenance">
+                        <template #icon>
+                            <font-awesome-icon icon="plus" />
+                        </template>
+                        {{ $t("Schedule Maintenance") }}
+                    </AppButton>
                 </template>
             </PageHeader>
 
@@ -21,19 +19,17 @@
                     :title="$t('No Maintenance')"
                     :description="$t('maintenanceEmptyText')"
                 >
-                    <router-link to="/add-maintenance">
-                        <AppButton variant="primary">
-                            <template #icon>
-                                <font-awesome-icon icon="plus" />
-                            </template>
-                            {{ $t("Schedule Maintenance") }}
-                        </AppButton>
-                    </router-link>
+                    <AppButton variant="primary" to="/add-maintenance">
+                        <template #icon>
+                            <font-awesome-icon icon="plus" />
+                        </template>
+                        {{ $t("Schedule Maintenance") }}
+                    </AppButton>
                 </EmptyState>
 
                 <div v-for="(item, index) in sortedMaintenanceList" :key="index" class="ui-maintenance__item" :class="item.status">
                     <div class="ui-maintenance__left">
-                        <div class="ui-maintenance__circle"></div>
+                        <StatusDot :state="maintenanceDotState(item.status)" />
                         <div class="ui-maintenance__info">
                             <div class="ui-maintenance__item-title">{{ item.title }}</div>
                             <AppBadge
@@ -82,23 +78,29 @@
                             {{ $t("Resume") }}
                         </AppButton>
 
-                        <router-link :to="'/maintenance/clone/' + item.id" :aria-label="$t('ariaCloneMaintenance')">
-                            <AppButton variant="secondary" size="sm">
-                                <template #icon>
-                                    <font-awesome-icon icon="clone" />
-                                </template>
-                                {{ $t("Clone") }}
-                            </AppButton>
-                        </router-link>
+                        <AppButton
+                            variant="secondary"
+                            size="sm"
+                            :to="'/maintenance/clone/' + item.id"
+                            :aria-label="$t('ariaCloneMaintenance')"
+                        >
+                            <template #icon>
+                                <font-awesome-icon icon="clone" />
+                            </template>
+                            {{ $t("Clone") }}
+                        </AppButton>
 
-                        <router-link :to="'/maintenance/edit/' + item.id" :aria-label="$t('ariaEditMaintenance')">
-                            <AppButton variant="secondary" size="sm">
-                                <template #icon>
-                                    <font-awesome-icon icon="edit" />
-                                </template>
-                                {{ $t("Edit") }}
-                            </AppButton>
-                        </router-link>
+                        <AppButton
+                            variant="secondary"
+                            size="sm"
+                            :to="'/maintenance/edit/' + item.id"
+                            :aria-label="$t('ariaEditMaintenance')"
+                        >
+                            <template #icon>
+                                <font-awesome-icon icon="edit" />
+                            </template>
+                            {{ $t("Edit") }}
+                        </AppButton>
 
                         <AppButton
                             variant="danger"
@@ -168,7 +170,7 @@ export default {
                 if (this.statusOrderList[m1.status] === this.statusOrderList[m2.status]) {
                     return m1.title.localeCompare(m2.title);
                 } else {
-                    return this.statusOrderList[m1.status] < this.statusOrderList[m2.status];
+                    return this.statusOrderList[m2.status] - this.statusOrderList[m1.status];
                 }
             });
 
@@ -177,6 +179,19 @@ export default {
     },
     mounted() {},
     methods: {
+        /**
+         * Map maintenance status to StatusDot state.
+         * @param {string} status Maintenance status
+         * @returns {string} StatusDot state
+         */
+        maintenanceDotState(status) {
+            return {
+                "under-maintenance": "maintenance",
+                scheduled: "pending",
+                inactive: "down",
+            }[status] || "unknown";
+        },
+
         /**
          * Get the correct URL for the icon
          * @param {string} icon Path for icon
@@ -274,25 +289,8 @@ export default {
     background-color: color-mix(in srgb, var(--color-maintenance) 28%, transparent);
 }
 
-.ui-maintenance__item.under-maintenance .ui-maintenance__circle {
-    background-color: var(--color-maintenance);
-}
-
-.ui-maintenance__item.scheduled .ui-maintenance__circle {
-    background-color: var(--color-accent-500);
-}
-
-.ui-maintenance__item.inactive .ui-maintenance__circle {
-    background-color: var(--color-down);
-}
-
 .ui-maintenance__item.ended .ui-maintenance__left {
     opacity: 0.5;
-}
-
-.ui-maintenance__item.ended .ui-maintenance__circle,
-.ui-maintenance__item.unknown .ui-maintenance__circle {
-    background-color: var(--text-tertiary);
 }
 
 .ui-maintenance__left {
@@ -301,16 +299,9 @@ export default {
     align-items: center;
 }
 
-.ui-maintenance__circle {
-    width: 1.5625rem;
-    height: 1.5625rem;
-    border-radius: 999px;
-    flex-shrink: 0;
-}
-
 .ui-maintenance__item-title {
     font-weight: 600;
-    font-size: 1.25rem;
+    font-size: 1rem;
     color: var(--text-primary);
     margin-bottom: 0.25rem;
 }
@@ -318,7 +309,6 @@ export default {
 .ui-maintenance__buttons {
     display: flex;
     gap: 0.5rem;
-    flex-direction: row-reverse;
     flex-wrap: wrap;
 }
 

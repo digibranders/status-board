@@ -33,7 +33,7 @@
                 :pattern="pattern"
                 :readonly="readonly"
                 :autocomplete="autocomplete"
-                @input="$emit('update:modelValue', type === 'number' ? $event.target.valueAsNumber : $event.target.value)"
+                @input="$emit('update:modelValue', type === 'number' ? (Number.isNaN($event.target.valueAsNumber) ? '' : $event.target.valueAsNumber) : $event.target.value)"
             >
             <span v-if="hasSuffix()" class="ui-field__affix ui-field__affix--suffix">
                 <slot name="suffix">

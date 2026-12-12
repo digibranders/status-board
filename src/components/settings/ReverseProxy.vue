@@ -16,8 +16,7 @@
             </div>
 
             <div v-if="errorMessage" class="ui-revproxy__error">
-                {{ $t("Message:") }}
-                <textarea v-model="errorMessage" class="ui-revproxy__textarea" readonly></textarea>
+                <AppTextarea v-model="errorMessage" :label="$t('Message:')" :rows="3" readonly />
             </div>
 
             <i18n-t v-if="installed === false" tag="p" keypath="wayToGetCloudflaredURL">
@@ -42,7 +41,9 @@
                 />
                 <div class="ui-revproxy__help">
                     <div v-if="cloudflareTunnelToken" class="ui-revproxy__remove-token-wrap">
-                        <span v-if="!running" class="ui-revproxy__remove-token" @click="removeToken">{{ $t("Remove Token") }}</span>
+                        <button v-if="!running" type="button" class="ui-revproxy__remove-token" @click="removeToken">
+                            {{ $t("Remove Token") }}
+                        </button>
                     </div>
 
                     {{ $t("Don't know how to get the token? Please read the guide:") }}
@@ -210,7 +211,7 @@ export default {
 
 <style scoped>
 .ui-revproxy__heading {
-    font-size: 1.0625rem;
+    font-size: var(--text-size-section);
     font-weight: 600;
     color: var(--text-primary);
     margin: 1.5rem 0 0.75rem;
@@ -230,18 +231,6 @@ export default {
 
 .ui-revproxy__error {
     margin-top: 0.75rem;
-}
-
-.ui-revproxy__textarea {
-    width: 100%;
-    background-color: var(--surface-raised);
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-control);
-    color: var(--text-primary);
-    font-family: var(--font-sans);
-    font-size: 0.875rem;
-    padding: 0.5rem 0.75rem;
-    margin-top: 0.375rem;
 }
 
 .ui-revproxy__field {
@@ -272,6 +261,10 @@ export default {
 }
 
 .ui-revproxy__remove-token {
+    padding: 0;
+    background: none;
+    border: 0;
+    font: inherit;
     text-decoration: underline;
     cursor: pointer;
     color: var(--color-accent-400);

@@ -61,7 +61,7 @@
                                 <td class="ui-incidents__cause">{{ incident.cause || "-" }}</td>
                                 <td :title="$root.datetime(incident.startedAt)">{{ startedText(incident) }}</td>
                                 <td>{{ lengthText(incident) }}</td>
-                                <td>
+                                <td class="ui-incidents__status-cell">
                                     <AppBadge :variant="incident.resolvedAt ? 'up' : 'down'">
                                         {{ incident.resolvedAt ? $t("Resolved") : $t("Ongoing") }}
                                     </AppBadge>
@@ -332,6 +332,13 @@ export default {
 
 .ui-incidents__monitor :deep(a) {
     font-weight: 500;
+}
+
+.ui-incidents__status-cell {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
 }
 
 .ui-incidents__cause {

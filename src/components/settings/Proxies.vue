@@ -2,30 +2,40 @@
     <div class="ui-proxies">
         <!-- Proxies -->
         <div class="ui-proxies__section">
-            <p v-if="$root.proxyList.length === 0">
-                {{ $t("Not available, please setup.") }}
-            </p>
-            <p v-else>
-                {{ $t("proxyDescription") }}
-            </p>
+            <EmptyState
+                v-if="$root.proxyList.length === 0"
+                icon="cog"
+                :title="$t('Not available, please setup.')"
+                :description="$t('proxyDescription')"
+            >
+                <AppButton variant="primary" type="button" @click="$refs.proxyDialog.show()">
+                    {{ $t("Setup Proxy") }}
+                </AppButton>
+            </EmptyState>
 
-            <AppCard v-if="$root.proxyList.length > 0" class="ui-proxies__list">
-                <div v-for="(proxy, index) in $root.proxyList" :key="index" class="ui-proxies__row">
-                    <div class="ui-proxies__row-header">
-                        {{ proxy.host }}:{{ proxy.port }} ({{ proxy.protocol }})
-                        <AppBadge v-if="proxy.default === true" variant="accent" class="ui-proxies__default-badge">{{ $t("Default") }}</AppBadge>
-                    </div>
-                    <div class="ui-proxies__row-actions">
-                        <a href="#" @click="$refs.proxyDialog.show(proxy.id)">{{ $t("Edit") }}</a>
-                        <span class="ui-proxies__divider">|</span>
-                        <a href="#" @click="$refs.proxyDialog.showClone(proxy.id)">{{ $t("Clone") }}</a>
-                    </div>
-                </div>
-            </AppCard>
+            <template v-else>
+                <p>
+                    {{ $t("proxyDescription") }}
+                </p>
 
-            <AppButton variant="primary" type="button" @click="$refs.proxyDialog.show()">
-                {{ $t("Setup Proxy") }}
-            </AppButton>
+                <AppCard class="ui-proxies__list">
+                    <div v-for="(proxy, index) in $root.proxyList" :key="index" class="ui-proxies__row">
+                        <div class="ui-proxies__row-header">
+                            {{ proxy.host }}:{{ proxy.port }} ({{ proxy.protocol }})
+                            <AppBadge v-if="proxy.default === true" variant="accent" class="ui-proxies__default-badge">{{ $t("Default") }}</AppBadge>
+                        </div>
+                        <div class="ui-proxies__row-actions">
+                            <a href="#" @click.prevent="$refs.proxyDialog.show(proxy.id)">{{ $t("Edit") }}</a>
+                            <span class="ui-proxies__divider">|</span>
+                            <a href="#" @click.prevent="$refs.proxyDialog.showClone(proxy.id)">{{ $t("Clone") }}</a>
+                        </div>
+                    </div>
+                </AppCard>
+
+                <AppButton variant="primary" type="button" @click="$refs.proxyDialog.show()">
+                    {{ $t("Setup Proxy") }}
+                </AppButton>
+            </template>
         </div>
 
         <ProxyDialog ref="proxyDialog" />

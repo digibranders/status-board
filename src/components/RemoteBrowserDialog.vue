@@ -4,7 +4,7 @@
             {{ $t("Add a Remote Browser") }}
         </template>
 
-        <div class="ui-remote-browser__body">
+        <form id="remote-browser-dialog-form" class="ui-remote-browser__body" @submit.prevent="submit">
             <AppInput
                 v-model="remoteBrowser.name"
                 type="text"
@@ -24,7 +24,7 @@
                     <code>ws://chrome.browserless.io/playwright?token=YOUR-API-TOKEN</code>
                 </i18n-t>
             </div>
-        </div>
+        </form>
 
         <template #footer>
             <AppButton v-if="id" variant="danger" :disabled="processing" @click="deleteConfirm">
@@ -33,7 +33,7 @@
             <AppButton variant="secondary" :disabled="processing" @click="test">
                 {{ $t("Test") }}
             </AppButton>
-            <AppButton type="submit" variant="primary" :disabled="processing" :loading="processing" @click="submit">
+            <AppButton type="submit" form="remote-browser-dialog-form" variant="primary" :disabled="processing" :loading="processing">
                 {{ $t("Save") }}
             </AppButton>
         </template>
@@ -183,5 +183,11 @@ export default {
 .ui-remote-browser__help {
     font-size: 0.75rem;
     color: var(--text-tertiary);
+    overflow-wrap: anywhere;
+}
+
+.ui-remote-browser__help code {
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 </style>

@@ -1922,5 +1922,11 @@
     "in": "in",
     "In App": "In App",
     "errorLibraryFrames": "Show library frames: {count}",
-    "errorNoSource": "No source for this line. Upload source maps to see it."
+    "errorNoSource": "No source for this line. Upload source maps to see it.",
+    "Toggle theme": "Toggle theme",
+    "Show": "Show",
+    "Hide": "Hide",
+    "Clear all notifications": "Clear all notifications",
+    "Upload logo": "Upload logo",
+    "Reset to default": "Reset to default"
 }

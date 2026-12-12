@@ -11,9 +11,7 @@
                         <span>{{ project.name }}</span>
                     </template>
                     <template #actions>
-                        <router-link :to="`/errors/projects/${project.id}/settings`">
-                            <AppButton variant="secondary">{{ $t("Project settings") }}</AppButton>
-                        </router-link>
+                        <AppButton variant="secondary" :to="`/errors/projects/${project.id}/settings`">{{ $t("Project settings") }}</AppButton>
                     </template>
                 </PageHeader>
 
@@ -24,9 +22,9 @@
                             project.lastSeen ? $t("errorReceived", { time: ago(project.lastSeen) }) : $t("errorWaiting")
                         }}
                     </span>
-                    <router-link v-if="project.lastSeen" :to="`/errors?project=${project.id}`">
-                        <AppButton size="sm" variant="primary">{{ $t("View issues") }}</AppButton>
-                    </router-link>
+                    <AppButton v-if="project.lastSeen" size="sm" variant="primary" :to="`/errors?project=${project.id}`">
+                        {{ $t("View issues") }}
+                    </AppButton>
                 </div>
 
                 <section class="ui-esetup__agent">
@@ -138,7 +136,7 @@ export default {
 
 <style scoped>
 .ui-esetup {
-    max-width: 52rem;
+    max-width: 62rem;
 }
 
 .ui-esetup h2 {
@@ -211,10 +209,17 @@ export default {
 .ui-esetup__steps {
     margin: 0;
     padding-left: 1.5rem;
+    list-style: decimal;
+    list-style-position: outside;
 }
 
 .ui-esetup__steps li {
     margin-bottom: var(--space-4);
+}
+
+.ui-esetup__steps li::marker {
+    color: var(--text-tertiary);
+    font-weight: 600;
 }
 
 .ui-esetup__steps h3 {
