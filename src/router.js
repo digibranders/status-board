@@ -23,6 +23,7 @@ import ManageStatusPage from "./pages/ManageStatusPage.vue";
 import AddStatusPage from "./pages/AddStatusPage.vue";
 import NotFound from "./pages/NotFound.vue";
 import ResetPassword from "./pages/ResetPassword.vue";
+import GetApp from "./pages/GetApp.vue";
 import DockerHosts from "./components/settings/Docker.vue";
 import ManageMaintenance from "./pages/ManageMaintenance.vue";
 import APIKeys from "./components/settings/APIKeys.vue";
@@ -209,6 +210,10 @@ const routes = [
     {
         path: "/reset-password",
         component: ResetPassword,
+    },
+    {
+        path: "/get-app",
+        component: GetApp,
     },
     {
         path: "/setup",

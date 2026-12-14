@@ -1,18 +1,20 @@
 name: App Release
 
 # Builds the Android app on EAS and attaches the APK to a GitHub release.
-#   app-v<version> tag -> EAS production build, then a release named after the tag with the APK attached
+#   Merge to main that changes the version in mobile/app.config.ts -> release app-v<version> on that commit (automatic)
+#   app-v<version> tag pushed by hand -> the same release, for a commit that is not a version change
 #
 # Setup, once: add an Expo access token as the EXPO_TOKEN repository secret (Settings, Secrets and variables, Actions).
 # Create the token in the Expo account that owns the project (expo.dev, Account settings, Access tokens).
 #
-# To release: set `version` in mobile/app.config.ts, commit, then push a tag with the same version:
-#   git tag app-v0.1.0 && git push origin app-v0.1.0
-# The tag must match the version in mobile/app.config.ts or the job stops before building anything.
+# To release: set `version` in mobile/app.config.ts in a pull request and merge it to main. Nothing else is needed.
+# A version that already has a release is skipped, so merges that do not bump the version do nothing.
 
 on:
   push:
     tags: ["app-v*"]
+    branches: [main]
+    paths: ["mobile/app.config.ts"]
 
 permissions: {}
 
@@ -32,35 +34,49 @@ jobs:
       run:
         working-directory: mobile
     env:
-      TAG: ${{ github.ref_name }}
       EAS_CLI: eas-cli@27.11.0
+      GH_TOKEN: ${{ github.token }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
 
-      - name: Check the tag matches the app version
+      - name: Read the version and decide whether to release
         run: |
           VERSION="$(sed -n 's/^    version: "\(.*\)",$/\1/p' app.config.ts | head -1)"
           if [ -z "${VERSION}" ]; then
             echo "Could not read the version from mobile/app.config.ts" >&2
             exit 1
           fi
-          if [ "app-v${VERSION}" != "${TAG}" ]; then
-            echo "Tag ${TAG} does not match version ${VERSION} in mobile/app.config.ts (expected app-v${VERSION})" >&2
+          TAG="app-v${VERSION}"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "${TAG}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match version ${VERSION} in mobile/app.config.ts (expected ${TAG})" >&2
             exit 1
           fi
-          echo "VERSION=${VERSION}" >> "${GITHUB_ENV}"
+          RELEASE=true
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" > /dev/null 2>&1; then
+            # A release for this version already exists. Merges that do not change the version land here.
+            RELEASE=false
+          fi
+          {
+            echo "VERSION=${VERSION}"
+            echo "TAG=${TAG}"
+            echo "RELEASE=${RELEASE}"
+          } >> "${GITHUB_ENV}"
+          echo "Version ${VERSION}, release needed: ${RELEASE}"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: env.RELEASE == 'true'
         with:
           node-version: 24
 
       # The EAS CLI reads the app config with the project's own Expo install
       - name: Install app dependencies
+        if: env.RELEASE == 'true'
         run: npm ci --include=dev
 
       - name: Build on EAS
+        if: env.RELEASE == 'true'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
@@ -71,6 +87,7 @@ jobs:
           npx --yes "${EAS_CLI}" build --platform android --profile production --non-interactive --wait --json > build.json
 
       - name: Read the build result
+        if: env.RELEASE == 'true'
         run: |
           node -e '
             const builds = JSON.parse(require("fs").readFileSync("build.json", "utf8"));
@@ -84,19 +101,28 @@ jobs:
           '
 
       - name: Download the APK
+        if: env.RELEASE == 'true'
         run: |
           curl -fL --retry 3 -o "status-board-${TAG}.apk" "${APK_URL}"
           sha256sum "status-board-${TAG}.apk" > "status-board-${TAG}.apk.sha256"
+          # Same file under a fixed name, so the latest link on the status page never changes
+          cp "status-board-${TAG}.apk" status-board.apk
           ls -l "status-board-${TAG}.apk"
 
+      # For a version merge the tag does not exist yet, so the release creates it on this commit
       - name: Create the release
-        env:
-          GH_TOKEN: ${{ github.token }}
+        if: env.RELEASE == 'true'
         run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TARGET_ARGS=(--verify-tag)
+          else
+            TARGET_ARGS=(--target "${GITHUB_SHA}")
+          fi
           gh release create "${TAG}" \
             "status-board-${TAG}.apk" \
+            status-board.apk \
             "status-board-${TAG}.apk.sha256" \
             --repo "${GITHUB_REPOSITORY}" \
             --title "Status Board app ${VERSION}" \
             --notes "Android app ${VERSION}, built on EAS with the production profile. Details: ${BUILD_URL}" \
-            --verify-tag
+            "${TARGET_ARGS[@]}"
