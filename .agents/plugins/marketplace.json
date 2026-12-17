@@ -1,0 +1,14 @@
+{
+  "name": "status-board-marketplace",
+  "version": "1.0.0",
+  "description": "Status Board plugins for OpenAI Codex: live uptime diagnostics, error stack-trace triage, and automated cloud fix PRs.",
+  "plugins": [
+    {
+      "name": "status-board",
+      "description": "Connect Codex to Status Board monitors, incidents, and error tracking via MCP to diagnose outages and raise fix PRs.",
+      "category": "Monitoring & Reliability",
+      "tags": ["uptime", "errors", "mcp", "autofix", "observability"],
+      "source": "./plugins/status-board"
+    }
+  ]
+}

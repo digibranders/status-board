@@ -166,6 +166,7 @@ export default {
             let universal = {
                 apprise: this.$t("apprise"),
                 webhook: "Webhook",
+                aiAgentAutofix: "AI Agent Auto-Fix (Cloud PR)",
             };
 
             // Chat Platforms - Messaging apps and team communication tools
