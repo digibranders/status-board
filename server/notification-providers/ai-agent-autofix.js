@@ -5,6 +5,11 @@ const { DOWN, UP } = require("../../src/util");
 const { Settings } = require("../settings");
 
 const DEFAULT_COOLDOWN_MINUTES = 60;
+const MAX_FIRE_TEXT_CHARS = 65536;
+const ROUTINE_HEADERS = {
+    "anthropic-version": "2023-06-01",
+    "anthropic-beta": "experimental-cc-routine-2026-04-01",
+};
 
 /**
  * Notification provider that dispatches actionable downtime and error alerts to cloud coding agents
@@ -111,6 +116,40 @@ class AIAgentAutofix extends NotificationProvider {
     }
 
     /**
+     * Build the text sent to a Claude routine: a short header and a fenced JSON block of trimmed fields.
+     * Error text is attacker-controlled, so breadcrumbs, user data and URL query strings are left out.
+     * @param {object} payload Compact alert payload
+     * @param {string} repo GitHub repository (owner/repo) the fix belongs in
+     * @returns {string} Fire text, at most 65,536 characters
+     */
+    buildFireText(payload, repo) {
+        const e = payload.error;
+        const clip = (v, n) => String(v ?? "").slice(0, n);
+        const fields = {
+            kind: payload.kind,
+            repo,
+            issueId: e?.issueId ?? null,
+            project: clip(e?.project, 200),
+            title: clip(payload.title, 300),
+            type: clip(e?.type, 200),
+            message: clip(e?.message, 1000),
+            environment: clip(e?.environment, 100),
+            release: clip(e?.release, 100),
+            culprit: clip(e?.culprit, 300),
+            stack: (e?.stack ?? []).slice(0, 8).map((f) => clip(f, 300)),
+            statusBoardUrl: payload.statusBoardUrl,
+            link: clip(e?.link, 500).split("?")[0],
+        };
+        if (!e && payload.monitor) {
+            fields.monitorId = payload.monitor.id;
+            fields.monitorName = clip(payload.monitor.name, 200);
+            fields.monitorStatus = payload.monitor.status;
+        }
+        const text = `Status Board alert (${payload.kind}). Investigate and fix.\n\n\`\`\`json\n${JSON.stringify(fields, null, 2)}\n\`\`\``;
+        return text.slice(0, MAX_FIRE_TEXT_CHARS);
+    }
+
+    /**
      * Check and update cooldown state for deduplicating repeated alerts for the same issue or monitor.
      * @param {object} notification Notification config
      * @param {object} payload Built payload
@@ -206,20 +245,15 @@ class AIAgentAutofix extends NotificationProvider {
                 const headers = {
                     "Content-Type": "application/json",
                     "User-Agent": "Status-Board-Autofix",
+                    ...ROUTINE_HEADERS,
                 };
                 if (token) {
                     headers.Authorization = `Bearer ${token}`;
                 }
                 const config = this.getAxiosConfigWithProxy({ headers });
-                await axios.post(
-                    triggerUrl,
-                    {
-                        prompt: this.buildAgentPrompt(payload),
-                        context: payload,
-                    },
-                    config
-                );
-                return "Dispatched alert to Claude Cloud Routine trigger.";
+                const repo = String(notification.autofixGithubRepo || "").trim();
+                const response = await axios.post(triggerUrl, { text: this.buildFireText(payload, repo) }, config);
+                return `Fired Claude session ${response.data?.claude_code_session_url ?? "(no session url returned)"}`;
             }
 
             // Default: webhook_autofix (signed JSON webhook for Codex Cloud / custom PR runners)

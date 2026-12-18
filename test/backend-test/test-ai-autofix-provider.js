@@ -47,7 +47,7 @@ describe("AIAgentAutofix cloud PR notification provider", () => {
                 rawBody: req.body.toString("utf8"),
                 body: JSON.parse(req.body.toString("utf8")),
             });
-            res.status(202).json({ ok: true });
+            res.status(200).json({ type: "routine_fire", claude_code_session_id: "session_x", claude_code_session_url: "https://claude.ai/code/session_x" });
         });
         app.post("/webhook-autofix", (req, res) => {
             received.push({
@@ -146,11 +146,69 @@ describe("AIAgentAutofix cloud PR notification provider", () => {
 
         const beforeCount = received.length;
         const downRes = await provider.send(notif, "500 Error", monitor, { status: DOWN, msg: "500 Internal Server Error" }, null);
-        assert.match(downRes, /Claude Cloud Routine/);
+        assert.match(downRes, /Fired Claude session/);
         assert.strictEqual(received.length, beforeCount + 1);
         const req = received.at(-1);
         assert.strictEqual(req.headers.authorization, "Bearer routine-secret");
-        assert.ok(req.body.prompt.includes("get_monitor_details"));
+        assert.ok(req.body.text.includes('"monitorId": 5'));
+    });
+
+    const routineErrorMeta = {
+        kind: "error",
+        issueId: 42,
+        error: {
+            project: "web",
+            change: "new",
+            title: "TypeError: x is undefined",
+            type: "TypeError",
+            message: "x is undefined",
+            level: "error",
+            environment: "production",
+            release: "2.0.0",
+            stack: Array.from({ length: 12 }, (_, i) => `frame${i} (src/a.js:${i}:1)`),
+            breadcrumbs: [{ message: "clicked secret-breadcrumb-button" }],
+            user: { email: "victim@example.com" },
+            url: "https://app.example.com/page?token=abc123",
+            link: "https://status.example.com/errors/42?session=zzz",
+        },
+    };
+    const routineNotif = () => ({
+        id: 9,
+        autofixMode: "claude_routine",
+        autofixEndpointUrl: `${base}/claude-routine`,
+        autofixBearerToken: "routine-secret",
+        autofixGithubRepo: "acme/web",
+    });
+
+    test("claude_routine posts {text} with anthropic-version and beta headers", async () => {
+        const provider = new AIAgentAutofix();
+        await provider.send(routineNotif(), "[web] New error", null, null, routineErrorMeta);
+        const req = received.at(-1);
+        assert.deepStrictEqual(Object.keys(req.body), ["text"]);
+        assert.strictEqual(req.headers["anthropic-version"], "2023-06-01");
+        assert.strictEqual(req.headers["anthropic-beta"], "experimental-cc-routine-2026-04-01");
+        assert.ok(req.body.text.includes('"issueId": 42'));
+        assert.ok(req.body.text.includes("acme/web"));
+        assert.ok(!req.body.text.includes("secret-breadcrumb-button"));
+        assert.ok(!req.body.text.includes("victim@example.com"));
+        assert.ok(!req.body.text.includes("token=abc123"));
+        assert.ok(!req.body.text.includes("session=zzz"));
+        assert.ok(req.body.text.includes("frame7") && !req.body.text.includes("frame8"));
+    });
+
+    test("claude_routine returns the session url from the reply", async () => {
+        const provider = new AIAgentAutofix();
+        const res = await provider.send(routineNotif(), "[web] New error", null, null, routineErrorMeta);
+        assert.match(res, /Fired Claude session https:\/\/claude\.ai\/code\/session_x/);
+    });
+
+    test("buildFireText never exceeds 65536 characters", () => {
+        const provider = new AIAgentAutofix();
+        const payload = provider.buildPayload({}, "m", null, null, {
+            ...routineErrorMeta,
+            error: { ...routineErrorMeta.error, message: "x".repeat(100000) },
+        }, "");
+        assert.ok(provider.buildFireText(payload, "acme/web").length <= 65536);
     });
 
     test("signs webhook_autofix payloads with HMAC-SHA256", async () => {
