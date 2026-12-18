@@ -1936,6 +1936,7 @@
     "autofixModeHelp": "Automatically wakes a cloud coding agent on new errors or monitor downtime so it can fetch context via MCP, fix the bug, and raise a Pull Request.",
     "autofixPreferredAgent": "Preferred Coding Agent",
     "autofixGithubRepo": "GitHub Repository (owner/repo)",
+    "autofixRoutineRepoHelp": "The repository Claude should fix, as owner/repo. It must be one of the routine's repositories.",
     "autofixGithubToken": "GitHub Token (actions:write or repo scope)",
     "autofixGithubTokenHelp": "Used only to send repository_dispatch events to your repository workflow.",
     "autofixEventType": "Dispatch Event Type",

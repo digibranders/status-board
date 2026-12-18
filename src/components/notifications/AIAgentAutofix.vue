@@ -26,18 +26,27 @@
         />
     </div>
 
-    <template v-if="notificationForm.notification.autofixMode === 'github_dispatch'">
-        <div class="ui-notif__field">
-            <AppInput
-                id="autofix-gh-repo"
-                v-model="notificationForm.notification.autofixGithubRepo"
-                type="text"
-                :label="$t('autofixGithubRepo')"
-                placeholder="owner/repository"
-                required
-            />
-        </div>
+    <div
+        v-if="
+            notificationForm.notification.autofixMode === 'github_dispatch' ||
+            notificationForm.notification.autofixMode === 'claude_routine'
+        "
+        class="ui-notif__field"
+    >
+        <AppInput
+            id="autofix-gh-repo"
+            v-model="notificationForm.notification.autofixGithubRepo"
+            type="text"
+            :label="$t('autofixGithubRepo')"
+            placeholder="owner/repository"
+            required
+        />
+        <p v-if="notificationForm.notification.autofixMode === 'claude_routine'" class="ui-notif__help">
+            {{ $t("autofixRoutineRepoHelp") }}
+        </p>
+    </div>
 
+    <template v-if="notificationForm.notification.autofixMode === 'github_dispatch'">
         <div class="ui-notif__field">
             <label for="autofix-gh-token" class="ui-notif__label">{{ $t("autofixGithubToken") }}</label>
             <HiddenInput
