@@ -492,6 +492,13 @@ describe("Status Board MCP server, OAuth 2.1, v1 REST API, and stdio bridges", (
             assert.strictEqual(again.isError, true);
             assert.match(again.content[0].text, /No auto-fix is waiting for a report on this issue/);
             assert.strictEqual(received.length, 1);
+
+            const rest = await fetch(`${base}/api/v1/errors/issues/${issueId}/autofix-result`, {
+                method: "POST",
+                headers: { Authorization: `Bearer ${aliceApiKey}`, "Content-Type": "application/json" },
+                body: JSON.stringify({ outcome: "no_fix" }),
+            });
+            assert.strictEqual(rest.status, 400);
         } finally {
             await new Promise((resolve) => hookServer.close(resolve));
         }

@@ -4,6 +4,7 @@ const { logActivity, requireIssue } = require("./store");
 const { defuse, sendToChannels } = require("./alerts");
 
 const NOTE_MAX = 2000;
+const SUMMARY_MAX = 1500;
 const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
 
 /**
@@ -70,8 +71,14 @@ async function markAutofixFired(activityId, sessionUrl) {
  */
 async function reportAutofix(userId, issueId, { outcome, prUrl, summary }) {
     const issue = await requireIssue(userId, issueId);
+    if (outcome !== "pr_opened" && outcome !== "no_fix") {
+        throw new Error("outcome must be pr_opened or no_fix");
+    }
+    if (typeof summary !== "string" || summary.length < 1 || summary.length > SUMMARY_MAX) {
+        throw new Error("summary is required, 1 to 1500 characters");
+    }
     const opened = outcome === "pr_opened";
-    if (opened && !PR_URL.test(prUrl ?? "")) {
+    if (opened && !(typeof prUrl === "string" && PR_URL.test(prUrl))) {
         throw new Error("prUrl must be a GitHub pull request URL");
     }
 

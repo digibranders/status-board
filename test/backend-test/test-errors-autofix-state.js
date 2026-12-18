@@ -246,6 +246,29 @@ describe("auto-fix report", () => {
         await assert.rejects(reportAutofix("alice", none, { outcome: "no_fix", summary: "y" }), /No auto-fix is waiting/);
     });
 
+    test("rejects malformed input and writes nothing", async () => {
+        const cases = [
+            [{ outcome: "merged", summary: "x" }, /outcome must be pr_opened or no_fix/],
+            [{ outcome: "no_fix" }, /summary is required, 1 to 1500 characters/],
+            [{ outcome: "pr_opened", prUrl: PR }, /summary is required, 1 to 1500 characters/],
+            [{ outcome: "no_fix", summary: "" }, /summary is required, 1 to 1500 characters/],
+            [{ outcome: "no_fix", summary: "s".repeat(1501) }, /summary is required, 1 to 1500 characters/],
+            [{ outcome: "no_fix", summary: ["x"] }, /summary is required, 1 to 1500 characters/],
+            [{ outcome: "pr_opened", prUrl: [PR], summary: "x" }, /prUrl must be a GitHub pull request URL/],
+        ];
+        for (const [input, message] of cases) {
+            const id = await issueWith(["autofix"]);
+            await assert.rejects(reportAutofix("alice", id, input), message);
+            assert.strictEqual((await activity(id)).length, 1);
+        }
+    });
+
+    test("no_fix ignores prUrl", async () => {
+        const id = await issueWith(["autofix"]);
+        await reportAutofix("alice", id, { outcome: "no_fix", prUrl: ["junk"], summary: "x" });
+        assert.strictEqual((await activity(id)).pop().note, "x");
+    });
+
     test("rejects another user's issue", async () => {
         const id = await issueWith(["autofix"]);
         await assert.rejects(reportAutofix("bob", id, { outcome: "no_fix", summary: "x" }), /Issue not found/);
