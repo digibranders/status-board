@@ -298,6 +298,17 @@ describe("AIAgentAutofix cloud PR notification provider", () => {
         assert.match(await provider.send(routineNotif(), "m", null, null, other), /Fired Claude session/);
     });
 
+    test("concurrent alerts for one project fire at most 5 times", async () => {
+        const provider = new AIAgentAutofix();
+        const before = received.length;
+        const metas = [];
+        for (let i = 0; i < 8; i++) {
+            metas.push(await issueMeta(routineErrorMeta, { monitorName: "Concurrent Project" }));
+        }
+        await Promise.all(metas.map((meta) => provider.send(routineNotif(), "m", null, null, meta)));
+        assert.strictEqual(received.length, before + 5);
+    });
+
     test("buildFireText never exceeds 65536 characters", () => {
         const provider = new AIAgentAutofix();
         const payload = provider.buildPayload({}, "m", null, null, {

@@ -232,11 +232,18 @@ class AIAgentAutofix extends NotificationProvider {
             log.warn("errors", `Auto-fix skipped for issue ${meta.issueId}: hourly cap reached for ${meta.monitorName}`);
             return "Skipped: too many auto-fixes for this project in the last hour.";
         }
+        // Reserve the slot before the await, so alerts that arrive together cannot all pass the cap check.
+        // A failed dispatch keeps its slot on purpose, to protect the routine's 30 per hour limit.
+        recent.push(now);
         const activityId = await claimAutofix(meta.issueId, { force: Boolean(meta.manualTrigger) });
         if (activityId === null) {
+            const slots = this.firesByProject.get(meta.monitorName);
+            const at = slots?.indexOf(now) ?? -1;
+            if (at !== -1) {
+                slots.splice(at, 1);
+            }
             return "Already dispatched";
         }
-        recent.push(now);
 
         let result;
         try {
