@@ -1,3 +1,4 @@
+const http = require("node:http");
 const { describe, test, before, after } = require("node:test");
 const assert = require("node:assert");
 const { R } = require("redbean-node");
@@ -7,7 +8,8 @@ require("../../server/better-auth");
 const TestDB = require("../mock-testdb");
 const projects = require("../../server/errors/projects");
 const store = require("../../server/errors/store");
-const { claimAutofix, markAutofixFailed, markAutofixFired } = require("../../server/errors/autofix-state");
+const { claimAutofix, markAutofixFailed, markAutofixFired, reportAutofix } = require("../../server/errors/autofix-state");
+const { Notification } = require("../../server/notification");
 
 const testDb = new TestDB("./data/test-errors-autofix-state");
 
@@ -124,5 +126,152 @@ describe("auto-fix dispatch state", () => {
         const b = await newIssue();
         assert.strictEqual(typeof (await claimAutofix(a)), "number");
         assert.strictEqual(typeof (await claimAutofix(b)), "number");
+    });
+});
+
+describe("auto-fix report", () => {
+    const PR = "https://github.com/acme/web/pull/7";
+    let projectId;
+    let hook;
+    let received;
+    let n = 0;
+
+    /**
+     * @param {string[]} kinds Activity kinds to log, oldest first
+     * @returns {Promise<number>} A fresh issue
+     */
+    async function issueWith(kinds) {
+        n += 1;
+        const [id] = await R.knex("error_issue").insert({
+            project_id: projectId,
+            fingerprint: `rp-${n}`,
+            title: "Boom @everyone",
+            first_seen: "2026-12-18 10:00:00",
+            last_seen: "2026-12-18 10:00:00",
+            event_count: 1,
+        });
+        for (const kind of kinds) {
+            await store.logActivity(R.knex, id, kind);
+        }
+        return id;
+    }
+
+    /**
+     * @param {number} id Issue
+     * @returns {Promise<object[]>} Its activity, oldest first
+     */
+    const activity = (id) => R.knex("error_activity").where({ issue_id: id }).orderBy("id");
+
+    before(async () => {
+        await testDb.create();
+        Notification.init();
+        await R.knex("better_auth_user").insert({
+            id: "alice",
+            name: "alice",
+            email: "alice@example.com",
+            emailVerified: false,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        });
+        await R.knex("better_auth_user").insert({
+            id: "bob",
+            name: "bob",
+            email: "bob@example.com",
+            emailVerified: false,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        });
+        hook = http.createServer((req, res) => {
+            let body = "";
+            req.on("data", (chunk) => (body += chunk));
+            req.on("end", () => {
+                received.push(JSON.parse(body));
+                res.end("ok");
+            });
+        });
+        await new Promise((resolve) => hook.listen(0, resolve));
+        const url = `http://127.0.0.1:${hook.address().port}/`;
+        const channel = (name, config) =>
+            R.knex("notification").insert({ name, user_id: "alice", active: true, config: JSON.stringify({ name, ...config }) });
+        const [webhookId] = await channel("hook", { type: "webhook", webhookURL: url, webhookContentType: "json" });
+        const [autofixId] = await channel("agent", { type: "aiAgentAutofix", mode: "webhook", webhookURL: url });
+        projectId = (await projects.createProject("alice", { name: "Web Shop", notificationIds: [webhookId, autofixId] })).id;
+    });
+
+    after(async () => {
+        await new Promise((resolve) => hook.close(resolve));
+        await testDb.destroy();
+    });
+
+    test("pr_opened logs autofix_pr and notifies only non auto-fix channels", async () => {
+        received = [];
+        const id = await issueWith(["autofix"]);
+        const result = await reportAutofix("alice", id, { outcome: "pr_opened", prUrl: PR, summary: "Fixed it" });
+        assert.deepStrictEqual(result, { notified: true });
+        const last = (await activity(id)).pop();
+        assert.strictEqual(last.kind, "autofix_pr");
+        assert.strictEqual(last.note, `${PR}\nFixed it`);
+        assert.strictEqual(received.length, 1);
+        assert.ok(received[0].msg.startsWith("[Web Shop] Fix PR ready for review: Boom @\u200beveryone\n"));
+        assert.ok(received[0].msg.endsWith(PR));
+    });
+
+    test("no_fix logs autofix_none and says there is no code fix", async () => {
+        received = [];
+        const id = await issueWith(["autofix"]);
+        await reportAutofix("alice", id, { outcome: "no_fix", summary: "Config problem" });
+        const last = (await activity(id)).pop();
+        assert.strictEqual(last.kind, "autofix_none");
+        assert.strictEqual(last.note, "Config problem");
+        assert.strictEqual(received.length, 1);
+        assert.ok(received[0].msg.startsWith("[Web Shop] Auto-fix found no code fix: "));
+    });
+
+    test("rejects a prUrl that is not a GitHub pull request", async () => {
+        const id = await issueWith(["autofix"]);
+        for (const prUrl of ["https://evil.example/acme/web/pull/7", "http://github.com/acme/web/pull/7", `${PR}/files`, undefined]) {
+            await assert.rejects(
+                reportAutofix("alice", id, { outcome: "pr_opened", prUrl, summary: "x" }),
+                /prUrl must be a GitHub pull request URL/
+            );
+        }
+        assert.strictEqual((await activity(id)).pop().kind, "autofix");
+    });
+
+    test("rejects a second report and a report with no dispatch", async () => {
+        const id = await issueWith(["autofix"]);
+        await reportAutofix("alice", id, { outcome: "no_fix", summary: "x" });
+        await assert.rejects(reportAutofix("alice", id, { outcome: "no_fix", summary: "y" }), /No auto-fix is waiting/);
+        const none = await issueWith([]);
+        await assert.rejects(reportAutofix("alice", none, { outcome: "no_fix", summary: "y" }), /No auto-fix is waiting/);
+    });
+
+    test("rejects another user's issue", async () => {
+        const id = await issueWith(["autofix"]);
+        await assert.rejects(reportAutofix("bob", id, { outcome: "no_fix", summary: "x" }), /Issue not found/);
+        assert.strictEqual((await activity(id)).pop().kind, "autofix");
+    });
+
+    test("keeps the note within the limit", async () => {
+        const id = await issueWith(["autofix"]);
+        await reportAutofix("alice", id, { outcome: "pr_opened", prUrl: PR, summary: "s".repeat(1500) });
+        const note = (await activity(id)).pop().note;
+        assert.ok(note.length <= 2000);
+        assert.ok(note.startsWith(`${PR}\n`));
+    });
+
+    test("a failed notification still keeps the activity", async () => {
+        const id = await issueWith(["autofix"]);
+        const original = Notification.sendAll;
+        Notification.sendAll = async () => {
+            throw new Error("boom");
+        };
+        try {
+            const result = await reportAutofix("alice", id, { outcome: "pr_opened", prUrl: PR, summary: "x" });
+            assert.deepStrictEqual(result, { notified: false });
+        } finally {
+            Notification.sendAll = original;
+        }
+        assert.strictEqual((await activity(id)).pop().kind, "autofix_pr");
     });
 });

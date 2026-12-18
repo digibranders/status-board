@@ -1,7 +1,10 @@
 const { R } = require("redbean-node");
-const { logActivity } = require("./store");
+const { log } = require("../../src/util");
+const { logActivity, requireIssue } = require("./store");
+const { defuse, sendToChannels } = require("./alerts");
 
 const NOTE_MAX = 2000;
+const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
 
 /**
  * Reserves the one auto-fix dispatch an issue gets until it is resolved.
@@ -54,4 +57,61 @@ async function markAutofixFired(activityId, sessionUrl) {
         .update({ note: String(sessionUrl).slice(0, NOTE_MAX) });
 }
 
-module.exports = { claimAutofix, markAutofixFailed, markAutofixFired };
+/**
+ * Records what the cloud session found and tells the owner. One report is accepted per dispatch.
+ * @param {string} userId Owner
+ * @param {number} issueId Issue
+ * @param {object} input What the session reports
+ * @param {"pr_opened"|"no_fix"} input.outcome Whether a pull request was opened
+ * @param {?string} input.prUrl The GitHub pull request, required for pr_opened
+ * @param {string} input.summary What was done or why there is no code fix
+ * @returns {Promise<{notified: boolean}>} Whether the owner's channels were sent the message
+ * @throws {Error} When the issue is not the owner's, no dispatch is waiting, or prUrl is not a GitHub pull request
+ */
+async function reportAutofix(userId, issueId, { outcome, prUrl, summary }) {
+    const issue = await requireIssue(userId, issueId);
+    const opened = outcome === "pr_opened";
+    if (opened && !PR_URL.test(prUrl ?? "")) {
+        throw new Error("prUrl must be a GitHub pull request URL");
+    }
+
+    await R.knex.transaction(async (trx) => {
+        const latest = await trx("error_activity")
+            .where({ issue_id: issue.id })
+            .whereIn("kind", ["autofix", "autofix_pr", "autofix_none"])
+            .orderBy("id", "desc")
+            .first();
+        if (latest?.kind !== "autofix") {
+            throw new Error("No auto-fix is waiting for a report on this issue");
+        }
+        const note = opened ? `${prUrl}\n${summary}` : summary;
+        await logActivity(trx, issue.id, opened ? "autofix_pr" : "autofix_none", note.slice(0, NOTE_MAX));
+    });
+
+    const title = defuse(issue.title);
+    const message = opened
+        ? `[${issue.project_name}] Fix PR ready for review: ${title}\n${prUrl}`
+        : `[${issue.project_name}] Auto-fix found no code fix: ${title}`;
+    try {
+        const project = await R.knex("error_project").where({ id: issue.project_id }).first();
+        const channels = await R.knex("notification")
+            .where({ user_id: userId, active: true })
+            .whereIn("id", JSON.parse(project.notification_ids || "[]"));
+        const targets = channels.filter((row) => JSON.parse(row.config).type !== "aiAgentAutofix");
+        if (targets.length === 0) {
+            return { notified: false };
+        }
+        await sendToChannels(targets, message, {
+            kind: "error",
+            issueId: issue.id,
+            monitorId: null,
+            monitorName: issue.project_name,
+        });
+        return { notified: true };
+    } catch (error) {
+        log.error("errors", `Cannot send auto-fix report for issue ${issue.id}: ${error.message}`);
+        return { notified: false };
+    }
+}
+
+module.exports = { claimAutofix, markAutofixFailed, markAutofixFired, reportAutofix };

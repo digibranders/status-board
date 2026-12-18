@@ -17,6 +17,7 @@ const { createV1ApiRouter } = require("../../server/routers/v1-api-router");
 const { resetOAuthTableCache } = require("../../server/mcp/auth");
 const projects = require("../../server/errors/projects");
 const errorStore = require("../../server/errors/store");
+const { Notification } = require("../../server/notification");
 
 const testDb = new TestDB("./data/test-mcp-server");
 const password = "Board-Test-8f4Q2xR9p";
@@ -435,6 +436,65 @@ describe("Status Board MCP server, OAuth 2.1, v1 REST API, and stdio bridges", (
         }).then((r) => r.json());
         assert.ok(refreshed.access_token.startsWith("sbmcp_at_"));
         assert.notStrictEqual(refreshed.access_token, tokenRes.access_token);
+    });
+
+    test("report_autofix_result validates the PR link, accepts one report per dispatch and notifies non auto-fix channels", async () => {
+        Notification.init();
+        const received = [];
+        const hook = express();
+        hook.use(express.json());
+        hook.post("/", (req, res) => {
+            received.push(req.body.msg);
+            res.end("ok");
+        });
+        let hookServer;
+        await new Promise((resolve) => {
+            hookServer = hook.listen(0, resolve);
+        });
+        try {
+            const url = `http://127.0.0.1:${hookServer.address().port}/`;
+            const insert = (name, config) =>
+                R.knex("notification").insert({ name, user_id: alice.id, active: true, config: JSON.stringify({ name, ...config }) });
+            const [webhookId] = await insert("report-hook", { type: "webhook", webhookURL: url, webhookContentType: "json" });
+            const [agentId] = await insert("report-agent", { type: "aiAgentAutofix", mode: "webhook", webhookURL: url });
+            await R.knex("error_project")
+                .where({ id: aliceProjectId })
+                .update({ notification_ids: JSON.stringify([webhookId, agentId]) });
+            const [issueId] = await R.knex("error_issue").insert({
+                project_id: aliceProjectId,
+                fingerprint: "report-autofix",
+                title: "Report me",
+                first_seen: "2026-12-18 10:00:00",
+                last_seen: "2026-12-18 10:00:00",
+                event_count: 1,
+            });
+            await errorStore.logActivity(R.knex, issueId, "autofix");
+
+            const call = (args, id) =>
+                mcpRpc(base, aliceApiKey, "tools/call", { name: "report_autofix_result", arguments: { issueId, ...args } }, id).then(
+                    (r) => r.body.result
+                );
+            const prUrl = "https://github.com/acme/checkout/pull/42";
+
+            const bad = await call({ outcome: "pr_opened", prUrl: "https://evil.example/acme/checkout/pull/42", summary: "x" }, 60);
+            assert.strictEqual(bad.isError, true);
+            assert.match(bad.content[0].text, /prUrl must be a GitHub pull request URL/);
+
+            const ok = await call({ outcome: "pr_opened", prUrl, summary: "Guarded the cart" }, 61);
+            assert.strictEqual(ok.structuredContent.notified, true);
+            assert.strictEqual(received.length, 1);
+            assert.ok(received[0].startsWith("[Checkout API] Fix PR ready for review: Report me\n"));
+            assert.ok(received[0].endsWith(prUrl));
+            const logged = await R.knex("error_activity").where({ issue_id: issueId, kind: "autofix_pr" }).first();
+            assert.strictEqual(logged.note, `${prUrl}\nGuarded the cart`);
+
+            const again = await call({ outcome: "no_fix", summary: "again" }, 62);
+            assert.strictEqual(again.isError, true);
+            assert.match(again.content[0].text, /No auto-fix is waiting for a report on this issue/);
+            assert.strictEqual(received.length, 1);
+        } finally {
+            await new Promise((resolve) => hookServer.close(resolve));
+        }
     });
 
     test("plugin stdio-bridge.mjs and standalone status-board-mcp CLI both work over stdio", async () => {

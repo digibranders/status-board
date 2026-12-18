@@ -105,5 +105,7 @@ function logAlertFailure(error) {
 
 module.exports = {
     createAlerter,
+    defuse,
+    sendToChannels,
     logAlertFailure,
 };

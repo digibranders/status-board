@@ -190,6 +190,15 @@ function createV1ApiRouter() {
         }
     });
 
+    router.post("/api/v1/errors/issues/:id/autofix-result", requireMcpAuth({ requiredScope: "mcp:write" }), async (req, res) => {
+        try {
+            const result = await service.reportAutofixResult(req.mcpAuth.userId, Number(req.params.id), req.body ?? {});
+            res.json(result);
+        } catch (error) {
+            handleApiError(res, error);
+        }
+    });
+
     router.get("/api/v1/status-pages", requireMcpAuth({ requiredScope: "mcp:read" }), async (req, res) => {
         try {
             res.json({ ok: true, statusPages: await service.listStatusPages() });
