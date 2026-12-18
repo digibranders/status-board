@@ -67,7 +67,7 @@ describe("auto-fix dispatch state", () => {
     test("claim after resolved activity returns a new id", async () => {
         const id = await newIssue();
         const first = await claimAutofix(id);
-        await store.logActivity(R.knex, id, "resolved");
+        await store.updateIssues("alice", [id], "resolved");
         const second = await claimAutofix(id);
         assert.strictEqual(typeof second, "number");
         assert.notStrictEqual(second, first);
@@ -91,6 +91,24 @@ describe("auto-fix dispatch state", () => {
         assert.strictEqual(fired.kind, "autofix");
         assert.strictEqual(fired.note, "https://claude.ai/code/session_1");
         assert.strictEqual(await claimAutofix(id), null);
+    });
+
+    test("markAutofixFailed ignores unknown ids and rows that are not autofix", async () => {
+        const id = await newIssue();
+        assert.strictEqual(await markAutofixFailed(999999, "x"), 0);
+        await store.logActivity(R.knex, id, "note", "keep");
+        const note = await R.knex("error_activity").where({ issue_id: id, kind: "note" }).first();
+        assert.strictEqual(await markAutofixFailed(note.id, "x"), 0);
+        assert.deepStrictEqual(await row(note.id), note);
+    });
+
+    test("markAutofixFired ignores unknown ids and rows that are not autofix", async () => {
+        const id = await newIssue();
+        assert.strictEqual(await markAutofixFired(999999, "https://x"), 0);
+        await store.logActivity(R.knex, id, "note", "keep");
+        const note = await R.knex("error_activity").where({ issue_id: id, kind: "note" }).first();
+        assert.strictEqual(await markAutofixFired(note.id, "https://x"), 0);
+        assert.deepStrictEqual(await row(note.id), note);
     });
 
     test("force claims even when one is already waiting", async () => {

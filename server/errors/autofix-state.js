@@ -12,6 +12,7 @@ const NOTE_MAX = 2000;
  * @returns {Promise<?number>} Id of the new autofix activity, or null when one is already waiting
  */
 async function claimAutofix(issueId, { force = false } = {}) {
+    // Read-then-insert is race-safe only because SQLite serialises write transactions; MariaDB would need a lock or a unique constraint
     return R.knex.transaction(async (trx) => {
         if (!force) {
             const latest = await trx("error_activity")
@@ -33,22 +34,23 @@ async function claimAutofix(issueId, { force = false } = {}) {
  * Releases a claim so a later dispatch can go ahead.
  * @param {number} activityId Activity returned by claimAutofix
  * @param {string} message Why it failed
- * @returns {Promise<void>}
+ * @returns {Promise<number>} Rows changed: 0 when the id is unknown or is not a waiting autofix
  */
 async function markAutofixFailed(activityId, message) {
-    await R.knex("error_activity")
-        .where({ id: activityId })
+    return R.knex("error_activity")
+        .where({ id: activityId, kind: "autofix" })
         .update({ kind: "autofix_failed", note: String(message).slice(0, NOTE_MAX) });
 }
 
 /**
+ * Records the cloud session a claim started.
  * @param {number} activityId Activity returned by claimAutofix
  * @param {string} sessionUrl Cloud session that was started
- * @returns {Promise<void>}
+ * @returns {Promise<number>} Rows changed: 0 when the id is unknown or is not a waiting autofix
  */
 async function markAutofixFired(activityId, sessionUrl) {
-    await R.knex("error_activity")
-        .where({ id: activityId })
+    return R.knex("error_activity")
+        .where({ id: activityId, kind: "autofix" })
         .update({ note: String(sessionUrl).slice(0, NOTE_MAX) });
 }
 
