@@ -169,7 +169,7 @@ describe("AIAgentAutofix cloud PR notification provider", () => {
         assert.strictEqual(received.length, beforeCount + 2);
     });
 
-    test("skips monitor_up recovery by default and dispatches monitor_down", async () => {
+    test("skips monitor_up recovery by default and skips monitor_down in routine mode", async () => {
         const provider = new AIAgentAutofix();
         const notif = {
             id: 2,
@@ -185,11 +185,20 @@ describe("AIAgentAutofix cloud PR notification provider", () => {
 
         const beforeCount = received.length;
         const downRes = await provider.send(notif, "500 Error", monitor, { status: DOWN, msg: "500 Internal Server Error" }, null);
-        assert.match(downRes, /Fired Claude session/);
+        assert.strictEqual(downRes, "Skipped: the Claude routine mode handles error tracking alerts only.");
+        const noRepo = await provider.send({ ...notif, id: 22, autofixGithubRepo: "" }, "500 Error", monitor, { status: DOWN, msg: "x" }, null);
+        assert.match(noRepo, /^Skipped: the Claude routine mode/);
+        assert.strictEqual(received.length, beforeCount);
+    });
+
+    test("webhook_autofix still dispatches monitor_down alerts", async () => {
+        const provider = new AIAgentAutofix();
+        const notif = { id: 21, autofixMode: "webhook_autofix", autofixEndpointUrl: `${base}/webhook-autofix` };
+        const monitor = { id: 6, name: "Auth API", type: "http", url: "https://auth.example.com" };
+        const beforeCount = received.length;
+        const res = await provider.send(notif, "500 Error", monitor, { status: DOWN, msg: "500" }, null);
+        assert.match(res, /Dispatched alert to AI Auto-Fix webhook/);
         assert.strictEqual(received.length, beforeCount + 1);
-        const req = received.at(-1);
-        assert.strictEqual(req.headers.authorization, "Bearer routine-secret");
-        assert.ok(req.body.text.includes('"monitorId": 5'));
     });
 
     const routineErrorMeta = {
@@ -258,6 +267,18 @@ describe("AIAgentAutofix cloud PR notification provider", () => {
         assert.match(await provider.send(routineNotif(), "m", null, null, meta), /Fired Claude session/);
     });
 
+    test("claude_routine without a bearer token throws before any request and releases the claim", async () => {
+        const provider = new AIAgentAutofix();
+        const meta = await issueMeta(routineErrorMeta);
+        const before = received.length;
+        await assert.rejects(
+            provider.send({ ...routineNotif(), autofixBearerToken: "  " }, "m", null, null, meta),
+            /Bearer token is required for the Claude routine mode\./
+        );
+        assert.strictEqual(received.length, before);
+        assert.ok(await R.knex("error_activity").where({ issue_id: meta.issueId, kind: "autofix_failed" }).first());
+    });
+
     test("skips error alert without error details", async () => {
         const provider = new AIAgentAutofix();
         const before = received.length;
@@ -275,13 +296,57 @@ describe("AIAgentAutofix cloud PR notification provider", () => {
         assert.strictEqual(await R.knex("error_activity").where({ issue_id: meta.issueId }).first(), undefined);
     });
 
-    test("manual dispatch ignores the verdict and the claim", async () => {
+    test("manual dispatch force-claims: a second forced dispatch writes a second autofix row", async () => {
         const provider = new AIAgentAutofix();
-        const meta = await issueMeta(routineErrorMeta, { autofix: undefined, manualTrigger: true });
+        const meta = await issueMeta(routineErrorMeta, { autofix: undefined, manualTrigger: true, monitorName: "Manual Rows" });
         const before = received.length;
         await provider.send(routineNotif(), "m", null, null, meta);
         await provider.send(routineNotif(), "m", null, null, meta);
         assert.strictEqual(received.length, before + 2);
+        assert.strictEqual((await R.knex("error_activity").where({ issue_id: meta.issueId, kind: "autofix" })).length, 2);
+    });
+
+    test("manual dispatch is capped at 10 per project per hour in the same window as automatic ones", async () => {
+        const provider = new AIAgentAutofix();
+        const before = received.length;
+        const name = "Manual Cap Project";
+        for (let i = 0; i < 5; i++) {
+            await provider.send(routineNotif(), "m", null, null, await issueMeta(routineErrorMeta, { monitorName: name }));
+        }
+        const auto = await provider.send(routineNotif(), "m", null, null, await issueMeta(routineErrorMeta, { monitorName: name }));
+        assert.match(auto, /^Skipped: too many auto-fixes/);
+        const results = [];
+        for (let i = 0; i < 6; i++) {
+            const meta = await issueMeta(routineErrorMeta, { monitorName: name, autofix: undefined, manualTrigger: true });
+            results.push(await provider.send(routineNotif(), "m", null, null, meta));
+        }
+        assert.ok(results.slice(0, 5).every((r) => /Fired Claude session/.test(r)));
+        assert.strictEqual(results[5], "Skipped: hourly auto-fix limit reached for this project.");
+        assert.strictEqual(received.length, before + 10);
+    });
+
+    test("a manual dispatch past the cap writes no activity", async () => {
+        const provider = new AIAgentAutofix();
+        const name = "Manual Cap Rows";
+        for (let i = 0; i < 10; i++) {
+            await provider.send(routineNotif(), "m", null, null, await issueMeta(routineErrorMeta, { monitorName: name, manualTrigger: true, autofix: undefined }));
+        }
+        const meta = await issueMeta(routineErrorMeta, { monitorName: name, manualTrigger: true, autofix: undefined });
+        assert.match(await provider.send(routineNotif(), "m", null, null, meta), /^Skipped: hourly auto-fix limit/);
+        assert.strictEqual(await R.knex("error_activity").where({ issue_id: meta.issueId }).first(), undefined);
+    });
+
+    test("a claim that throws releases the cap slot and rethrows", async () => {
+        const provider = new AIAgentAutofix();
+        const name = "Claim Throws Project";
+        const meta = await issueMeta(routineErrorMeta, { monitorName: name });
+        await R.knex.schema.renameTable("error_activity", "error_activity_off");
+        try {
+            await assert.rejects(provider.send(routineNotif(), "m", null, null, meta));
+        } finally {
+            await R.knex.schema.renameTable("error_activity_off", "error_activity");
+        }
+        assert.strictEqual(provider.firesByProject.get(name).length, 0);
     });
 
     test("sixth fire within an hour for one project is skipped", async () => {

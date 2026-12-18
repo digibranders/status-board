@@ -132,6 +132,7 @@ describe("auto-fix dispatch state", () => {
 describe("auto-fix report", () => {
     const PR = "https://github.com/acme/web/pull/7";
     let projectId;
+    let bobProjectId;
     let hook;
     let received;
     let n = 0;
@@ -194,8 +195,9 @@ describe("auto-fix report", () => {
         const channel = (name, config) =>
             R.knex("notification").insert({ name, user_id: "alice", active: true, config: JSON.stringify({ name, ...config }) });
         const [webhookId] = await channel("hook", { type: "webhook", webhookURL: url, webhookContentType: "json" });
-        const [autofixId] = await channel("agent", { type: "aiAgentAutofix", mode: "webhook", webhookURL: url });
+        const [autofixId] = await channel("agent", { type: "aiAgentAutofix", mode: "webhook", webhookURL: url, autofixGithubRepo: "Acme/Web" });
         projectId = (await projects.createProject("alice", { name: "Web Shop", notificationIds: [webhookId, autofixId] })).id;
+        bobProjectId = (await projects.createProject("bob", { name: "Bob App" })).id;
     });
 
     after(async () => {
@@ -236,6 +238,81 @@ describe("auto-fix report", () => {
             );
         }
         assert.strictEqual((await activity(id)).pop().kind, "autofix");
+    });
+
+    test("accepts a PR in a repository set on an auto-fix channel, in any letter case", async () => {
+        const id = await issueWith(["autofix"]);
+        const result = await reportAutofix("alice", id, { outcome: "pr_opened", prUrl: "https://github.com/ACME/web/pull/9", summary: "x" });
+        assert.strictEqual(result.notified, true);
+        assert.strictEqual((await activity(id)).pop().kind, "autofix_pr");
+    });
+
+    test("accepts a PR in the repository of an auto-fix channel that is not attached to the project", async () => {
+        await R.knex("notification").insert({
+            name: "other agent",
+            user_id: "alice",
+            active: true,
+            config: JSON.stringify({ type: "aiAgentAutofix", autofixGithubRepo: "other/repo" }),
+        });
+        const id = await issueWith(["autofix"]);
+        await reportAutofix("alice", id, { outcome: "pr_opened", prUrl: "https://github.com/other/repo/pull/1", summary: "x" });
+        assert.strictEqual((await activity(id)).pop().kind, "autofix_pr");
+    });
+
+    test("rejects a PR in another repository and writes no activity", async () => {
+        received = [];
+        const id = await issueWith(["autofix"]);
+        await assert.rejects(
+            reportAutofix("alice", id, { outcome: "pr_opened", prUrl: "https://github.com/evil/phish/pull/1", summary: "x" }),
+            /prUrl must be a pull request in a repository set on one of your auto-fix channels/
+        );
+        assert.strictEqual((await activity(id)).length, 1);
+        assert.strictEqual(received.length, 0);
+    });
+
+    test("rejects a PR when the owner has no auto-fix channel with a repository", async () => {
+        const [id] = await R.knex("error_issue").insert({
+            project_id: bobProjectId,
+            fingerprint: "bob-1",
+            title: "bob issue",
+            first_seen: "2026-12-18 10:00:00",
+            last_seen: "2026-12-18 10:00:00",
+            event_count: 1,
+        });
+        await store.logActivity(R.knex, id, "autofix");
+        await assert.rejects(
+            reportAutofix("bob", id, { outcome: "pr_opened", prUrl: PR, summary: "x" }),
+            /one of your auto-fix channels/
+        );
+        assert.strictEqual((await activity(id)).length, 1);
+    });
+
+    test("rejects dot segments in the repository path", async () => {
+        const id = await issueWith(["autofix"]);
+        for (const prUrl of ["https://github.com/../web/pull/7", "https://github.com/acme/../pull/7", "https://github.com/./web/pull/7"]) {
+            await assert.rejects(reportAutofix("alice", id, { outcome: "pr_opened", prUrl, summary: "x" }), /prUrl must be a GitHub pull request URL/);
+        }
+        assert.strictEqual((await activity(id)).length, 1);
+    });
+
+    test("a channel with a bad config does not stop the good channels being notified", async () => {
+        received = [];
+        const [badId] = await R.knex("notification").insert({ name: "bad", user_id: "alice", active: true, config: "{not json" });
+        const project = await projects.createProject("alice", { name: "Mixed", notificationIds: [badId] });
+        const [hookRow] = await R.knex("notification").where({ user_id: "alice", name: "hook" });
+        await R.knex("error_project").where({ id: project.id }).update({ notification_ids: JSON.stringify([badId, hookRow.id]) });
+        const [id] = await R.knex("error_issue").insert({
+            project_id: project.id,
+            fingerprint: "mixed-1",
+            title: "mixed",
+            first_seen: "2026-12-18 10:00:00",
+            last_seen: "2026-12-18 10:00:00",
+            event_count: 1,
+        });
+        await store.logActivity(R.knex, id, "autofix");
+        const result = await reportAutofix("alice", id, { outcome: "no_fix", summary: "x" });
+        assert.deepStrictEqual(result, { notified: true });
+        assert.strictEqual(received.length, 1);
     });
 
     test("rejects a second report and a report with no dispatch", async () => {

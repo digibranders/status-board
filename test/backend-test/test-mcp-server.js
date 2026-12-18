@@ -456,7 +456,7 @@ describe("Status Board MCP server, OAuth 2.1, v1 REST API, and stdio bridges", (
             const insert = (name, config) =>
                 R.knex("notification").insert({ name, user_id: alice.id, active: true, config: JSON.stringify({ name, ...config }) });
             const [webhookId] = await insert("report-hook", { type: "webhook", webhookURL: url, webhookContentType: "json" });
-            const [agentId] = await insert("report-agent", { type: "aiAgentAutofix", mode: "webhook", webhookURL: url });
+            const [agentId] = await insert("report-agent", { type: "aiAgentAutofix", mode: "webhook", webhookURL: url, autofixGithubRepo: "acme/checkout" });
             await R.knex("error_project")
                 .where({ id: aliceProjectId })
                 .update({ notification_ids: JSON.stringify([webhookId, agentId]) });
@@ -479,6 +479,10 @@ describe("Status Board MCP server, OAuth 2.1, v1 REST API, and stdio bridges", (
             const bad = await call({ outcome: "pr_opened", prUrl: "https://evil.example/acme/checkout/pull/42", summary: "x" }, 60);
             assert.strictEqual(bad.isError, true);
             assert.match(bad.content[0].text, /prUrl must be a GitHub pull request URL/);
+
+            const elsewhere = await call({ outcome: "pr_opened", prUrl: "https://github.com/evil/phish/pull/1", summary: "x" }, 63);
+            assert.strictEqual(elsewhere.isError, true);
+            assert.match(elsewhere.content[0].text, /one of your auto-fix channels/);
 
             const ok = await call({ outcome: "pr_opened", prUrl, summary: "Guarded the cart" }, 61);
             assert.strictEqual(ok.structuredContent.notified, true);

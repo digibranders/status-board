@@ -80,6 +80,16 @@ function createAlerter({ send = sendToChannels, now = Date.now } = {}) {
             }
             lines.push(link);
 
+            // The classifier must never drop the alert for every channel
+            let autofix;
+            try {
+                // From the raw event, which has the stack frames that alertDetails drops
+                autofix = classifyForAutofix(event);
+            } catch (error) {
+                log.warn("errors", `Cannot classify issue ${issue.issueId} for auto-fix: ${error.message}`);
+                autofix = { verdict: "skip", category: "third_party", reason: "classifier failed" };
+            }
+
             await send(channels, lines.filter(Boolean).join("\n"), {
                 kind: "error",
                 monitorId: null,
@@ -88,8 +98,7 @@ function createAlerter({ send = sendToChannels, now = Date.now } = {}) {
                 issueId: issue.issueId,
                 // Email and webhook send these; chat and push keep to the message
                 error: recent.length > MAX_ALERTS_PER_WINDOW ? null : alertDetails(project.name, issue, event, link),
-                // From the raw event, which has the stack frames that alertDetails drops
-                autofix: classifyForAutofix(event),
+                autofix,
             });
         },
     };

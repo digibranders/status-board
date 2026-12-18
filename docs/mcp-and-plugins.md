@@ -73,7 +73,7 @@ Both Claude and Codex marketplaces share `plugins/status-board/`, including a **
 
 ## 4. Automatic Alerts → Cloud Auto-Fix → Pull Request
 
-When an error project reports a new or returning error, Status Board classifies it with simple rules (code bug, infrastructure, client noise, third party, low level). Only likely code bugs go on. For those, Status Board fires your Claude Code routine once. The routine session reads the issue through the Status Board MCP connector, fixes it in the right repo, opens a PR on a `claude/autofix-<issueId>` branch, then calls `report_autofix_result`. Status Board then sends a "Fix PR ready for review" message to the project's other notification channels (not the auto-fix channel). This is needed because a PR opened by a cloud session carries your own GitHub user, and GitHub does not notify you about your own PRs.
+When an error project reports a new or returning error, Status Board classifies it with simple rules (code bug, infrastructure, client noise, third party, low level). Only likely code bugs go on. For those, Status Board fires your Claude Code routine once. The routine session reads the issue through the Status Board MCP connector, fixes it in the right repo, opens a PR on a `claude/autofix-<issueId>` branch, then calls `report_autofix_result`. The session may also report that no code fix is needed. Status Board then sends a "Fix PR ready for review" message to the project's other notification channels (not the auto-fix channel). This is needed because a PR opened by a cloud session carries your own GitHub user, and GitHub does not notify you about your own PRs.
 
 ### One-time setup
 
@@ -85,7 +85,7 @@ When an error project reports a new or returning error, Status Board classifies 
 
 ### For each project
 
-1. In **Settings → Notifications → Setup Notification**, create an **AI Agent Auto-Fix (Cloud PR)** channel with mode **Claude routine**. Enter the trigger URL, the token, and the repo in the **GitHub Repository** field (`owner/repo`).
+1. In **Settings → Notifications → Setup Notification**, create an **AI Agent Auto-Fix (Cloud PR)** channel with mode **Claude Code Cloud Routine Trigger (API Webhook)**. Enter the trigger URL in **Cloud Trigger / Webhook URL**, the **Bearer Token** (required in this mode), and the repo in the **GitHub Repository** field (`owner/repo`). Routine channels are for Error Tracking projects only: monitor alerts are skipped.
 2. Attach the channel to the Error Tracking project, together with your phone push channel. The push channel receives the "Fix PR ready for review" message.
 
 ### The routine prompt
@@ -103,19 +103,20 @@ A production error from Status Board is described in the routine-fire-payload bl
 6. Call report_autofix_result with outcome "pr_opened", the PR URL and a one-paragraph summary.
 ```
 
-`report_autofix_result` (REST: `POST /api/v1/errors/issues/:id/autofix-result`) takes outcome `pr_opened` with a GitHub PR URL, or `no_fix`, plus a summary. Status Board rejects any PR URL that is not `https://github.com/<owner>/<repo>/pull/<n>` and accepts one report per dispatch.
+`report_autofix_result` (REST: `POST /api/v1/errors/issues/:id/autofix-result`) takes outcome `pr_opened` with a GitHub PR URL, or `no_fix`, plus a summary. Status Board rejects any PR URL that is not `https://github.com/<owner>/<repo>/pull/<n>`, and the repository must be the one set on one of your auto-fix channels. It accepts one report per dispatch. The PR link in the "Fix PR ready" message is therefore always in a repository you configured.
 
 ### Dispatch rules
 
 - Each issue is dispatched once until it is resolved. The state lives on the issue's activity log and survives restarts.
-- Each project gets at most 5 dispatches per hour. Failed fires still count, and skipped errors are not queued for later.
+- Each project gets at most 5 automatic dispatches per hour. Manual dispatches are capped at 10 per project per hour, counted in the same window. Failed fires still count, and skipped errors are not queued for later.
+- If a fired session never reports back, the issue stays marked as dispatched until you resolve it.
 - To retry a failed dispatch, use the MCP tool or `POST /api/v1/autofix/dispatch`.
 - The fire text is short and trimmed: it holds the `repo` and the Status Board `issueId`, and never user email, cookies, headers or local variables.
 
 ### Limits and costs
 
 - Each fire is a routine run and uses your subscription.
-- Routines allow 30 fires per hour per routine and 100 per hour per account. Status Board's own cap of 5 per project per hour stays well below these.
+- Routines allow 30 fires per hour per routine and 100 per hour per account. These limits are shared across all projects that use the routine, so many busy projects can reach them even with the per-project cap of 5.
 - Routines are a research preview, so the API may change.
 
 ### Alternative: GitHub Actions
@@ -126,4 +127,4 @@ This still works if you prefer to run the agent in your own CI.
 2. Set variable `STATUS_BOARD_URL` (`https://<your-status-board>`), secret `STATUS_BOARD_API_KEY` (`uk...`), and secret `ANTHROPIC_API_KEY` and/or `OPENAI_API_KEY`.
 3. In the **AI Agent Auto-Fix (Cloud PR)** channel, choose **GitHub Actions `repository_dispatch`** (or **HMAC-signed Webhook**), enter `owner/repo` and a GitHub PAT (`actions:write` or `repo`), and attach the channel to your monitors and Error Tracking projects.
 
-Safeguards for this mode: a deduplication cooldown per issue or monitor (default 60 min), automatic skip for recovery (`UP`) notifications and `dev`/`test`/`local`/`preview` error environments, and GitHub `client_payload` 10-key compliance.
+Safeguards for this mode: error alerts use the one-dispatch-per-issue claim and the per-project hourly cap in every mode, and the deduplication cooldown (default 60 min) applies to monitor alerts. Also an automatic skip for recovery (`UP`) notifications and `dev`/`test`/`local`/`preview` error environments, and GitHub `client_payload` 10-key compliance.

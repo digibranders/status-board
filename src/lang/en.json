@@ -1942,6 +1942,7 @@
     "autofixEventType": "Dispatch Event Type",
     "autofixEndpointUrl": "Cloud Trigger / Webhook URL",
     "autofixBearerToken": "Bearer Token (Optional)",
+    "autofixRoutineTokenHelp": "Required in this mode. Use the token from the routine's API trigger.",
     "autofixWebhookSecret": "HMAC Signing Secret (Optional)",
     "autofixCooldownMinutes": "Deduplication Cooldown (Minutes)",
     "autofixInstructions": "Agent Instructions (Optional)"

@@ -5,7 +5,20 @@ const { defuse, sendToChannels } = require("./alerts");
 
 const NOTE_MAX = 2000;
 const SUMMARY_MAX = 1500;
-const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
+// Segments start with a letter, digit or underscore, so ".." and "." cannot form a path
+const PR_URL = /^https:\/\/github\.com\/(\w[\w.-]*\/\w[\w.-]*)\/pull\/\d+$/;
+
+/**
+ * @param {?string} json A notification row's config
+ * @returns {?object} The parsed config, or null when it is not valid JSON
+ */
+function parseConfig(json) {
+    try {
+        return JSON.parse(json);
+    } catch (_) {
+        return null;
+    }
+}
 
 /**
  * Reserves the one auto-fix dispatch an issue gets until it is resolved.
@@ -67,7 +80,7 @@ async function markAutofixFired(activityId, sessionUrl) {
  * @param {?string} input.prUrl The GitHub pull request, required for pr_opened
  * @param {string} input.summary What was done or why there is no code fix
  * @returns {Promise<{notified: boolean}>} Whether the owner's channels were sent the message
- * @throws {Error} When the issue is not the owner's, no dispatch is waiting, or prUrl is not a GitHub pull request
+ * @throws {Error} When the issue is not the owner's, no dispatch is waiting, or prUrl is not a pull request in a repository of one of the owner's auto-fix channels
  */
 async function reportAutofix(userId, issueId, { outcome, prUrl, summary }) {
     const issue = await requireIssue(userId, issueId);
@@ -78,8 +91,20 @@ async function reportAutofix(userId, issueId, { outcome, prUrl, summary }) {
         throw new Error("summary is required, 1 to 1500 characters");
     }
     const opened = outcome === "pr_opened";
-    if (opened && !(typeof prUrl === "string" && PR_URL.test(prUrl))) {
+    const repo = opened && typeof prUrl === "string" ? PR_URL.exec(prUrl)?.[1] : null;
+    if (opened && !repo) {
         throw new Error("prUrl must be a GitHub pull request URL");
+    }
+    // A prompt-injected session could name any repository, so the link must be one the owner set up
+    if (opened) {
+        const rows = await R.knex("notification").where({ user_id: userId, active: true });
+        const allowed = rows
+            .map((row) => parseConfig(row.config))
+            .filter((config) => config?.type === "aiAgentAutofix")
+            .map((config) => String(config.autofixGithubRepo ?? "").trim().toLowerCase());
+        if (!allowed.includes(repo.toLowerCase())) {
+            throw new Error("prUrl must be a pull request in a repository set on one of your auto-fix channels");
+        }
     }
 
     await R.knex.transaction(async (trx) => {
@@ -104,7 +129,10 @@ async function reportAutofix(userId, issueId, { outcome, prUrl, summary }) {
         const channels = await R.knex("notification")
             .where({ user_id: userId, active: true })
             .whereIn("id", JSON.parse(project.notification_ids || "[]"));
-        const targets = channels.filter((row) => JSON.parse(row.config).type !== "aiAgentAutofix");
+        const targets = channels.filter((row) => {
+            const config = parseConfig(row.config);
+            return config !== null && config.type !== "aiAgentAutofix";
+        });
         if (targets.length === 0) {
             return { notified: false };
         }

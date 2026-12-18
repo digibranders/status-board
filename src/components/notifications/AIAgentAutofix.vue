@@ -89,6 +89,9 @@
                 v-model="notificationForm.notification.autofixBearerToken"
                 autocomplete="new-password"
             />
+            <p v-if="notificationForm.notification.autofixMode === 'claude_routine'" class="ui-notif__help">
+                {{ $t("autofixRoutineTokenHelp") }}
+            </p>
         </div>
 
         <div v-if="notificationForm.notification.autofixMode === 'webhook_autofix'" class="ui-notif__field">

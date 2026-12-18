@@ -253,6 +253,19 @@ describe("error tracking", () => {
         assert.strictEqual(metas[0].autofix.verdict, "fix");
     });
 
+    test("an event that makes the classifier throw still sends the alert, as a skip", async () => {
+        const metas = [];
+        const alerter = createAlerter({ send: async (_channels, _message, meta) => metas.push(meta) });
+        const row = await R.knex("error_project").where({ id: project.id }).first();
+        const issue = { change: "new", title: "TypeError: boom", culprit: "app.js", issueId: 44 };
+        const event = normalizeEvent({ environment: "production", exception: { values: [{ type: "TypeError", value: "boom" }] } });
+        // Iterable for alertDetails but without .some, so only the classifier throws
+        event.exceptions[0].frames = new Set();
+        await alerter.alert(row, issue, event);
+        assert.strictEqual(metas.length, 1);
+        assert.deepStrictEqual(metas[0].autofix, { verdict: "skip", category: "third_party", reason: "classifier failed" });
+    });
+
     test("with history kept forever, old events still expire and issues stay", async () => {
         const later = new Date(Date.now() + 100 * 24 * 60 * 60 * 1000);
         const before = (await store.listIssues("alice", { status: "all" })).length;

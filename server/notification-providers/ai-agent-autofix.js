@@ -8,6 +8,8 @@ const { claimAutofix, markAutofixFailed, markAutofixFired } = require("../errors
 const DEFAULT_COOLDOWN_MINUTES = 60;
 const MAX_FIRE_TEXT_CHARS = 65536;
 const MAX_FIRES_PER_PROJECT_PER_HOUR = 5;
+// Manual dispatch can be triggered by a prompt-injected session, so it is bounded too
+const MAX_MANUAL_FIRES_PER_PROJECT_PER_HOUR = 10;
 const HOUR_MS = 60 * 60 * 1000;
 const ROUTINE_HEADERS = {
     "anthropic-version": "2023-06-01",
@@ -228,20 +230,32 @@ class AIAgentAutofix extends NotificationProvider {
         const now = Date.now();
         const recent = (this.firesByProject.get(meta.monitorName) ?? []).filter((t) => now - t < HOUR_MS);
         this.firesByProject.set(meta.monitorName, recent);
-        if (!meta.manualTrigger && recent.length >= MAX_FIRES_PER_PROJECT_PER_HOUR) {
+        const cap = meta.manualTrigger ? MAX_MANUAL_FIRES_PER_PROJECT_PER_HOUR : MAX_FIRES_PER_PROJECT_PER_HOUR;
+        if (recent.length >= cap) {
             log.warn("errors", `Auto-fix skipped for issue ${meta.issueId}: hourly cap reached for ${meta.monitorName}`);
-            return "Skipped: too many auto-fixes for this project in the last hour.";
+            return meta.manualTrigger
+                ? "Skipped: hourly auto-fix limit reached for this project."
+                : "Skipped: too many auto-fixes for this project in the last hour.";
         }
         // Reserve the slot before the await, so alerts that arrive together cannot all pass the cap check.
         // A failed dispatch keeps its slot on purpose, to protect the routine's 30 per hour limit.
         recent.push(now);
-        const activityId = await claimAutofix(meta.issueId, { force: Boolean(meta.manualTrigger) });
-        if (activityId === null) {
+        const releaseSlot = () => {
             const slots = this.firesByProject.get(meta.monitorName);
             const at = slots?.indexOf(now) ?? -1;
             if (at !== -1) {
                 slots.splice(at, 1);
             }
+        };
+        let activityId;
+        try {
+            activityId = await claimAutofix(meta.issueId, { force: Boolean(meta.manualTrigger) });
+        } catch (error) {
+            releaseSlot();
+            throw error;
+        }
+        if (activityId === null) {
+            releaseSlot();
             return "Already dispatched";
         }
 
@@ -297,10 +311,17 @@ class AIAgentAutofix extends NotificationProvider {
             }
 
             if (mode === "claude_routine") {
+                // The routine prompt only handles error issues; the test ping still goes through
+                if (payload.kind !== "error" && payload.kind !== "test") {
+                    return { message: "Skipped: the Claude routine mode handles error tracking alerts only." };
+                }
                 const triggerUrl = String(notification.autofixEndpointUrl || "").trim();
                 const token = String(notification.autofixBearerToken || "").trim();
                 if (!triggerUrl) {
                     throw new Error("Cloud trigger URL is required.");
+                }
+                if (!token) {
+                    throw new Error("Bearer token is required for the Claude routine mode.");
                 }
                 const repo = String(notification.autofixGithubRepo || "").trim();
                 if (!repo) {
@@ -309,11 +330,9 @@ class AIAgentAutofix extends NotificationProvider {
                 const headers = {
                     "Content-Type": "application/json",
                     "User-Agent": "Status-Board-Autofix",
+                    Authorization: `Bearer ${token}`,
                     ...ROUTINE_HEADERS,
                 };
-                if (token) {
-                    headers.Authorization = `Bearer ${token}`;
-                }
                 const config = this.getAxiosConfigWithProxy({ headers });
                 const response = await axios.post(triggerUrl, { text: this.buildFireText(payload, repo) }, config);
                 const sessionUrl = response.data?.claude_code_session_url;
