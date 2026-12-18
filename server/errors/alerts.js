@@ -2,6 +2,7 @@ const { R } = require("redbean-node");
 const { log } = require("../../src/util");
 const { Settings } = require("../settings");
 const { alertDetails } = require("./alert-details");
+const { classifyForAutofix } = require("./autofix-gate");
 
 const WINDOW_MS = 60 * 60 * 1000;
 const MAX_ALERTS_PER_WINDOW = 10;
@@ -87,6 +88,8 @@ function createAlerter({ send = sendToChannels, now = Date.now } = {}) {
                 issueId: issue.issueId,
                 // Email and webhook send these; chat and push keep to the message
                 error: recent.length > MAX_ALERTS_PER_WINDOW ? null : alertDetails(project.name, issue, event, link),
+                // From the raw event, which has the stack frames that alertDetails drops
+                autofix: classifyForAutofix(event),
             });
         },
     };

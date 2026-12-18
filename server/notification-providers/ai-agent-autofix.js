@@ -1,11 +1,14 @@
 const crypto = require("node:crypto");
 const axios = require("axios");
 const NotificationProvider = require("./notification-provider");
-const { DOWN, UP } = require("../../src/util");
+const { DOWN, UP, log } = require("../../src/util");
 const { Settings } = require("../settings");
+const { claimAutofix, markAutofixFailed, markAutofixFired } = require("../errors/autofix-state");
 
 const DEFAULT_COOLDOWN_MINUTES = 60;
 const MAX_FIRE_TEXT_CHARS = 65536;
+const MAX_FIRES_PER_PROJECT_PER_HOUR = 5;
+const HOUR_MS = 60 * 60 * 1000;
 const ROUTINE_HEADERS = {
     "anthropic-version": "2023-06-01",
     "anthropic-beta": "experimental-cc-routine-2026-04-01",
@@ -24,6 +27,13 @@ class AIAgentAutofix extends NotificationProvider {
      * @type {Map<string, number>}
      */
     lastDispatchByTarget = new Map();
+
+    /**
+     * Fire times per project name for the hourly cap on error auto-fixes.
+     * shortcut: resets on restart, move to error_activity counts if bursts after deploys matter
+     * @type {Map<string, number[]>}
+     */
+    firesByProject = new Map();
 
     /**
      * Build a compact, secret-free payload compatible with GitHub `repository_dispatch` (<= 10 top-level keys)
@@ -138,7 +148,7 @@ class AIAgentAutofix extends NotificationProvider {
             culprit: clip(e?.culprit, 300),
             stack: (e?.stack ?? []).slice(0, 8).map((f) => clip(f, 300)),
             statusBoardUrl: payload.statusBoardUrl,
-            link: clip(e?.link, 500).split("?")[0],
+            link: clip(e?.link, 500).split(/[?#]/)[0],
         };
         if (!e && payload.monitor) {
             fields.monitorId = payload.monitor.id;
@@ -194,16 +204,59 @@ class AIAgentAutofix extends NotificationProvider {
             statusBoardUrl = "";
         }
 
+        // The "Many new errors" summary has kind "error" but no error details
+        if (meta?.kind === "error" && (!meta.error || !meta.issueId)) {
+            return "Skipped: no error details to fix.";
+        }
+
         const payload = this.buildPayload(notification, msg, monitorJSON, heartbeatJSON, meta, statusBoardUrl);
 
         if (payload.kind === "monitor_up" && !notification.autofixTriggerOnRecovery) {
             return "Skipped recovery event (auto-fix triggers on failures only).";
         }
 
-        if (this.isCoolingDown(notification, payload, meta)) {
-            return "Skipped duplicate dispatch within cooldown window.";
+        if (payload.kind !== "error") {
+            if (this.isCoolingDown(notification, payload, meta)) {
+                return "Skipped duplicate dispatch within cooldown window.";
+            }
+            return (await this.dispatch(notification, mode, payload)).message;
         }
 
+        if (meta.autofix?.verdict !== "fix" && !meta.manualTrigger) {
+            return `Skipped: ${meta.autofix?.category ?? "not classified as a code bug"}`;
+        }
+        const now = Date.now();
+        const recent = (this.firesByProject.get(meta.monitorName) ?? []).filter((t) => now - t < HOUR_MS);
+        this.firesByProject.set(meta.monitorName, recent);
+        if (!meta.manualTrigger && recent.length >= MAX_FIRES_PER_PROJECT_PER_HOUR) {
+            log.warn("errors", `Auto-fix skipped for issue ${meta.issueId}: hourly cap reached for ${meta.monitorName}`);
+            return "Skipped: too many auto-fixes for this project in the last hour.";
+        }
+        const activityId = await claimAutofix(meta.issueId, { force: Boolean(meta.manualTrigger) });
+        if (activityId === null) {
+            return "Already dispatched";
+        }
+        recent.push(now);
+
+        let result;
+        try {
+            result = await this.dispatch(notification, mode, payload);
+        } catch (error) {
+            await markAutofixFailed(activityId, error.message).catch((e) => log.error("errors", `Cannot release auto-fix claim: ${e.message}`));
+            throw error;
+        }
+        await markAutofixFired(activityId, result.sessionUrl ?? result.message).catch((e) => log.error("errors", `Cannot record auto-fix session: ${e.message}`));
+        return result.message;
+    }
+
+    /**
+     * Send the payload to the configured agent endpoint.
+     * @param {object} notification Notification config
+     * @param {string} mode Auto-fix mode
+     * @param {object} payload Built payload
+     * @returns {Promise<{message: string, sessionUrl?: string}>} Result text and the cloud session url, when there is one
+     */
+    async dispatch(notification, mode, payload) {
         try {
             if (mode === "github_dispatch") {
                 const repo = String(notification.autofixGithubRepo || "").trim();
@@ -233,7 +286,7 @@ class AIAgentAutofix extends NotificationProvider {
                     },
                     config
                 );
-                return `Dispatched '${eventType}' to GitHub repo ${repo}.`;
+                return { message: `Dispatched '${eventType}' to GitHub repo ${repo}.` };
             }
 
             if (mode === "claude_routine") {
@@ -241,6 +294,10 @@ class AIAgentAutofix extends NotificationProvider {
                 const token = String(notification.autofixBearerToken || "").trim();
                 if (!triggerUrl) {
                     throw new Error("Cloud trigger URL is required.");
+                }
+                const repo = String(notification.autofixGithubRepo || "").trim();
+                if (!repo) {
+                    throw new Error("Repository must be in 'owner/repo' format.");
                 }
                 const headers = {
                     "Content-Type": "application/json",
@@ -251,9 +308,9 @@ class AIAgentAutofix extends NotificationProvider {
                     headers.Authorization = `Bearer ${token}`;
                 }
                 const config = this.getAxiosConfigWithProxy({ headers });
-                const repo = String(notification.autofixGithubRepo || "").trim();
                 const response = await axios.post(triggerUrl, { text: this.buildFireText(payload, repo) }, config);
-                return `Fired Claude session ${response.data?.claude_code_session_url ?? "(no session url returned)"}`;
+                const sessionUrl = response.data?.claude_code_session_url;
+                return { message: `Fired Claude session ${sessionUrl ?? "(no session url returned)"}`, sessionUrl };
             }
 
             // Default: webhook_autofix (signed JSON webhook for Codex Cloud / custom PR runners)
@@ -282,7 +339,7 @@ class AIAgentAutofix extends NotificationProvider {
             }
             const config = this.getAxiosConfigWithProxy({ headers });
             await axios.post(webhookUrl, body, config);
-            return "Dispatched alert to AI Auto-Fix webhook.";
+            return { message: "Dispatched alert to AI Auto-Fix webhook." };
         } catch (error) {
             this.throwGeneralAxiosError(error);
         }

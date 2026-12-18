@@ -2,14 +2,42 @@ const { describe, test, before, after } = require("node:test");
 const assert = require("node:assert");
 const crypto = require("node:crypto");
 const express = require("express");
+const { R } = require("redbean-node");
 
+// Loaded first on purpose: better-auth reads Database.dataDir from the module object it imports
+require("../../server/better-auth");
+const TestDB = require("../mock-testdb");
+const projects = require("../../server/errors/projects");
 const { Notification } = require("../../server/notification");
 const AIAgentAutofix = require("../../server/notification-providers/ai-agent-autofix");
 const { Settings } = require("../../server/settings");
 const { DOWN, UP } = require("../../src/util");
 
+const testDb = new TestDB("./data/test-ai-autofix-provider");
+
 describe("AIAgentAutofix cloud PR notification provider", () => {
     let server;
+    let projectId;
+    let issueCount = 0;
+
+    /**
+     * @param {object} base Error alert meta to start from
+     * @param {object} extra Fields that replace the defaults
+     * @returns {Promise<object>} Meta for a fresh issue that the classifier marked as fixable
+     */
+    async function issueMeta(base, extra = {}) {
+        issueCount += 1;
+        const [issueId] = await R.knex("error_issue").insert({
+            project_id: projectId,
+            fingerprint: `fp-${issueCount}`,
+            title: `issue ${issueCount}`,
+            first_seen: "2026-12-18 10:00:00",
+            last_seen: "2026-12-18 10:00:00",
+            event_count: 1,
+        });
+        return { ...base, issueId, autofix: { verdict: "fix", category: "code_bug", reason: "test" }, ...extra };
+    }
+
     let base;
     const received = [];
     const savedProxy = {
@@ -20,6 +48,16 @@ describe("AIAgentAutofix cloud PR notification provider", () => {
     };
 
     before(async () => {
+        await testDb.create();
+        await R.knex("better_auth_user").insert({
+            id: "alice",
+            name: "alice",
+            email: "alice@example.com",
+            emailVerified: false,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        });
+        projectId = (await projects.createProject("alice", { name: "Web Shop" })).id;
         delete process.env.HTTP_PROXY;
         delete process.env.HTTPS_PROXY;
         delete process.env.http_proxy;
@@ -64,7 +102,8 @@ describe("AIAgentAutofix cloud PR notification provider", () => {
         base = `http://127.0.0.1:${server.address().port}`;
     });
 
-    after(() => {
+    after(async () => {
+        await testDb.destroy();
         for (const [k, v] of Object.entries(savedProxy)) {
             if (v !== undefined) {
                 process.env[k] = v;
@@ -79,7 +118,7 @@ describe("AIAgentAutofix cloud PR notification provider", () => {
         assert.ok(Notification.providerList.aiAgentAutofix instanceof AIAgentAutofix);
     });
 
-    test("dispatches GitHub repository_dispatch with <= 10 client_payload keys and enforces cooldown", async () => {
+    test("dispatches GitHub repository_dispatch with <= 10 client_payload keys and dispatches once per issue", async () => {
         const provider = new AIAgentAutofix();
         const notif = {
             id: 1,
@@ -90,9 +129,8 @@ describe("AIAgentAutofix cloud PR notification provider", () => {
             autofixPreferredAgent: "claude",
             autofixCooldownMinutes: 60,
         };
-        const meta = {
+        const meta = await issueMeta({
             kind: "error",
-            issueId: 77,
             error: {
                 project: "web-api",
                 change: "new",
@@ -107,7 +145,7 @@ describe("AIAgentAutofix cloud PR notification provider", () => {
                 url: "https://api.example.com/v1/test",
                 link: "https://status.example.com/errors/77",
             },
-        };
+        });
 
         const beforeCount = received.length;
         const msg1 = await provider.send(notif, "[web-api] New error", null, null, meta);
@@ -119,11 +157,11 @@ describe("AIAgentAutofix cloud PR notification provider", () => {
         assert.strictEqual(req1.headers.authorization, "Bearer ghp_test_token");
         assert.strictEqual(req1.body.event_type, "status-board-alert");
         assert.ok(Object.keys(req1.body.client_payload).length <= 10);
-        assert.strictEqual(req1.body.client_payload.error.issueId, 77);
+        assert.strictEqual(req1.body.client_payload.error.issueId, meta.issueId);
 
-        // Second alert within cooldown is deduplicated
+        // A second alert for the same issue is deduplicated by the claim
         const msg2 = await provider.send(notif, "[web-api] New error", null, null, meta);
-        assert.match(msg2, /cooldown/i);
+        assert.match(msg2, /Already dispatched/);
         assert.strictEqual(received.length, beforeCount + 1);
 
         // Manual trigger bypasses cooldown
@@ -138,6 +176,7 @@ describe("AIAgentAutofix cloud PR notification provider", () => {
             autofixMode: "claude_routine",
             autofixEndpointUrl: `${base}/claude-routine`,
             autofixBearerToken: "routine-secret",
+            autofixGithubRepo: "acme/web",
         };
         const monitor = { id: 5, name: "Auth API", type: "http", url: "https://auth.example.com" };
 
@@ -155,7 +194,6 @@ describe("AIAgentAutofix cloud PR notification provider", () => {
 
     const routineErrorMeta = {
         kind: "error",
-        issueId: 42,
         error: {
             project: "web",
             change: "new",
@@ -169,7 +207,7 @@ describe("AIAgentAutofix cloud PR notification provider", () => {
             breadcrumbs: [{ message: "clicked secret-breadcrumb-button" }],
             user: { email: "victim@example.com" },
             url: "https://app.example.com/page?token=abc123",
-            link: "https://status.example.com/errors/42?session=zzz",
+            link: "https://status.example.com/errors/42?session=zzz#frag",
         },
     };
     const routineNotif = () => ({
@@ -182,30 +220,89 @@ describe("AIAgentAutofix cloud PR notification provider", () => {
 
     test("claude_routine posts {text} with anthropic-version and beta headers", async () => {
         const provider = new AIAgentAutofix();
-        await provider.send(routineNotif(), "[web] New error", null, null, routineErrorMeta);
+        const meta = await issueMeta(routineErrorMeta);
+        await provider.send(routineNotif(), "[web] New error", null, null, meta);
         const req = received.at(-1);
         assert.deepStrictEqual(Object.keys(req.body), ["text"]);
         assert.strictEqual(req.headers["anthropic-version"], "2023-06-01");
         assert.strictEqual(req.headers["anthropic-beta"], "experimental-cc-routine-2026-04-01");
-        assert.ok(req.body.text.includes('"issueId": 42'));
+        assert.ok(req.body.text.includes(`"issueId": ${meta.issueId}`));
         assert.ok(req.body.text.includes("acme/web"));
         assert.ok(!req.body.text.includes("secret-breadcrumb-button"));
         assert.ok(!req.body.text.includes("victim@example.com"));
         assert.ok(!req.body.text.includes("token=abc123"));
         assert.ok(!req.body.text.includes("session=zzz"));
+        assert.ok(!req.body.text.includes("frag"));
         assert.ok(req.body.text.includes("frame7") && !req.body.text.includes("frame8"));
     });
 
     test("claude_routine returns the session url from the reply", async () => {
         const provider = new AIAgentAutofix();
-        const res = await provider.send(routineNotif(), "[web] New error", null, null, routineErrorMeta);
+        const meta = await issueMeta(routineErrorMeta);
+        const res = await provider.send(routineNotif(), "[web] New error", null, null, meta);
         assert.match(res, /Fired Claude session https:\/\/claude\.ai\/code\/session_x/);
+        const note = await R.knex("error_activity").where({ issue_id: meta.issueId, kind: "autofix" }).first();
+        assert.strictEqual(note.note, "https://claude.ai/code/session_x");
+    });
+
+    test("claude_routine without a repository throws and releases the claim", async () => {
+        const provider = new AIAgentAutofix();
+        const meta = await issueMeta(routineErrorMeta);
+        const before = received.length;
+        await assert.rejects(
+            provider.send({ ...routineNotif(), autofixGithubRepo: "" }, "m", null, null, meta),
+            /owner\/repo/
+        );
+        assert.strictEqual(received.length, before);
+        assert.ok(await R.knex("error_activity").where({ issue_id: meta.issueId, kind: "autofix_failed" }).first());
+        assert.match(await provider.send(routineNotif(), "m", null, null, meta), /Fired Claude session/);
+    });
+
+    test("skips error alert without error details", async () => {
+        const provider = new AIAgentAutofix();
+        const before = received.length;
+        const res = await provider.send(routineNotif(), "[web] Many new errors", null, null, { kind: "error", issueId: 1, error: null });
+        assert.match(res, /Skipped/);
+        assert.strictEqual(received.length, before);
+    });
+
+    test("skips error alert whose verdict is skip", async () => {
+        const provider = new AIAgentAutofix();
+        const meta = await issueMeta(routineErrorMeta, { autofix: { verdict: "skip", category: "infra", reason: "x" } });
+        const before = received.length;
+        assert.strictEqual(await provider.send(routineNotif(), "m", null, null, meta), "Skipped: infra");
+        assert.strictEqual(received.length, before);
+        assert.strictEqual(await R.knex("error_activity").where({ issue_id: meta.issueId }).first(), undefined);
+    });
+
+    test("manual dispatch ignores the verdict and the claim", async () => {
+        const provider = new AIAgentAutofix();
+        const meta = await issueMeta(routineErrorMeta, { autofix: undefined, manualTrigger: true });
+        const before = received.length;
+        await provider.send(routineNotif(), "m", null, null, meta);
+        await provider.send(routineNotif(), "m", null, null, meta);
+        assert.strictEqual(received.length, before + 2);
+    });
+
+    test("sixth fire within an hour for one project is skipped", async () => {
+        const provider = new AIAgentAutofix();
+        const before = received.length;
+        const results = [];
+        for (let i = 0; i < 6; i++) {
+            const meta = await issueMeta(routineErrorMeta, { monitorName: "Burst Project" });
+            results.push(await provider.send(routineNotif(), "m", null, null, meta));
+        }
+        assert.strictEqual(received.length, before + 5);
+        assert.match(results[5], /^Skipped/);
+        const other = await issueMeta(routineErrorMeta, { monitorName: "Other Project" });
+        assert.match(await provider.send(routineNotif(), "m", null, null, other), /Fired Claude session/);
     });
 
     test("buildFireText never exceeds 65536 characters", () => {
         const provider = new AIAgentAutofix();
         const payload = provider.buildPayload({}, "m", null, null, {
             ...routineErrorMeta,
+            issueId: 1,
             error: { ...routineErrorMeta.error, message: "x".repeat(100000) },
         }, "");
         assert.ok(provider.buildFireText(payload, "acme/web").length <= 65536);

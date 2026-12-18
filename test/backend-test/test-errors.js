@@ -239,6 +239,20 @@ describe("error tracking", () => {
         assert.strictEqual(metas[0].issueId, 41);
     });
 
+    test("alert meta carries autofix verdict", async () => {
+        const metas = [];
+        const alerter = createAlerter({ send: async (_channels, _message, meta) => metas.push(meta) });
+        const row = await R.knex("error_project").where({ id: project.id }).first();
+        const issue = { change: "new", title: "TypeError: boom", culprit: "app.js", issueId: 43 };
+        const raw = {
+            environment: "production",
+            exception: { values: [{ type: "TypeError", value: "boom", stacktrace: { frames: [{ filename: "app.js", function: "pay", lineno: 3, in_app: true }] } }] },
+        };
+        await alerter.alert(row, issue, normalizeEvent(raw));
+        assert.strictEqual(metas[0].autofix.category, "code_bug");
+        assert.strictEqual(metas[0].autofix.verdict, "fix");
+    });
+
     test("with history kept forever, old events still expire and issues stay", async () => {
         const later = new Date(Date.now() + 100 * 24 * 60 * 60 * 1000);
         const before = (await store.listIssues("alice", { status: "all" })).length;
