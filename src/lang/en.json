@@ -1987,6 +1987,7 @@
     "serverMoreCount": "+{count} more",
     "serverLastSeen": "Last seen {time}",
     "serverProjectChipLabel": "{name}: {status}",
+    "serverOpenProject": "Open {name} ({status})",
     "serverNewSubtitle": "Give the server a name, then run one command to connect its agent.",
     "Server name": "Server name",
     "serverNamePlaceholder": "For example prod-web-1",

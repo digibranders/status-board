@@ -81,13 +81,23 @@
                     aria-hidden="true"
                 />
                 <span class="ui-server-card__chip-name">{{ project.name }}</span>
+                <font-awesome-icon
+                    class="ui-server-card__chip-chevron"
+                    icon="chevron-right"
+                    aria-hidden="true"
+                />
             </router-link>
             <router-link
                 v-if="overflowCount > 0"
                 :to="serverUrl"
                 class="ui-server-card__chip ui-server-card__chip--more"
             >
-                {{ $t("serverMoreCount", { count: overflowCount }) }}
+                <span>{{ $t("serverMoreCount", { count: overflowCount }) }}</span>
+                <font-awesome-icon
+                    class="ui-server-card__chip-chevron"
+                    icon="chevron-right"
+                    aria-hidden="true"
+                />
             </router-link>
         </footer>
     </article>
@@ -273,13 +283,13 @@ export default {
         },
 
         /**
-         * Accessible label and title combining project name and status.
+         * Accessible label and title to open a project, including its status.
          * @param {object} project Project chip data
          * @returns {string} Translated chip description
          */
         projectChipTitle(project) {
             const key = this.projectStatusKey(project.status);
-            return this.$t("serverProjectChipLabel", {
+            return this.$t("serverOpenProject", {
                 name: project.name,
                 status: this.$t(PROJECT_STATUS[key].labelKey),
             });
@@ -329,11 +339,16 @@ export default {
     color: var(--color-accent-400);
 }
 
-.ui-server-card__name:focus-visible,
-.ui-server-card__chip:focus-visible {
+.ui-server-card__name:focus-visible {
     outline: 2px solid var(--color-accent-500);
     outline-offset: 2px;
     border-radius: var(--radius-control);
+}
+
+.ui-server-card__chip:focus-visible {
+    outline: 2px solid var(--color-accent-500);
+    outline-offset: 2px;
+    border-color: var(--color-accent-500);
 }
 
 .ui-server-card__seen {
@@ -456,12 +471,14 @@ export default {
     font-size: var(--text-size-caption);
     color: var(--text-primary);
     text-decoration: none;
-    transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
 }
 
 .ui-server-card__chip:hover {
-    background-color: var(--surface-hover);
-    border-color: var(--border-strong);
+    background-color: color-mix(in srgb, var(--color-accent-500) 10%, var(--surface-hover));
+    border-color: var(--color-accent-500);
+    color: var(--text-primary);
 }
 
 .ui-server-card__chip-name {
@@ -474,6 +491,19 @@ export default {
     flex-shrink: 0;
     font-size: 0.7rem;
     color: var(--text-secondary);
+}
+
+.ui-server-card__chip-chevron {
+    flex-shrink: 0;
+    font-size: 0.625rem;
+    color: var(--text-tertiary);
+    transition: color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+
+.ui-server-card__chip:hover .ui-server-card__chip-chevron,
+.ui-server-card__chip:focus-visible .ui-server-card__chip-chevron {
+    color: var(--color-accent-400);
+    transform: translateX(1px);
 }
 
 .ui-server-card__chip--up .ui-server-card__chip-icon {
@@ -498,10 +528,20 @@ export default {
     color: var(--text-secondary);
 }
 
+.ui-server-card__chip--more:hover {
+    color: var(--text-primary);
+}
+
 @media (prefers-reduced-motion: reduce) {
     .ui-server-card__fill,
-    .ui-server-card__chip {
+    .ui-server-card__chip,
+    .ui-server-card__chip-chevron {
         transition: none;
+    }
+
+    .ui-server-card__chip:hover .ui-server-card__chip-chevron,
+    .ui-server-card__chip:focus-visible .ui-server-card__chip-chevron {
+        transform: none;
     }
 }
 </style>
