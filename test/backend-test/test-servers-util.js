@@ -13,6 +13,9 @@ const {
     fleetAttention,
     serverTone,
     installCommand,
+    shareOfHost,
+    sortProjects,
+    groupSoftware,
 } = require("../../src/util-servers");
 
 describe("servers utilities", () => {
@@ -206,5 +209,55 @@ describe("servers utilities", () => {
             "curl -fsSL https://status.example.com/agent/install.sh?token=tok_123 | sudo SB_DOCKER_SOCKET=/var/run/docker.sock sh"
         );
         assert.strictEqual(cmd.split("tok_123").length - 1, 1);
+    });
+
+    test("shareOfHost returns percentage capped at 100 and 0 for invalid hostCpu", () => {
+        assert.strictEqual(shareOfHost(500, 2000), 25);
+        assert.strictEqual(shareOfHost(2500, 2000), 100);
+        assert.strictEqual(shareOfHost(500, 0), 0);
+        assert.strictEqual(shareOfHost(500, -100), 0);
+        assert.strictEqual(shareOfHost(500, NaN), 0);
+        assert.strictEqual(shareOfHost(null, 2000), 0);
+        assert.strictEqual(shareOfHost(-10, 2000), 0);
+    });
+
+    test("sortProjects sorts by share descending, breaks ties by name, and returns a new array", () => {
+        const input = [
+            { id: 1, name: "zeta", cpu: 500 },
+            { id: 2, name: "beta", cpu: 1000 },
+            { id: 3, name: "alpha", cpu: 1000 },
+            { id: 4, name: "idle", cpu: 0 },
+        ];
+        const sorted = sortProjects(input, 2000);
+        assert.notStrictEqual(sorted, input);
+        assert.deepStrictEqual(sorted.map((p) => p.name), [ "alpha", "beta", "zeta", "idle" ]);
+        assert.deepStrictEqual(input.map((p) => p.name), [ "zeta", "beta", "alpha", "idle" ]);
+        assert.deepStrictEqual(sortProjects(null, 2000), []);
+    });
+
+    test("groupSoftware splits runtime packages and docker images", () => {
+        const result = groupSoftware([
+            { name: "node", version: "20.11.0", source: "binary" },
+            { name: "postgres:16", version: "16.2", source: "docker-image" },
+            { name: "nginx", version: "1.24.0", source: "dpkg" },
+            null,
+            { name: "redis:7", version: "7.2", source: "docker-image" },
+            { name: "custom", version: "1.0", source: "unknown" },
+        ]);
+
+        assert.deepStrictEqual(result, {
+            runtimes: [
+                { name: "nginx", version: "1.24.0", source: "dpkg" },
+                { name: "node", version: "20.11.0", source: "binary" },
+            ],
+            containers: [
+                { name: "postgres:16", version: "16.2", source: "docker-image" },
+                { name: "redis:7", version: "7.2", source: "docker-image" },
+            ],
+        });
+        assert.deepStrictEqual(groupSoftware(null), {
+            runtimes: [],
+            containers: [],
+        });
     });
 });

@@ -293,3 +293,78 @@ export function installCommand({ baseUrl, token, docker = false }) {
     const env = docker ? "SB_DOCKER_SOCKET=/var/run/docker.sock " : "";
     return `curl -fsSL ${base}/agent/install.sh?token=${encodedToken} | sudo ${env}sh`;
 }
+
+/**
+ * Compute a project's share of host CPU as a percentage capped at 100.
+ * Returns 0 when hostCpu is zero or either input is invalid or negative.
+ * @param {number} projectCpu Project CPU usage in millicores
+ * @param {number} hostCpu Total host CPU usage in millicores
+ * @returns {number} Share percentage between 0 and 100
+ */
+export function shareOfHost(projectCpu, hostCpu) {
+    if (!Number.isFinite(hostCpu) || hostCpu <= 0) {
+        return 0;
+    }
+    if (!Number.isFinite(projectCpu) || projectCpu <= 0) {
+        return 0;
+    }
+    return Math.min(100, (projectCpu / hostCpu) * 100);
+}
+
+/**
+ * Return a new array of projects sorted by share of host CPU descending, then by name.
+ * The Unassigned entry is not part of the input and is rendered separately by the page.
+ * @param {Array<{name?: string, cpu?: number}>|null|undefined} projects Project list
+ * @param {number} hostCpu Host CPU usage in millicores
+ * @returns {Array<object>} Sorted copy of the projects array
+ */
+export function sortProjects(projects, hostCpu) {
+    if (!Array.isArray(projects)) {
+        return [];
+    }
+    return projects.slice().sort((a, b) => {
+        const shareA = shareOfHost(a?.cpu, hostCpu);
+        const shareB = shareOfHost(b?.cpu, hostCpu);
+        if (shareB !== shareA) {
+            return shareB - shareA;
+        }
+        return String(a?.name || "").localeCompare(String(b?.name || ""));
+    });
+}
+
+/**
+ * Group reported software entries into runtimes (binary/dpkg) and container images (docker-image).
+ * Entries with missing or unknown sources are omitted. Each group is sorted by name.
+ * @param {Array<{name?: string, version?: string, source?: string}>|null|undefined} software Software list
+ * @returns {{runtimes: Array<object>, containers: Array<object>}} Grouped software items
+ */
+export function groupSoftware(software) {
+    const runtimes = [];
+    const containers = [];
+    if (!Array.isArray(software)) {
+        return {
+            runtimes,
+            containers,
+        };
+    }
+
+    for (const item of software) {
+        if (!item || !item.source) {
+            continue;
+        }
+        if (item.source === "docker-image") {
+            containers.push(item);
+        } else if (item.source === "binary" || item.source === "dpkg") {
+            runtimes.push(item);
+        }
+    }
+
+    const byName = (a, b) => String(a?.name || "").localeCompare(String(b?.name || ""));
+    runtimes.sort(byName);
+    containers.sort(byName);
+
+    return {
+        runtimes,
+        containers,
+    };
+}

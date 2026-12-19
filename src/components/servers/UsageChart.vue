@@ -163,7 +163,7 @@ export default {
         unit: {
             type: String,
             default: "percent",
-            validator: (value) => [ "percent", "bytes", "rate" ].includes(value),
+            validator: (value) => [ "percent", "bytes", "rate", "number" ].includes(value),
         },
         max: {
             type: Number,
@@ -480,6 +480,9 @@ export default {
             }
             if (this.unit === "rate") {
                 return formatRate(value);
+            }
+            if (this.unit === "number") {
+                return Number.isFinite(value) ? value.toFixed(2) : "0.00";
             }
             return formatPercent(value);
         },
