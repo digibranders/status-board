@@ -67,13 +67,13 @@
 
         <footer class="ui-project-card__footer">
             <AppButton
-                variant="ghost"
+                variant="secondary"
                 size="sm"
                 :to="projectUrl"
-                :aria-label="viewDetailsAriaLabel"
-                class="ui-project-card__footer-link"
+                :aria-label="openProjectAriaLabel"
+                class="ui-project-card__footer-btn"
             >
-                <span>{{ $t("View details") }}</span>
+                <span>{{ $t("serverOpenProjectLabel") }}</span>
                 <font-awesome-icon
                     class="ui-project-card__footer-chevron"
                     icon="chevron-right"
@@ -224,11 +224,11 @@ export default {
         },
 
         /**
-         * Localized aria-label for the card footer details link.
+         * Localized aria-label for the card footer button.
          * @returns {string} Accessible link label
          */
-        viewDetailsAriaLabel() {
-            return this.$t("serverViewProjectDetails", { name: this.project.name || "" });
+        openProjectAriaLabel() {
+            return this.$t("serverOpenProjectAria", { name: this.project.name || "" });
         },
     },
 };
@@ -381,23 +381,15 @@ export default {
     border-top: 1px solid var(--border-subtle);
 }
 
-.ui-project-card__footer-link {
-    width: 100%;
-    justify-content: space-between;
-    color: var(--text-secondary);
+.ui-project-card__footer-btn {
+    justify-content: center;
 }
 
-.ui-project-card__footer-link:hover,
-.ui-project-card__footer-link:focus-visible {
-    color: var(--text-primary);
-}
-
-.ui-project-card__footer-link :deep(.ui-btn__label) {
+.ui-project-card__footer-btn :deep(.ui-btn__label) {
     display: inline-flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
     gap: var(--space-2);
-    width: 100%;
 }
 
 .ui-project-card__footer-chevron {
@@ -407,10 +399,16 @@ export default {
     transition: color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
 }
 
-.ui-project-card__footer-link:hover .ui-project-card__footer-chevron,
-.ui-project-card__footer-link:focus-visible .ui-project-card__footer-chevron {
+.ui-project-card__footer-btn:hover .ui-project-card__footer-chevron,
+.ui-project-card__footer-btn:focus-visible .ui-project-card__footer-chevron {
     color: var(--color-accent-400);
     transform: translateX(2px);
+}
+
+@media (max-width: 480px) {
+    .ui-project-card__footer-btn {
+        width: 100%;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -419,8 +417,8 @@ export default {
         transition: none;
     }
 
-    .ui-project-card__footer-link:hover .ui-project-card__footer-chevron,
-    .ui-project-card__footer-link:focus-visible .ui-project-card__footer-chevron {
+    .ui-project-card__footer-btn:hover .ui-project-card__footer-chevron,
+    .ui-project-card__footer-btn:focus-visible .ui-project-card__footer-chevron {
         transform: none;
     }
 }

@@ -1989,8 +1989,7 @@
     "serverLastSeen": "Last seen {time}",
     "serverProjectChipLabel": "{name}: {status}",
     "serverOpenProject": "Open {name} ({status})",
-    "serverViewProjectsCount": "View projects ({count})",
-    "serverViewProjectsAria": "View projects on {name} ({count})",
+    "serverOpenServer": "Open server",
     "serverOpenServerAria": "Open server {name}",
     "serverNewSubtitle": "Give the server a name, then run one command to connect its agent.",
     "Server name": "Server name",
@@ -2142,6 +2141,6 @@
     "serverKindDocker": "docker",
     "serverKindPodman": "podman",
     "serverKindProcess": "process",
-    "View details": "View details",
-    "serverViewProjectDetails": "View details for {name}"
+    "serverOpenProjectLabel": "Open project",
+    "serverOpenProjectAria": "Open project {name}"
 }
