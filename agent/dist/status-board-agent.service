@@ -1,0 +1,23 @@
+[Unit]
+Description=Status Board monitoring agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=status-board-agent
+Group=status-board-agent
+EnvironmentFile=/etc/status-board-agent.env
+ExecStart=/usr/local/bin/status-board-agent
+Restart=always
+RestartSec=5
+MemoryMax=40M
+CPUQuota=10%
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/status-board-agent
+
+[Install]
+WantedBy=multi-user.target
