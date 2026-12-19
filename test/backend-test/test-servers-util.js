@@ -8,6 +8,8 @@ const {
     formatDuration,
     cpuPercent,
     seriesColor,
+    toChartData,
+    summarise,
 } = require("../../src/util-servers");
 
 describe("servers utilities", () => {
@@ -44,5 +46,73 @@ describe("servers utilities", () => {
         assert.strictEqual(seriesColor(7), "var(--series-8)");
         assert.strictEqual(seriesColor(8), "var(--series-1)");
         assert.strictEqual(seriesColor(-1), "var(--text-tertiary)");
+    });
+
+    test("toChartData builds sorted union timestamps and preserves stack order", () => {
+        const result = toChartData([
+            {
+                name: "web",
+                color: "#4f7cff",
+                points: [
+                    { ts: 3000, value: 30 },
+                    { ts: 1000, value: 10 },
+                ],
+            },
+            {
+                name: "api",
+                color: "#2dd4bf",
+                points: [
+                    { ts: 2000, value: 25 },
+                    { ts: 3000, value: 40 },
+                ],
+            },
+            {
+                name: "Other",
+                color: "#8b93a1",
+                points: [
+                    { ts: 1000, value: 5 },
+                    { ts: 2000, value: 8 },
+                    { ts: 3000, value: 0 },
+                ],
+            },
+        ]);
+
+        assert.deepStrictEqual(result.labels, [ 1000, 2000, 3000 ]);
+        assert.strictEqual(result.datasets.length, 3);
+        assert.deepStrictEqual(result.datasets.map((d) => d.label), [ "web", "api", "Other" ]);
+        assert.deepStrictEqual(result.datasets[0].data, [ 10, null, 30 ]);
+        assert.deepStrictEqual(result.datasets[1].data, [ null, 25, 40 ]);
+        assert.deepStrictEqual(result.datasets[2].data, [ 5, 8, 0 ]);
+        assert.strictEqual(result.datasets[0].borderColor, "#4f7cff");
+        assert.strictEqual(result.datasets[0].fill, "origin");
+        assert.strictEqual(result.datasets[1].fill, "-1");
+        assert.strictEqual(result.datasets[0].stack, "usage");
+        assert.strictEqual(result.datasets[1].stack, "usage");
+        assert.strictEqual(result.datasets[2].stack, "usage");
+    });
+
+    test("toChartData handles empty series", () => {
+        assert.deepStrictEqual(toChartData([]), { labels: [],
+            datasets: [] });
+        assert.deepStrictEqual(toChartData(null), { labels: [],
+            datasets: [] });
+    });
+
+    test("summarise returns min, max and latest numbers", () => {
+        const result = summarise([
+            { ts: 2000, value: 80 },
+            { ts: 1000, value: 3 },
+            { ts: 3000, value: 42 },
+            { ts: 2500, value: null },
+        ]);
+        assert.deepStrictEqual(result, { min: 3,
+            max: 80,
+            latest: 42 });
+    });
+
+    test("summarise returns null for empty or invalid points", () => {
+        assert.strictEqual(summarise([]), null);
+        assert.strictEqual(summarise(null), null);
+        assert.strictEqual(summarise([ { ts: 1000, value: null }, { ts: 2000, value: NaN } ]), null);
     });
 });

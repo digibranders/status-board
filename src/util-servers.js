@@ -103,3 +103,103 @@ export function seriesColor(index) {
     const slot = ((Math.trunc(index) % SERIES_COUNT) + SERIES_COUNT) % SERIES_COUNT;
     return `var(--series-${slot + 1})`;
 }
+
+/**
+ * Convert named time series into Chart.js stacked area chart data.
+ * Dataset order matches the input order so the first series sits at the bottom of the stack.
+ * Missing timestamps in a series become null.
+ * @param {Array<{name: string, color: string, points: Array<{ts: number, value: number|null}>}>} series Input series list
+ * @returns {{labels: number[], datasets: Array<object>}} Chart.js data object
+ */
+export function toChartData(series) {
+    if (!Array.isArray(series) || series.length === 0) {
+        return {
+            labels: [],
+            datasets: [],
+        };
+    }
+
+    const labelSet = new Set();
+    const seriesMaps = series.map((entry) => {
+        const byTs = new Map();
+        const pts = Array.isArray(entry?.points) ? entry.points : [];
+        for (const point of pts) {
+            if (point && Number.isFinite(point.ts)) {
+                labelSet.add(point.ts);
+                const val = Number.isFinite(point.value) ? point.value : null;
+                byTs.set(point.ts, val);
+            }
+        }
+        return byTs;
+    });
+
+    const labels = Array.from(labelSet).sort((a, b) => a - b);
+
+    const datasets = series.map((entry, index) => {
+        const byTs = seriesMaps[index];
+        return {
+            label: entry?.name ?? "",
+            data: labels.map((ts) => (byTs.has(ts) ? byTs.get(ts) : null)),
+            borderColor: entry?.color ?? "var(--series-1)",
+            backgroundColor: entry?.color ?? "var(--series-1)",
+            fill: index === 0 ? "origin" : "-1",
+            stack: "usage",
+            tension: 0.25,
+            borderWidth: 1.5,
+            pointRadius: 0,
+            pointHoverRadius: 4,
+        };
+    });
+
+    return {
+        labels,
+        datasets,
+    };
+}
+
+/**
+ * Compute minimum, maximum, and latest numeric values from a list of timed points.
+ * Latest is taken from the valid point with the highest timestamp.
+ * @param {Array<{ts: number, value: number|null}>} points Timed data points
+ * @returns {{min: number, max: number, latest: number}|null} Summary numbers, or null when empty
+ */
+export function summarise(points) {
+    if (!Array.isArray(points) || points.length === 0) {
+        return null;
+    }
+
+    let min = Infinity;
+    let max = -Infinity;
+    let latestTs = -Infinity;
+    let latest = null;
+    let count = 0;
+
+    for (const point of points) {
+        if (!point || !Number.isFinite(point.value)) {
+            continue;
+        }
+        count++;
+        if (point.value < min) {
+            min = point.value;
+        }
+        if (point.value > max) {
+            max = point.value;
+        }
+        if (Number.isFinite(point.ts) && point.ts >= latestTs) {
+            latestTs = point.ts;
+            latest = point.value;
+        } else if (latest === null) {
+            latest = point.value;
+        }
+    }
+
+    if (count === 0) {
+        return null;
+    }
+
+    return {
+        min,
+        max,
+        latest,
+    };
+}

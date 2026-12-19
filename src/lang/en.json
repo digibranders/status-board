@@ -1946,5 +1946,16 @@
     "autofixWebhookSecret": "HMAC Signing Secret (Optional)",
     "autofixCooldownMinutes": "Deduplication Cooldown (Minutes)",
     "autofixInstructions": "Agent Instructions (Optional)",
-    "Servers": "Servers"
+    "Servers": "Servers",
+    "Degraded": "Degraded",
+    "Time": "Time",
+    "Value": "Value",
+    "Host total": "Host total",
+    "Time range": "Time range",
+    "Try again": "Try again",
+    "No data in this range yet": "No data in this range yet",
+    "Failed to load chart data": "Failed to load chart data",
+    "chartSummary": "Minimum {min}, maximum {max}, latest {latest}",
+    "serverCores": "{count} cores",
+    "serverCoresOne": "{count} core"
 }

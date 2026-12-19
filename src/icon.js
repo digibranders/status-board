@@ -64,6 +64,7 @@ import {
     faBell,
     faUser,
     faBug,
+    faClock,
     faServer,
 } from "@fortawesome/free-solid-svg-icons";
 
@@ -126,6 +127,7 @@ library.add(
     faBell,
     faUser,
     faBug,
+    faClock,
     faServer,
 );
 
