@@ -434,4 +434,54 @@ describe("agent ingest pipeline and router", () => {
         const eventsAfter = await R.knex("server_event").where({ server_id: created.server.id }).select();
         assert.strictEqual(eventsAfter.length, eventsBefore.length);
     });
+
+    test("61st failed token attempt from the same IP in a minute returns 429 with Retry-After", async () => {
+        let clockMs = 1700000000000;
+        const app = express();
+        app.use(createServerAgentRouter({ ingest, now: () => clockMs }));
+        const srv = await new Promise((resolve) => {
+            const s = app.listen(0, "127.0.0.1", () => resolve(s));
+        });
+        try {
+            const port = srv.address().port;
+            const url = `http://127.0.0.1:${port}/api/agent/v1/ingest`;
+            const body = Buffer.from(JSON.stringify(makePayload(Math.floor(clockMs / 1000), [])));
+            for (let i = 1; i <= 60; i++) {
+                const res = await fetch(url, {
+                    method: "POST",
+                    headers: {
+                        "content-type": "application/json",
+                        authorization: "Bearer sbs_wrong_token_1234567890",
+                    },
+                    body,
+                });
+                assert.strictEqual(res.status, 401, `Expected 401 on attempt ${i}`);
+            }
+
+            const blocked = await fetch(url, {
+                method: "POST",
+                headers: {
+                    "content-type": "application/json",
+                    authorization: "Bearer sbs_wrong_token_1234567890",
+                },
+                body,
+            });
+            assert.strictEqual(blocked.status, 429);
+            assert.ok(blocked.headers.get("retry-after"));
+
+            // Advancing the injected clock to the next minute resets the failed-auth window
+            clockMs += 60000;
+            const afterReset = await fetch(url, {
+                method: "POST",
+                headers: {
+                    "content-type": "application/json",
+                    authorization: "Bearer sbs_wrong_token_1234567890",
+                },
+                body,
+            });
+            assert.strictEqual(afterReset.status, 401);
+        } finally {
+            srv.close();
+        }
+    });
 });

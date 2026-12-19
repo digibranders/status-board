@@ -54,10 +54,14 @@ describe("agent distribution and installer", () => {
         const token = "sbs_AbCdEfGhIjKlMnOpQrStUvWxYz012345";
         const res = await fetch(`${base}/agent/install.sh?token=${encodeURIComponent(token)}`);
         assert.strictEqual(res.status, 200);
+        assert.strictEqual(res.headers.get("cache-control"), "no-store");
+        assert.strictEqual(res.headers.get("referrer-policy"), "no-referrer");
         const script = await res.text();
 
         assert.ok(script.includes(base), "script should include base URL");
         assert.ok(script.includes(token), "script should include token");
+        assert.match(script, /access logs/i);
+        assert.match(script, /rotat/i);
         assert.ok(script.includes("User=status-board-agent"));
         assert.ok(script.includes("MemoryMax=40M"));
         assert.ok(script.includes("CPUQuota=10%"));

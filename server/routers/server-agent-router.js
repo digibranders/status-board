@@ -13,6 +13,7 @@ const gunzip = promisify(zlib.gunzip);
 const MAX_COMPRESSED_BYTES = 2 * 1024 * 1024;
 const MAX_INFLATED_BYTES = 10 * 1024 * 1024;
 const DEFAULT_REQUESTS_PER_MINUTE = 30;
+const MAX_FAILED_AUTH_PER_MINUTE = 60;
 const HOST_HEADER_PATTERN = /^(\[[0-9a-fA-F:]+\]|[A-Za-z0-9.-]+)(:\d+)?$/;
 const DOWNLOAD_FILES = new Map([
     ["amd64", { file: "status-board-agent-linux-amd64", type: "application/octet-stream" }],
@@ -156,6 +157,7 @@ systemctl daemon-reload
 systemctl enable --now status-board-agent
 systemctl restart status-board-agent
 echo "Status Board agent installed and running."
+echo "Note: the install URL token appears in access logs and can be rotated in the UI."
 `;
 }
 
@@ -244,6 +246,7 @@ function extractBearerToken(header) {
 function createServerAgentRouter({ ingest, requestsPerMinute = DEFAULT_REQUESTS_PER_MINUTE, now = Date.now }) {
     const router = express.Router();
     const windows = new Map();
+    const failedAuthWindows = new Map();
 
     /**
      * Track per-server request count within the current 1-minute bucket.
@@ -261,6 +264,39 @@ function createServerAgentRouter({ ingest, requestsPerMinute = DEFAULT_REQUESTS_
         return entry.used <= requestsPerMinute;
     }
 
+    /**
+     * Return true when clientIp has already reached the failed-token cap this minute.
+     * @param {string} clientIp Client IP string from req.ip
+     * @returns {boolean} True when requests from this IP should be rejected with 429
+     */
+    function isFailedAuthLimited(clientIp) {
+        const minute = Math.floor(now() / 60000);
+        const entry = failedAuthWindows.get(clientIp);
+        return Boolean(entry && entry.minute === minute && entry.used >= MAX_FAILED_AUTH_PER_MINUTE);
+    }
+
+    /**
+     * Record a failed token lookup for clientIp within the current 1-minute window.
+     * @param {string} clientIp Client IP string from req.ip
+     * @returns {void}
+     */
+    function recordFailedAuth(clientIp) {
+        const minute = Math.floor(now() / 60000);
+        if (failedAuthWindows.size > 1000) {
+            for (const [k, v] of failedAuthWindows) {
+                if (v.minute !== minute) {
+                    failedAuthWindows.delete(k);
+                }
+            }
+        }
+        let entry = failedAuthWindows.get(clientIp);
+        if (!entry || entry.minute !== minute) {
+            entry = { minute, used: 0 };
+            failedAuthWindows.set(clientIp, entry);
+        }
+        entry.used += 1;
+    }
+
     router.get("/agent/install.sh", (req, res) => {
         const token = typeof req.query.token === "string" ? req.query.token : "";
         if (!TOKEN_PATTERN.test(token)) {
@@ -273,6 +309,8 @@ function createServerAgentRouter({ ingest, requestsPerMinute = DEFAULT_REQUESTS_
             return;
         }
         res.set("Content-Type", "text/plain; charset=utf-8");
+        res.set("Cache-Control", "no-store");
+        res.set("Referrer-Policy", "no-referrer");
         res.send(buildInstallScript(baseUrl, token));
     });
 
@@ -294,9 +332,17 @@ function createServerAgentRouter({ ingest, requestsPerMinute = DEFAULT_REQUESTS_
 
     router.post("/api/agent/v1/ingest", async (req, res) => {
         try {
+            const clientIp = req.ip || "unknown";
+            if (isFailedAuthLimited(clientIp)) {
+                res.set("Retry-After", "60");
+                res.status(429).json({ ok: false, msg: "Rate limited" });
+                return;
+            }
+
             const token = extractBearerToken(req.headers.authorization);
             const serverRow = await findByToken(token);
             if (!serverRow) {
+                recordFailedAuth(clientIp);
                 res.status(401).json({ ok: false, msg: "Unauthorized" });
                 return;
             }
