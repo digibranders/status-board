@@ -83,6 +83,10 @@ describe("server metric rollups", () => {
             { server_id: serverId, scope: 0, res: 0, ts: freshRawTs, cpu: 400, mem: 8000, io_read: 0, io_write: 0 },
         ]);
 
+        // Roll up oldRawTs while it is still inside the 6-hour lookback window
+        const initialRoll = await rollupServerMetrics((base + 3600) * 1000);
+        assert.strictEqual(initialRoll.rolled5m, 1);
+
         const nowMs = (base + 50 * 3600) * 1000;
         const res = await rollupServerMetrics(nowMs);
         assert.ok(res.rolled5m >= 1);
@@ -108,8 +112,11 @@ describe("server metric rollups", () => {
             { server_id: serverId, scope: 0, res: 2, ts: expiredHourTs, cpu: 100, mem: 1000, io_read: 0, io_write: 0 },
         ]);
 
+        // Roll up hourTs into hourly while it is within the 3-day lookback window
+        const earlyRes = await rollupServerMetrics((hourTs + 3 * 3600) * 1000);
+        assert.strictEqual(earlyRes.rolled1h, 1);
+
         const res = await rollupServerMetrics(nowSec * 1000);
-        assert.strictEqual(res.rolled1h, 1);
         // Both the 300d-old 5m row (older than 30d) and 370d-old hourly row (older than 365d) are deleted
         assert.strictEqual(res.deleted, 2);
 
@@ -156,5 +163,44 @@ describe("server metric rollups", () => {
         const remaining = await R.knex("server_event").where({ server_id: serverId }).select();
         assert.strictEqual(remaining.length, 1);
         assert.strictEqual(remaining[0].detail, "recent");
+    });
+
+    test("skips source rows older than lookback windows and stays idempotent", async () => {
+        await R.knex("server_metric").where({ server_id: serverId }).del();
+        const nowSec = base + 10 * 86400;
+        const old5mBucket = Math.floor((nowSec - 8 * 3600) / 300) * 300;
+        const fresh5mBucket = Math.floor((nowSec - 2 * 3600) / 300) * 300;
+        const old1hBucket = Math.floor((nowSec - 5 * 86400) / 3600) * 3600;
+        const missingOldRawTs = Math.floor((nowSec - 7 * 3600) / 300) * 300;
+
+        await R.knex("server_metric").insert([
+            // Old existing 5m bucket + conflicting raw sample older than 6h before cutoff
+            { server_id: serverId, scope: 0, res: 1, ts: old5mBucket, cpu: 999, mem: 5000, io_read: 0, io_write: 0 },
+            { server_id: serverId, scope: 0, res: 0, ts: old5mBucket, cpu: 111, mem: 1000, io_read: 0, io_write: 0 },
+            // Raw sample older than 6h with no existing 5m row should not be scanned or rolled
+            { server_id: serverId, scope: 0, res: 0, ts: missingOldRawTs, cpu: 222, mem: 2000, io_read: 0, io_write: 0 },
+            // Fresh raw sample inside 6h lookback window
+            { server_id: serverId, scope: 0, res: 0, ts: fresh5mBucket, cpu: 333, mem: 3000, io_read: 0, io_write: 0 },
+            // Old existing 1h bucket + conflicting 5m row older than 3d before cutoff
+            { server_id: serverId, scope: 0, res: 2, ts: old1hBucket, cpu: 888, mem: 8000, io_read: 0, io_write: 0 },
+            { server_id: serverId, scope: 0, res: 1, ts: old1hBucket, cpu: 444, mem: 4000, io_read: 0, io_write: 0 },
+        ]);
+
+        const first = await rollupServerMetrics(nowSec * 1000);
+        assert.strictEqual(first.rolled5m, 1);
+
+        const untouched5m = await R.knex("server_metric").where({ server_id: serverId, res: 1, ts: old5mBucket }).first();
+        assert.strictEqual(untouched5m.cpu, 999);
+
+        const skippedOld5m = await R.knex("server_metric").where({ server_id: serverId, res: 1, ts: missingOldRawTs }).first();
+        assert.strictEqual(skippedOld5m, undefined);
+
+        const untouched1h = await R.knex("server_metric").where({ server_id: serverId, res: 2, ts: old1hBucket }).first();
+        assert.strictEqual(untouched1h.cpu, 888);
+
+        const second = await rollupServerMetrics(nowSec * 1000);
+        assert.strictEqual(second.rolled5m, 0);
+        assert.strictEqual(second.rolled1h, 0);
+        assert.strictEqual(second.deleted, 0);
     });
 });

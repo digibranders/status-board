@@ -4,6 +4,8 @@ const FIVE_MIN_SEC = 300;
 const ONE_HOUR_SEC = 3600;
 const RAW_ROLLUP_LAG_SEC = 600;
 const FIVE_MIN_ROLLUP_LAG_SEC = 7200;
+const RAW_LOOKBACK_SEC = 6 * 3600;
+const FIVE_MIN_LOOKBACK_SEC = 3 * 86400;
 
 const KEEP_RAW_SEC = 48 * 3600;
 const KEEP_5M_SEC = 30 * 86400;
@@ -11,15 +13,16 @@ const KEEP_1H_SEC = 365 * 86400;
 const KEEP_EVENT_SEC = 90 * 86400;
 
 /**
- * Roll up rows from `fromRes` into `toRes` buckets of `bucketSec` before `cutoffTs`.
+ * Roll up rows from `fromRes` into `toRes` buckets of `bucketSec` in `[startTs, cutoffTs)`.
  * @param {object} trx Knex transaction
  * @param {number} fromRes Source resolution
  * @param {number} toRes Target resolution
  * @param {number} bucketSec Bucket width in seconds
+ * @param {number} startTs Inclusive lower timestamp bound
  * @param {number} cutoffTs Exclusive upper timestamp bound
  * @returns {Promise<number>} Number of newly inserted rollup rows
  */
-async function rollupResolution(trx, fromRes, toRes, bucketSec, cutoffTs) {
+async function rollupResolution(trx, fromRes, toRes, bucketSec, startTs, cutoffTs) {
     const beforeRow = await trx("server_metric").where({ res: toRes }).count({ total: "*" }).first();
     const beforeCount = Number(beforeRow?.total ?? 0);
 
@@ -46,10 +49,10 @@ async function rollupResolution(trx, fromRes, toRes, bucketSec, cutoffTs) {
             CAST(ROUND(AVG(disk_used)) AS INTEGER),
             CAST(ROUND(AVG(disk_total)) AS INTEGER)
         FROM server_metric
-        WHERE res = ? AND ts < ?
+        WHERE res = ? AND ts >= ? AND ts < ?
         GROUP BY server_id, scope, ts - (ts % ?)
         ON CONFLICT(server_id, scope, res, ts) DO NOTHING`,
-        [toRes, bucketSec, fromRes, cutoffTs, bucketSec]
+        [toRes, bucketSec, fromRes, startTs, cutoffTs, bucketSec]
     );
 
     const afterRow = await trx("server_metric").where({ res: toRes }).count({ total: "*" }).first();
@@ -68,8 +71,22 @@ async function rollupServerMetrics(now = Date.now()) {
     const cutoff1h = Math.floor((nowSec - FIVE_MIN_ROLLUP_LAG_SEC) / ONE_HOUR_SEC) * ONE_HOUR_SEC;
 
     return await R.knex.transaction(async (trx) => {
-        const rolled5m = await rollupResolution(trx, 0, 1, FIVE_MIN_SEC, cutoff5m);
-        const rolled1h = await rollupResolution(trx, 1, 2, ONE_HOUR_SEC, cutoff1h);
+        const rolled5m = await rollupResolution(
+            trx,
+            0,
+            1,
+            FIVE_MIN_SEC,
+            cutoff5m - RAW_LOOKBACK_SEC,
+            cutoff5m
+        );
+        const rolled1h = await rollupResolution(
+            trx,
+            1,
+            2,
+            ONE_HOUR_SEC,
+            cutoff1h - FIVE_MIN_LOOKBACK_SEC,
+            cutoff1h
+        );
 
         const delRaw = await trx("server_metric")
             .where({ res: 0 })
