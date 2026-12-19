@@ -158,6 +158,14 @@
                     </TabsContent>
 
                     <TabsContent value="projects" class="ui-sdetail__panel">
+                        <div class="ui-sdetail__projects-head">
+                            <h2 class="ui-sdetail__section-title">{{ $t("Projects") }}</h2>
+                            <AppButton size="sm" variant="primary" @click="openCreateProject">
+                                <template #icon><font-awesome-icon icon="plus" /></template>
+                                {{ $t("Add project") }}
+                            </AppButton>
+                        </div>
+
                         <div v-if="projectsState.loading" class="ui-sdetail__project-grid">
                             <Skeleton v-for="n in 3" :key="`proj-skel-${n}`" height="13rem" />
                         </div>
@@ -178,8 +186,7 @@
                             :title="$t('No projects yet. Everything is unassigned.')"
                             :description="$t('noServerProjectsText')"
                         >
-                            <!-- Task 24 wires this query trigger to the rules editor -->
-                            <AppButton variant="primary" :to="createProjectUrl">
+                            <AppButton variant="primary" @click="openCreateProject">
                                 <template #icon><font-awesome-icon icon="plus" /></template>
                                 {{ $t("Create a project from these") }}
                             </AppButton>
@@ -224,11 +231,10 @@
                                 </dl>
 
                                 <div class="ui-sdetail__unassigned-actions">
-                                    <!-- Task 24 wires this query trigger to the rules editor -->
                                     <AppButton
                                         size="sm"
                                         variant="secondary"
-                                        :to="createProjectUrl"
+                                        @click="openCreateProject"
                                     >
                                         <template #icon><font-awesome-icon icon="plus" /></template>
                                         {{ $t("Create a project from these") }}
@@ -444,6 +450,12 @@
                         </AppButton>
                     </template>
                 </AppDialog>
+                <RulesEditor
+                    v-model="createDialogOpen"
+                    :server-id="server.id"
+                    :project="null"
+                    @saved="onProjectSaved"
+                />
             </template>
         </div>
     </transition>
@@ -453,6 +465,7 @@
 import { TabsContent } from "reka-ui";
 import ProjectCard from "../components/servers/ProjectCard.vue";
 import RangePicker from "../components/servers/RangePicker.vue";
+import RulesEditor from "../components/servers/RulesEditor.vue";
 import Sparkline from "../components/servers/Sparkline.vue";
 import StackedUsageChart from "../components/servers/StackedUsageChart.vue";
 import StatusPill from "../components/servers/StatusPill.vue";
@@ -494,6 +507,7 @@ export default {
         TabsContent,
         ProjectCard,
         RangePicker,
+        RulesEditor,
         Sparkline,
         StackedUsageChart,
         StatusPill,
@@ -557,6 +571,8 @@ export default {
             deleteDialogOpen: false,
             deleteConfirmName: "",
             deleting: false,
+
+            createDialogOpen: false,
         };
     },
     computed: {
@@ -740,14 +756,6 @@ export default {
         },
 
         /**
-         * Route path that triggers project creation on the Projects tab.
-         * @returns {string} Destination route
-         */
-        createProjectUrl() {
-            return `/servers/${this.server.id}?tab=projects&create=1`;
-        },
-
-        /**
          * System facts and agent version rows for the Software tab.
          * @returns {Array<{key: string, label: string, value: string, updateAvailable?: boolean}>} System rows
          */
@@ -828,9 +836,18 @@ export default {
                 this.loadOverviewSeries();
             }
         },
+        "$route.query.create"(val) {
+            if (val === "1") {
+                this.openCreateProject();
+            }
+        },
     },
     mounted() {
         this.$root.emitter.on("serversChanged", this.onServersChanged);
+        if (this.$route.query.create === "1") {
+            this.createDialogOpen = true;
+            this.clearCreateQuery();
+        }
         this.loadAll();
     },
     beforeUnmount() {
@@ -1236,6 +1253,38 @@ export default {
         },
 
         /**
+         * Open the RulesEditor dialog in create mode and strip ?create=1 from the URL.
+         * @returns {void}
+         */
+        openCreateProject() {
+            this.createDialogOpen = true;
+            this.clearCreateQuery();
+        },
+
+        /**
+         * Remove the create query parameter so refreshes do not reopen the dialog.
+         * @returns {void}
+         */
+        clearCreateQuery() {
+            if (this.$route.query.create === undefined) {
+                return;
+            }
+            const nextQuery = { ...this.$route.query };
+            delete nextQuery.create;
+            this.$router.replace({ query: nextQuery });
+        },
+
+        /**
+         * Refresh projects and stacked overview charts after a new project is created.
+         * @returns {void}
+         */
+        onProjectSaved() {
+            this.$root.toastSuccess(this.$t("Saved."));
+            this.loadProjects();
+            this.loadOverviewSeries({ silent: true });
+        },
+
+        /**
          * Delete the server after exact name confirmation and redirect to /servers.
          * @returns {void}
          */
@@ -1357,6 +1406,14 @@ export default {
     align-items: center;
     gap: var(--space-2);
     color: var(--color-down);
+}
+
+.ui-sdetail__projects-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
 }
 
 .ui-sdetail__project-grid {

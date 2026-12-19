@@ -20,7 +20,7 @@
 
         <div v-else-if="!hasData" class="ui-usage-chart__stage ui-usage-chart__state">
             <font-awesome-icon class="ui-usage-chart__empty-icon" icon="clock" aria-hidden="true" />
-            <p class="ui-usage-chart__empty-text">{{ $t("No data in this range yet") }}</p>
+            <p class="ui-usage-chart__empty-text">{{ emptyText || $t("No data in this range yet") }}</p>
         </div>
 
         <div v-else class="ui-usage-chart__stage">
@@ -163,7 +163,11 @@ export default {
         unit: {
             type: String,
             default: "percent",
-            validator: (value) => [ "percent", "bytes", "rate", "number" ].includes(value),
+            validator: (value) => [ "percent", "bytes", "rate", "number", "cores" ].includes(value),
+        },
+        emptyText: {
+            type: String,
+            default: "",
         },
         max: {
             type: Number,
@@ -475,6 +479,17 @@ export default {
          * @returns {string} Formatted metric string
          */
         formatValue(value) {
+            if (this.unit === "cores") {
+                if (!Number.isFinite(value) || value <= 0) {
+                    return this.$t("serverCores", { count: "0" });
+                }
+                const cores = value / 1000;
+                const formatted = cores < 1 ? cores.toFixed(2) : cores.toFixed(1);
+                if (formatted === "1.0") {
+                    return this.$t("serverCoresOne", { count: "1" });
+                }
+                return this.$t("serverCores", { count: formatted });
+            }
             if (this.unit === "bytes") {
                 return formatBytes(value);
             }

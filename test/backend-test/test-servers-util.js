@@ -16,6 +16,9 @@ const {
     shareOfHost,
     sortProjects,
     groupSoftware,
+    describeRule,
+    rulesValid,
+    groupEventsByDay,
 } = require("../../src/util-servers");
 
 describe("servers utilities", () => {
@@ -259,5 +262,73 @@ describe("servers utilities", () => {
             runtimes: [],
             containers: [],
         });
+    });
+
+    test("describeRule formats each rule type and returns pattern for unknown type", () => {
+        assert.strictEqual(describeRule({ type: "unit", pattern: "fynix-*" }), "Systemd unit matches fynix-*");
+        assert.strictEqual(describeRule({ type: "container", pattern: "web-*" }), "Container name matches web-*");
+        assert.strictEqual(describeRule({ type: "compose", pattern: "shop" }), "Compose project is shop");
+        assert.strictEqual(describeRule({ type: "user", pattern: "deploy" }), "Linux user is deploy");
+        assert.strictEqual(describeRule({ type: "command", pattern: "*node*" }), "Command matches *node*");
+        assert.strictEqual(describeRule({ type: "mystery", pattern: "abc-*" }), "abc-*");
+        assert.strictEqual(describeRule(null), "");
+    });
+
+    test("describeRule leaves hostile HTML strings unchanged as plain text", () => {
+        const hostile = "<img src=x onerror=alert(1)>";
+        assert.strictEqual(
+            describeRule({ type: "unit", pattern: hostile }),
+            `Systemd unit matches ${hostile}`
+        );
+        assert.strictEqual(
+            describeRule({ type: "unknown", pattern: hostile }),
+            hostile
+        );
+    });
+
+    test("rulesValid validates type, non-empty trimmed pattern, array, and max 20 rules", () => {
+        assert.strictEqual(rulesValid([]), false);
+        assert.strictEqual(rulesValid(null), false);
+        assert.strictEqual(rulesValid("unit"), false);
+        assert.strictEqual(rulesValid([ { type: "unit", pattern: "   " } ]), false);
+        assert.strictEqual(rulesValid([ { type: "unit", pattern: "" } ]), false);
+        assert.strictEqual(rulesValid([ { type: "other", pattern: "foo" } ]), false);
+        assert.strictEqual(rulesValid([ null ]), false);
+        assert.strictEqual(
+            rulesValid(Array.from({ length: 21 }, (_, i) => ({ type: "unit", pattern: `svc-${i}` }))),
+            false
+        );
+        assert.strictEqual(
+            rulesValid(Array.from({ length: 20 }, (_, i) => ({ type: "unit", pattern: `svc-${i}` }))),
+            true
+        );
+        assert.strictEqual(rulesValid([ { type: "unit", pattern: "fynix-*" } ]), true);
+    });
+
+    test("groupEventsByDay groups events newest first under local day labels keeping order", () => {
+        const now = new Date(2026, 11, 19, 14, 0, 0); // Sat 19 Dec 2026 local
+        const todayLate = Math.floor(new Date(2026, 11, 19, 12, 30, 0).getTime() / 1000);
+        const todayEarly = Math.floor(new Date(2026, 11, 19, 8, 15, 0).getTime() / 1000);
+        const yesterday = Math.floor(new Date(2026, 11, 18, 22, 0, 0).getTime() / 1000);
+        const olderDate = new Date(2026, 11, 14, 9, 0, 0); // Mon 14 Dec 2026 local
+        const older = Math.floor(olderDate.getTime() / 1000);
+
+        const events = [
+            { id: 1, ts: todayEarly, kind: "restart", detail: "first today" },
+            { id: 2, ts: older, kind: "status", detail: "older event" },
+            { id: 3, ts: todayLate, kind: "oom", detail: "latest today" },
+            { id: 4, ts: yesterday, kind: "agent_down", detail: "yesterday event" },
+        ];
+
+        const groups = groupEventsByDay(events, now.getTime());
+        assert.strictEqual(groups.length, 3);
+        assert.strictEqual(groups[0].label, "Today");
+        assert.deepStrictEqual(groups[0].events.map((e) => e.id), [ 3, 1 ]);
+        assert.strictEqual(groups[1].label, "Yesterday");
+        assert.deepStrictEqual(groups[1].events.map((e) => e.id), [ 4 ]);
+        assert.strictEqual(groups[2].label, "Mon 14 Dec");
+        assert.deepStrictEqual(groups[2].events.map((e) => e.id), [ 2 ]);
+        assert.deepStrictEqual(groupEventsByDay([], now.getTime()), []);
+        assert.deepStrictEqual(groupEventsByDay(null, now.getTime()), []);
     });
 });

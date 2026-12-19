@@ -368,3 +368,128 @@ export function groupSoftware(software) {
         containers,
     };
 }
+
+const RULE_PREFIXES = {
+    unit: "Systemd unit matches",
+    container: "Container name matches",
+    compose: "Compose project is",
+    user: "Linux user is",
+    command: "Command matches",
+};
+
+const VALID_RULE_TYPES = Object.keys(RULE_PREFIXES);
+const MAX_RULES = 20;
+const SHORT_DAYS = [ "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" ];
+const SHORT_MONTHS = [ "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" ];
+
+/**
+ * Format a project matching rule into plain descriptive text.
+ * Unknown rule types return the pattern unchanged.
+ * @param {{type?: string, pattern?: string}|null|undefined} rule Rule object
+ * @returns {string} Plain text description
+ */
+export function describeRule(rule) {
+    if (!rule || typeof rule !== "object") {
+        return "";
+    }
+    const pattern = rule.pattern == null ? "" : String(rule.pattern);
+    const prefix = RULE_PREFIXES[rule.type];
+    if (!prefix) {
+        return pattern;
+    }
+    return `${prefix} ${pattern}`;
+}
+
+/**
+ * Validate a list of project matching rules.
+ * Requires a non-empty array of at most 20 valid rule objects with non-empty trimmed patterns.
+ * @param {unknown} rules Candidate rules array
+ * @returns {boolean} True when rules are valid
+ */
+export function rulesValid(rules) {
+    if (!Array.isArray(rules) || rules.length === 0 || rules.length > MAX_RULES) {
+        return false;
+    }
+    for (const rule of rules) {
+        if (!rule || typeof rule !== "object") {
+            return false;
+        }
+        if (!VALID_RULE_TYPES.includes(rule.type)) {
+            return false;
+        }
+        if (typeof rule.pattern !== "string" || rule.pattern.trim() === "") {
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * Convert an epoch timestamp in seconds or milliseconds to milliseconds.
+ * @param {number} ts Epoch timestamp
+ * @returns {number} Timestamp in milliseconds
+ */
+function toEpochMs(ts) {
+    return Math.abs(ts) < 1e12 ? ts * 1000 : ts;
+}
+
+/**
+ * Build a local YYYY-MM-DD key for day-level grouping.
+ * @param {Date} date Date instance
+ * @returns {string} Local calendar day key
+ */
+function localDayKey(date) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+/**
+ * Group server project events newest first under local calendar day labels.
+ * Labels are "Today", "Yesterday", or short weekday/day/month (for example "Mon 14 Dec").
+ * @param {Array<{ts?: number}>|null|undefined} events Event list
+ * @param {number} nowMs Reference timestamp in milliseconds (defaults to Date.now())
+ * @returns {Array<{label: string, events: Array<object>}>} Day-grouped events
+ */
+export function groupEventsByDay(events, nowMs = Date.now()) {
+    if (!Array.isArray(events) || events.length === 0) {
+        return [];
+    }
+
+    const nowDate = new Date(Number.isFinite(nowMs) ? nowMs : Date.now());
+    const todayStart = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
+    const yesterdayStart = new Date(todayStart.getFullYear(), todayStart.getMonth(), todayStart.getDate() - 1);
+    const todayKey = localDayKey(todayStart);
+    const yesterdayKey = localDayKey(yesterdayStart);
+
+    const sorted = events
+        .filter((event) => event && Number.isFinite(event.ts))
+        .slice()
+        .sort((a, b) => toEpochMs(b.ts) - toEpochMs(a.ts));
+
+    const groups = [];
+    const byKey = new Map();
+
+    for (const event of sorted) {
+        const date = new Date(toEpochMs(event.ts));
+        const key = localDayKey(date);
+        let group = byKey.get(key);
+        if (!group) {
+            let label;
+            if (key === todayKey) {
+                label = "Today";
+            } else if (key === yesterdayKey) {
+                label = "Yesterday";
+            } else {
+                label = `${SHORT_DAYS[date.getDay()]} ${date.getDate()} ${SHORT_MONTHS[date.getMonth()]}`;
+            }
+            group = {
+                label,
+                events: [],
+            };
+            byKey.set(key, group);
+            groups.push(group);
+        }
+        group.events.push(event);
+    }
+
+    return groups;
+}

@@ -66,6 +66,9 @@ import {
     faBug,
     faClock,
     faServer,
+    faRedo,
+    faExchangeAlt,
+    faArrowAltCircleDown,
 } from "@fortawesome/free-solid-svg-icons";
 
 library.add(
@@ -129,6 +132,9 @@ library.add(
     faBug,
     faClock,
     faServer,
+    faRedo,
+    faExchangeAlt,
+    faArrowAltCircleDown,
 );
 
 export { FontAwesomeIcon };
