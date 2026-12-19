@@ -18,3 +18,13 @@
 - Task 16 | a988f9f | `test/backend-test/test-servers-rollup.js` and eslint passed
 - Task 17 | 167e88f | `test/backend-test/test-servers-metrics.js` and eslint passed
 - Task 18 | c7ee4aa | `test/backend-test/test-servers-install.js` and eslint passed
+- Fix A1 | a42a370 | `test/backend-test/test-servers-ingest.js` and `test-servers-rollup.js` and eslint passed
+- Fix A2 | ca3e8e9 | `test/backend-test/test-servers-ingest.js` and eslint passed
+- Fix A3 | 336b5b8 | `test/backend-test/test-servers-rollup.js` and eslint passed
+- Fix A4 | 3a6c357 | `test/backend-test/test-servers-rollup.js` and eslint passed
+- Fix A5 | 51ef82c | `test/backend-test/test-servers-ingest.js` and eslint passed
+- Fix A6 | ffa5c26 | `test/backend-test/test-servers-crud.js` and `test-servers-monitors.js` and eslint passed
+- Fix A7 | b16e35b | `test/backend-test/test-servers-install.js` and `test-servers-ingest.js` and eslint passed
+- Fix A8 | 06b5c3b | `test/backend-test/test-servers-install.js` and eslint passed
+- Fix A9 | 8c9424f | added `docs/status-board-agent.md`
+- Task 27 (backend) | e5b148d | `test/backend-test/test-servers-icon.js` and eslint passed
