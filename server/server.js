@@ -202,6 +202,8 @@ const { createIngest } = require("./errors/ingest");
 const { createErrorIngestRouter } = require("./routers/error-ingest-router");
 const { createErrorUploadRouter } = require("./routers/error-upload-router");
 const { errorSocketHandler } = require("./socket-handlers/error-socket-handler");
+const { createServerIngest } = require("./servers/ingest");
+const { createServerAgentRouter } = require("./routers/server-agent-router");
 const { createMcpOAuthRouter } = require("./mcp/oauth");
 const { createMcpRouter } = require("./routers/mcp-router");
 const { createV1ApiRouter } = require("./routers/v1-api-router");
@@ -211,6 +213,11 @@ const errorIngest = createIngest({
     onChange: (userId, projectId) => io.to(userId).emit("errorsChanged", projectId),
 });
 app.use(createErrorIngestRouter({ ingest: errorIngest }));
+
+const serverIngest = createServerIngest({
+    onChange: (userId, serverId) => io.to(userId).emit("serversChanged", serverId),
+});
+app.use(createServerAgentRouter({ ingest: serverIngest }));
 
 app.use(express.json());
 
