@@ -18,7 +18,7 @@ A3. Rollup scans everything every run (rollup-server-metrics.js). Add a lower ti
 
 A4. Late samples never reach a bucket that was already rolled up. Change the rollup insert from DO NOTHING to an upsert that recomputes the bucket (ON CONFLICT(server_id, scope, res, ts) DO UPDATE with the new averages) for buckets inside the lookback window from A3. Test: roll up, ingest a late raw sample inside that 5 minute bucket, roll up again, and the bucket average includes it.
 
-A5. A retired workload that reappears stays retired (ingest.js upsert merges only last_seen). When a retired workload is seen again, set retired to false and add a restart-style event? No event, just un-retire. Test it.
+A5. A retired workload that reappears stays retired (ingest.js upsert merges only last_seen). When a retired workload is seen again, set retired to false (no event). Test it.
 
 A6. createServer is not atomic (server/servers/servers.js). Insert the monitor and the server row in one knex transaction, or delete the monitor when the server insert throws. Same check for createProject in projects.js. Test: force the server insert to fail and assert no orphan monitor row remains.
 
