@@ -126,7 +126,23 @@ umask 077
 chmod 600 /etc/status-board-agent.env
 
 echo "Installing systemd unit..."
-cat > "$UNIT_PATH" <<'EOF'
+DOCKER_GROUP_LINE=""
+if [ -n "\${SB_DOCKER_SOCKET:-}" ]; then
+    if [ ! -e "$SB_DOCKER_SOCKET" ]; then
+        echo "Docker socket not found: $SB_DOCKER_SOCKET" >&2
+        exit 1
+    fi
+    DOCKER_GROUP="$(stat -c %G "$SB_DOCKER_SOCKET")"
+    if [ -z "$DOCKER_GROUP" ] || [ "$DOCKER_GROUP" = "UNKNOWN" ]; then
+        DOCKER_GROUP="$(stat -c %g "$SB_DOCKER_SOCKET")"
+    fi
+    if [ -n "$DOCKER_GROUP" ]; then
+        DOCKER_GROUP_LINE="SupplementaryGroups=$DOCKER_GROUP"
+        echo "Note: SB_DOCKER_SOCKET grants status-board-agent read access to the Docker API via group $DOCKER_GROUP."
+    fi
+fi
+{
+    cat <<'EOF'
 [Unit]
 Description=Status Board monitoring agent
 After=network-online.target
@@ -136,6 +152,11 @@ Wants=network-online.target
 Type=simple
 User=status-board-agent
 Group=status-board-agent
+EOF
+    if [ -n "$DOCKER_GROUP_LINE" ]; then
+        printf '%s\\n' "$DOCKER_GROUP_LINE"
+    fi
+    cat <<'EOF'
 EnvironmentFile=/etc/status-board-agent.env
 ExecStart=/usr/local/bin/status-board-agent
 Restart=always
@@ -151,6 +172,7 @@ ReadWritePaths=/var/lib/status-board-agent
 [Install]
 WantedBy=multi-user.target
 EOF
+} > "$UNIT_PATH"
 chmod 0644 "$UNIT_PATH"
 
 systemctl daemon-reload

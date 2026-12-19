@@ -102,4 +102,62 @@ describe("agent distribution and installer", () => {
         const bad = await fetch(`${base}/agent/install.sh?token=bad_token`);
         assert.strictEqual(bad.status, 400);
     });
+
+    test("install.sh adds SupplementaryGroups only when SB_DOCKER_SOCKET is set", async () => {
+        const token = "sbs_AbCdEfGhIjKlMnOpQrStUvWxYz012345";
+        const res = await fetch(`${base}/agent/install.sh?token=${encodeURIComponent(token)}`);
+        assert.strictEqual(res.status, 200);
+        const script = await res.text();
+
+        assert.ok(script.includes("stat -c %G"));
+        assert.ok(script.includes("SupplementaryGroups="));
+        assert.match(script, /Docker API/i);
+
+        // Execute the unit generation section in sh -eu with a stub stat command
+        const marker = "echo \"Installing systemd unit...\"";
+        const idx = script.indexOf(marker);
+        assert.ok(idx !== -1);
+        const unitEnd = script.indexOf("chmod 0644 \"$UNIT_PATH\"", idx);
+        assert.ok(unitEnd !== -1);
+        const unitSnippet = script.slice(idx, unitEnd + "chmod 0644 \"$UNIT_PATH\"".length);
+
+        const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "sb-unit-test-"));
+        try {
+            const binDir = path.join(sandbox, "bin");
+            fs.mkdirSync(binDir);
+            const fakeStat = path.join(binDir, "stat");
+            fs.writeFileSync(fakeStat, "#!/bin/sh\necho docker\n");
+            fs.chmodSync(fakeStat, 0o755);
+
+            const unitWithout = path.join(sandbox, "without.service");
+            execFileSync("sh", ["-eu"], {
+                input: `UNIT_PATH='${unitWithout}'\n${unitSnippet}\n`,
+                env: { PATH: `${binDir}:${process.env.PATH}` },
+            });
+            const textWithout = fs.readFileSync(unitWithout, "utf8");
+            assert.strictEqual(textWithout.includes("SupplementaryGroups="), false);
+            assert.ok(textWithout.includes("User=status-board-agent"));
+
+            const fakeSock = path.join(sandbox, "docker.sock");
+            fs.writeFileSync(fakeSock, "");
+            const unitWith = path.join(sandbox, "with.service");
+            const outWith = execFileSync(
+                "sh",
+                ["-eu"],
+                {
+                    input: `UNIT_PATH='${unitWith}'\n${unitSnippet}\n`,
+                    env: {
+                        PATH: `${binDir}:${process.env.PATH}`,
+                        SB_DOCKER_SOCKET: fakeSock,
+                    },
+                    encoding: "utf8",
+                }
+            );
+            const textWith = fs.readFileSync(unitWith, "utf8");
+            assert.ok(textWith.includes("SupplementaryGroups=docker"));
+            assert.match(outWith, /read access to the Docker API/i);
+        } finally {
+            fs.rmSync(sandbox, { recursive: true, force: true });
+        }
+    });
 });
