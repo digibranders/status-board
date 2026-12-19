@@ -47,12 +47,33 @@
                         <span>{{ project.name }}</span>
                     </template>
 
+                    <template #meta>
+                        <span class="ui-sproj__shares">
+                            <span class="ui-sproj__share-item">
+                                <span class="ui-sproj__share-label">{{ $t("CPU") }}</span>
+                                <ShareLine
+                                    :value="projectCpuLabel"
+                                    :server-pct="projectCpuServerPct"
+                                    :used-pct="projectCpuUsedPct"
+                                />
+                            </span>
+                            <span class="ui-sproj__share-item">
+                                <span class="ui-sproj__share-label">{{ $t("Memory") }}</span>
+                                <ShareLine
+                                    :value="projectMemLabel"
+                                    :server-pct="projectMemServerPct"
+                                    :used-pct="projectMemUsedPct"
+                                />
+                            </span>
+                        </span>
+                    </template>
+
                     <template #actions>
                         <RangePicker :model-value="range" @update:model-value="setRange" />
                     </template>
                 </PageHeader>
 
-                <section class="ui-sproj__banner" :class="`ui-sproj__banner--${bannerTone}`">
+                <section class="ui-sproj__banner">
                     <div class="ui-sproj__banner-status">
                         <StatusPill :status="project.status || 'unknown'" />
                         <p v-if="project.reason" class="ui-sproj__reason">
@@ -216,10 +237,12 @@ import EventTimeline from "../components/servers/EventTimeline.vue";
 import ProjectIcon from "../components/servers/ProjectIcon.vue";
 import RangePicker from "../components/servers/RangePicker.vue";
 import RulesEditor from "../components/servers/RulesEditor.vue";
+import ShareLine from "../components/servers/ShareLine.vue";
 import StatusPill from "../components/servers/StatusPill.vue";
 import UsageChart from "../components/servers/UsageChart.vue";
 import WorkloadTable from "../components/servers/WorkloadTable.vue";
 import servers from "../mixins/servers";
+import { formatBytes, summarise } from "../util-servers";
 
 const VALID_RANGES = [ "1h", "6h", "24h", "7d", "30d", "1y" ];
 const CHART_KEYS = [ "cpu", "mem", "io", "net" ];
@@ -269,6 +292,7 @@ export default {
         ProjectIcon,
         RangePicker,
         RulesEditor,
+        ShareLine,
         StatusPill,
         UsageChart,
         WorkloadTable,
@@ -346,17 +370,6 @@ export default {
         },
 
         /**
-         * Tone modifier for the status banner.
-         * @returns {"up"|"degraded"|"down"|"unknown"|"maintenance"} Banner tone
-         */
-        bannerTone() {
-            const status = this.project?.status;
-            return [ "up", "degraded", "down", "maintenance", "unknown" ].includes(status)
-                ? status
-                : "unknown";
-        },
-
-        /**
          * Full formatted timestamp for the status "since" tooltip.
          * @returns {string} Full timestamp text
          */
@@ -379,6 +392,93 @@ export default {
             return this.$t("serverErrorProjectLink", {
                 name: this.project?.errorProjectName || `#${this.project?.errorProjectId}`,
             });
+        },
+
+        /**
+         * Latest project CPU value in millicores from project metadata or chart series.
+         * @returns {number|null} CPU millicores or null
+         */
+        projectCpuValue() {
+            if (Number.isFinite(this.project?.cpu)) {
+                return this.project.cpu;
+            }
+            const summary = summarise(this.cpuPoints);
+            return summary ? summary.latest : null;
+        },
+
+        /**
+         * Formatted project CPU usage label for the header ShareLine.
+         * @returns {string} Core count string or empty string
+         */
+        projectCpuLabel() {
+            if (this.projectCpuValue === null) {
+                return "";
+            }
+            if (this.projectCpuValue <= 0) {
+                return this.$t("serverCores", { count: "0" });
+            }
+            const cores = this.projectCpuValue / 1000;
+            const formatted = cores < 1 ? cores.toFixed(2) : cores.toFixed(1);
+            if (formatted === "1.0") {
+                return this.$t("serverCoresOne", { count: "1" });
+            }
+            return this.$t("serverCores", { count: formatted });
+        },
+
+        /**
+         * Latest project memory value in bytes from project metadata or chart series.
+         * @returns {number|null} Memory bytes or null
+         */
+        projectMemValue() {
+            if (Number.isFinite(this.project?.mem)) {
+                return this.project.mem;
+            }
+            const summary = summarise(this.memPoints);
+            return summary ? summary.latest : null;
+        },
+
+        /**
+         * Formatted project memory usage label for the header ShareLine.
+         * @returns {string} Byte string or empty string
+         */
+        projectMemLabel() {
+            return this.projectMemValue === null ? "" : formatBytes(this.projectMemValue);
+        },
+
+        /**
+         * Project CPU percent of total server capacity, or null.
+         * @returns {number|null} CPU percent of server
+         */
+        projectCpuServerPct() {
+            const val = this.project?.cpuServerPct;
+            return Number.isFinite(val) ? val : null;
+        },
+
+        /**
+         * Project CPU percent of currently used host CPU, or null.
+         * @returns {number|null} CPU percent of used
+         */
+        projectCpuUsedPct() {
+            const val = this.project?.cpuUsedPct;
+            return Number.isFinite(val) ? val : null;
+        },
+
+        /**
+         * Project memory percent of total server capacity, or null.
+         * @returns {number|null} Memory percent of server
+         */
+        projectMemServerPct() {
+            const val = this.project?.memServerPct;
+            return Number.isFinite(val) ? val : null;
+        },
+
+        /**
+         * Project memory percent of currently used host memory, or null.
+         * @returns {number|null} Memory percent of used
+         */
+        projectMemUsedPct() {
+            const val = this.project?.memUsedPct;
+            return Number.isFinite(val) ? val : null;
         },
 
         /**
@@ -733,6 +833,29 @@ export default {
     gap: var(--space-2) var(--space-4);
 }
 
+.ui-sproj__shares {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-2) var(--space-5);
+    margin-top: var(--space-1);
+}
+
+.ui-sproj__share-item {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.ui-sproj__share-label {
+    font-size: var(--text-size-caption);
+    font-weight: 500;
+    line-height: 1.35;
+    padding-top: 0.125rem;
+    color: var(--text-tertiary);
+}
+
 .ui-sproj__skeleton-head {
     display: flex;
     flex-direction: column;
@@ -754,29 +877,8 @@ export default {
     gap: var(--space-2) var(--space-4);
     padding: var(--space-2) var(--space-3);
     border: 1px solid var(--border-subtle);
-    border-left: 3px solid var(--banner-accent, var(--text-tertiary));
     border-radius: var(--radius-panel);
     background-color: var(--surface-raised);
-}
-
-.ui-sproj__banner--up {
-    --banner-accent: var(--color-up);
-}
-
-.ui-sproj__banner--degraded {
-    --banner-accent: var(--color-pending);
-}
-
-.ui-sproj__banner--down {
-    --banner-accent: var(--color-down);
-}
-
-.ui-sproj__banner--maintenance {
-    --banner-accent: var(--color-maintenance);
-}
-
-.ui-sproj__banner--unknown {
-    --banner-accent: var(--text-tertiary);
 }
 
 .ui-sproj__banner-status {

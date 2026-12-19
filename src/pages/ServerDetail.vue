@@ -99,6 +99,7 @@
                                         :caption="$t('serverStackedCpuCaption')"
                                         :series="stackedCpu.series"
                                         :host="stackedCpu.host"
+                                        :capacity="stackedCpu.capacity"
                                         metric="cpu"
                                         :loading="stackedCpu.loading"
                                         :error="stackedCpu.error"
@@ -111,6 +112,7 @@
                                         :caption="$t('serverStackedMemoryCaption')"
                                         :series="stackedMem.series"
                                         :host="stackedMem.host"
+                                        :capacity="stackedMem.capacity"
                                         metric="mem"
                                         :loading="stackedMem.loading"
                                         :error="stackedMem.error"
@@ -229,11 +231,23 @@
                                 <dl class="ui-sdetail__unassigned-stats">
                                     <div class="ui-sdetail__unassigned-stat">
                                         <dt>{{ $t("CPU") }}</dt>
-                                        <dd class="ui-sdetail__mono">{{ formatCores(projectsState.unassigned.cpu) }}</dd>
+                                        <dd>
+                                            <ShareLine
+                                                :value="formatCores(projectsState.unassigned.cpu)"
+                                                :server-pct="unassignedCpuServerPct"
+                                                :used-pct="unassignedCpuUsedPct"
+                                            />
+                                        </dd>
                                     </div>
                                     <div class="ui-sdetail__unassigned-stat">
                                         <dt>{{ $t("Memory") }}</dt>
-                                        <dd class="ui-sdetail__mono">{{ formatBytes(projectsState.unassigned.mem) }}</dd>
+                                        <dd>
+                                            <ShareLine
+                                                :value="formatBytes(projectsState.unassigned.mem)"
+                                                :server-pct="unassignedMemServerPct"
+                                                :used-pct="unassignedMemUsedPct"
+                                            />
+                                        </dd>
                                     </div>
                                 </dl>
 
@@ -473,6 +487,7 @@ import { TabsContent } from "reka-ui";
 import ProjectCard from "../components/servers/ProjectCard.vue";
 import RangePicker from "../components/servers/RangePicker.vue";
 import RulesEditor from "../components/servers/RulesEditor.vue";
+import ShareLine from "../components/servers/ShareLine.vue";
 import Sparkline from "../components/servers/Sparkline.vue";
 import StackedUsageChart from "../components/servers/StackedUsageChart.vue";
 import StatusPill from "../components/servers/StatusPill.vue";
@@ -515,6 +530,7 @@ export default {
         ProjectCard,
         RangePicker,
         RulesEditor,
+        ShareLine,
         Sparkline,
         StackedUsageChart,
         StatusPill,
@@ -536,6 +552,7 @@ export default {
                 error: "",
                 series: [],
                 host: [],
+                capacity: null,
                 reqId: 0,
             },
             stackedMem: {
@@ -543,6 +560,7 @@ export default {
                 error: "",
                 series: [],
                 host: [],
+                capacity: null,
                 reqId: 0,
             },
             hostSeries: {
@@ -775,6 +793,42 @@ export default {
             return Array.isArray(this.projectsState.unassigned?.spark)
                 ? this.projectsState.unassigned.spark
                 : [];
+        },
+
+        /**
+         * Unassigned CPU percent of total server capacity, or null.
+         * @returns {number|null} CPU percent of server
+         */
+        unassignedCpuServerPct() {
+            const val = this.projectsState.unassigned?.cpuServerPct;
+            return Number.isFinite(val) ? val : null;
+        },
+
+        /**
+         * Unassigned CPU percent of currently used host CPU, or null.
+         * @returns {number|null} CPU percent of used
+         */
+        unassignedCpuUsedPct() {
+            const val = this.projectsState.unassigned?.cpuUsedPct;
+            return Number.isFinite(val) ? val : null;
+        },
+
+        /**
+         * Unassigned memory percent of total server capacity, or null.
+         * @returns {number|null} Memory percent of server
+         */
+        unassignedMemServerPct() {
+            const val = this.projectsState.unassigned?.memServerPct;
+            return Number.isFinite(val) ? val : null;
+        },
+
+        /**
+         * Unassigned memory percent of currently used host memory, or null.
+         * @returns {number|null} Memory percent of used
+         */
+        unassignedMemUsedPct() {
+            const val = this.projectsState.unassigned?.memUsedPct;
+            return Number.isFinite(val) ? val : null;
         },
 
         /**
@@ -1043,6 +1097,7 @@ export default {
                         points: Array.isArray(entry?.points) ? entry.points : [],
                     }));
                     target.host = Array.isArray(res.host) ? res.host : [];
+                    target.capacity = res.capacity && typeof res.capacity === "object" ? res.capacity : null;
                     target.error = "";
                 })
                 .catch((err) => {

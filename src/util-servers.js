@@ -51,6 +51,42 @@ export function formatPercent(value) {
 }
 
 /**
+ * Format a share percentage with one decimal, "<0.1%" for tiny non-zero values,
+ * "0%" for zero, "100%" for 100, and "-" for missing or invalid values.
+ * @param {number|null|undefined} value Percentage value
+ * @returns {string} Formatted percentage string
+ */
+export function formatPct(value) {
+    if (!Number.isFinite(value) || value < 0) {
+        return "-";
+    }
+    if (value === 0) {
+        return "0%";
+    }
+    if (value < 0.1) {
+        return "<0.1%";
+    }
+    const rounded = Math.round(value * 10) / 10;
+    if (rounded === 100) {
+        return "100%";
+    }
+    return `${rounded.toFixed(1)}%`;
+}
+
+/**
+ * Return a CSS bar width percentage clamped between 0 and 100.
+ * Returns 0 for null, undefined, or non-finite values.
+ * @param {number|null|undefined} value Percentage value
+ * @returns {number} Width percentage from 0 to 100
+ */
+export function pctBarWidth(value) {
+    if (!Number.isFinite(value) || value <= 0) {
+        return 0;
+    }
+    return Math.min(100, value);
+}
+
+/**
  * Format a duration in seconds into at most two compact units (for example "1d 2h").
  * @param {number} seconds Duration in seconds
  * @returns {string} Formatted duration string

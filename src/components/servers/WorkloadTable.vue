@@ -84,7 +84,13 @@
                             {{ formatCores(row.cpu) }}
                         </td>
                         <td class="ui-workload-table__td ui-workload-table__td--num ui-workload-table__mono">
+                            {{ formatPct(row.cpuServerPct) }}
+                        </td>
+                        <td class="ui-workload-table__td ui-workload-table__td--num ui-workload-table__mono">
                             {{ formatBytes(row.mem) }}
+                        </td>
+                        <td class="ui-workload-table__td ui-workload-table__td--num ui-workload-table__mono">
+                            {{ formatPct(row.memServerPct) }}
                         </td>
                         <td class="ui-workload-table__td ui-workload-table__td--actions">
                             <AppButton
@@ -131,7 +137,9 @@
 </template>
 
 <script>
-import { formatBytes } from "../../util-servers";
+import { formatBytes, formatPct } from "../../util-servers";
+
+const NUMERIC_SORT_KEYS = [ "cpu", "mem", "cpuServerPct", "memServerPct" ];
 
 const STATE_META = {
     running: {
@@ -195,7 +203,9 @@ export default {
                 { key: "user", label: this.$t("User") },
                 { key: "state", label: this.$t("State") },
                 { key: "cpu", label: this.$t("CPU"), numeric: true },
+                { key: "cpuServerPct", label: this.$t("CPU % of server"), numeric: true },
                 { key: "mem", label: this.$t("Memory"), numeric: true },
+                { key: "memServerPct", label: this.$t("Memory % of server"), numeric: true },
             ];
         },
 
@@ -221,7 +231,7 @@ export default {
             const key = this.sortKey;
 
             return this.workloads.slice().sort((a, b) => {
-                if (key === "cpu" || key === "mem") {
+                if (NUMERIC_SORT_KEYS.includes(key)) {
                     const numA = Number.isFinite(a?.[key]) ? a[key] : -1;
                     const numB = Number.isFinite(b?.[key]) ? b[key] : -1;
                     if (numA !== numB) {
@@ -241,6 +251,7 @@ export default {
     },
     methods: {
         formatBytes,
+        formatPct,
 
         /**
          * Format CPU millicores as a compact core count label matching StackedUsageChart.
@@ -270,7 +281,7 @@ export default {
                 return;
             }
             this.sortKey = key;
-            this.sortDir = key === "cpu" || key === "mem" ? "desc" : "asc";
+            this.sortDir = NUMERIC_SORT_KEYS.includes(key) ? "desc" : "asc";
         },
 
         /**
@@ -425,7 +436,7 @@ export default {
 
 .ui-workload-table__table {
     width: 100%;
-    min-width: 44rem;
+    min-width: 54rem;
     border-collapse: collapse;
     font-size: var(--text-size-body-sm);
 }

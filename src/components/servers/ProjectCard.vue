@@ -46,33 +46,48 @@
 
         <div class="ui-project-card__share">
             <div class="ui-project-card__share-top">
-                <span class="ui-project-card__share-label">{{ $t("Share of host") }}</span>
-                <span class="ui-project-card__mono">{{ shareLabel }}</span>
+                <span class="ui-project-card__share-label">{{ $t("% of server") }}</span>
+                <span v-if="hasCpuServerPct" class="ui-project-card__mono">{{ cpuServerPctLabel }}</span>
             </div>
             <div
                 class="ui-project-card__track"
                 role="meter"
                 aria-valuemin="0"
                 aria-valuemax="100"
-                :aria-valuenow="Math.round(share)"
-                :aria-label="$t('Share of host')"
+                :aria-valuenow="Math.round(barWidth)"
+                :aria-label="$t('% of server')"
             >
                 <span
                     class="ui-project-card__fill"
                     :class="`ui-project-card__fill--${shareTone}`"
-                    :style="{ width: `${share}%` }"
+                    :style="{ width: `${barWidth}%` }"
                 />
             </div>
+            <span class="ui-project-card__share-sub">
+                <span v-if="hasCpuUsedPct">{{ cpuUsedPctText }}</span>
+            </span>
         </div>
 
         <dl class="ui-project-card__stats">
             <div class="ui-project-card__stat">
                 <dt>{{ $t("CPU") }}</dt>
-                <dd class="ui-project-card__mono">{{ cpuLabel }}</dd>
+                <dd>
+                    <ShareLine
+                        :value="cpuLabel"
+                        :server-pct="cpuServerPct"
+                        :used-pct="cpuUsedPct"
+                    />
+                </dd>
             </div>
             <div class="ui-project-card__stat">
                 <dt>{{ $t("Memory") }}</dt>
-                <dd class="ui-project-card__mono">{{ memLabel }}</dd>
+                <dd>
+                    <ShareLine
+                        :value="memLabel"
+                        :server-pct="memServerPct"
+                        :used-pct="memUsedPct"
+                    />
+                </dd>
             </div>
         </dl>
 
@@ -93,18 +108,19 @@
 
 <script>
 import ProjectIcon from "./ProjectIcon.vue";
+import ShareLine from "./ShareLine.vue";
 import Sparkline from "./Sparkline.vue";
 import StatusPill from "./StatusPill.vue";
 import {
     formatBytes,
-    formatPercent,
+    formatPct,
+    pctBarWidth,
     serverTone,
-    shareOfHost,
 } from "../../util-servers";
 
 export default {
     name: "ProjectCard",
-    components: { ProjectIcon, Sparkline, StatusPill },
+    components: { ProjectIcon, ShareLine, Sparkline, StatusPill },
     props: {
         project: {
             type: Object,
@@ -145,27 +161,91 @@ export default {
         },
 
         /**
-         * Percentage share of host CPU capped at 100.
-         * @returns {number} Share percentage (0 to 100)
+         * Project CPU as a percentage of total server capacity, or null.
+         * @returns {number|null} CPU percent of server
          */
-        share() {
-            return shareOfHost(this.project.cpu, this.hostCpu);
+        cpuServerPct() {
+            return Number.isFinite(this.project.cpuServerPct) ? this.project.cpuServerPct : null;
         },
 
         /**
-         * Formatted mono share percentage string.
-         * @returns {string} Percentage label
+         * Project memory as a percentage of total server capacity, or null.
+         * @returns {number|null} Memory percent of server
          */
-        shareLabel() {
-            return formatPercent(this.share);
+        memServerPct() {
+            return Number.isFinite(this.project.memServerPct) ? this.project.memServerPct : null;
         },
 
         /**
-         * Visual tone derived from share percentage.
+         * Project CPU as a percentage of currently used host CPU, or null.
+         * @returns {number|null} CPU percent of used
+         */
+        cpuUsedPct() {
+            return Number.isFinite(this.project.cpuUsedPct) ? this.project.cpuUsedPct : null;
+        },
+
+        /**
+         * Project memory as a percentage of currently used host memory, or null.
+         * @returns {number|null} Memory percent of used
+         */
+        memUsedPct() {
+            return Number.isFinite(this.project.memUsedPct) ? this.project.memUsedPct : null;
+        },
+
+        /**
+         * Formatted CPU percent of server label.
+         * @returns {string} Percentage string or "-"
+         */
+        cpuServerPctLabel() {
+            return formatPct(this.cpuServerPct);
+        },
+
+        /**
+         * True when CPU percent of server can be displayed.
+         * @returns {boolean} Whether to display cpuServerPct
+         */
+        hasCpuServerPct() {
+            return this.cpuServerPctLabel !== "-";
+        },
+
+        /**
+         * Formatted CPU percent of what is in use label.
+         * @returns {string} Percentage string or "-"
+         */
+        cpuUsedPctLabel() {
+            return formatPct(this.cpuUsedPct);
+        },
+
+        /**
+         * True when CPU percent of what is in use can be displayed.
+         * @returns {boolean} Whether to display cpuUsedPct
+         */
+        hasCpuUsedPct() {
+            return this.cpuUsedPctLabel !== "-";
+        },
+
+        /**
+         * Secondary bar caption showing share of what is in use.
+         * @returns {string} Translated text
+         */
+        cpuUsedPctText() {
+            return this.$t("serverPctOfUsed", { pct: this.cpuUsedPctLabel });
+        },
+
+        /**
+         * Clamped bar width percentage from cpuServerPct (0 to 100).
+         * @returns {number} Bar width percentage
+         */
+        barWidth() {
+            return pctBarWidth(this.cpuServerPct);
+        },
+
+        /**
+         * Visual tone derived from cpuServerPct.
          * @returns {"ok"|"warn"|"down"} Tone name
          */
         shareTone() {
-            return serverTone(this.share);
+            return serverTone(this.cpuServerPct);
         },
 
         /**
@@ -338,11 +418,22 @@ export default {
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
+    min-height: 1.35em;
     font-size: var(--text-size-caption);
+    line-height: 1.35;
 }
 
 .ui-project-card__share-label {
     color: var(--text-secondary);
+}
+
+.ui-project-card__share-sub {
+    min-height: 1.35em;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-size-caption);
+    line-height: 1.35;
+    color: var(--text-tertiary);
 }
 
 .ui-project-card__mono {

@@ -5,6 +5,8 @@ const {
     formatBytes,
     formatRate,
     formatPercent,
+    formatPct,
+    pctBarWidth,
     formatDuration,
     cpuPercent,
     seriesColor,
@@ -42,6 +44,26 @@ describe("servers utilities", () => {
         assert.strictEqual(formatPercent(0.04), "0.0%");
         assert.strictEqual(formatPercent(5.55), "5.5%");
         assert.strictEqual(formatPercent(12.34), "12%");
+    });
+
+    test("formatPct formats server share percentages with null and tiny value handling", () => {
+        assert.strictEqual(formatPct(null), "-");
+        assert.strictEqual(formatPct(undefined), "-");
+        assert.strictEqual(formatPct(NaN), "-");
+        assert.strictEqual(formatPct(0), "0%");
+        assert.strictEqual(formatPct(0.04), "<0.1%");
+        assert.strictEqual(formatPct(12.5), "12.5%");
+        assert.strictEqual(formatPct(100), "100%");
+    });
+
+    test("pctBarWidth returns 0 for null/invalid and clamps to 0..100", () => {
+        assert.strictEqual(pctBarWidth(null), 0);
+        assert.strictEqual(pctBarWidth(undefined), 0);
+        assert.strictEqual(pctBarWidth(NaN), 0);
+        assert.strictEqual(pctBarWidth(-5), 0);
+        assert.strictEqual(pctBarWidth(0), 0);
+        assert.strictEqual(pctBarWidth(42.5), 42.5);
+        assert.strictEqual(pctBarWidth(120), 100);
     });
 
     test("formatDuration formats seconds into compact units", () => {

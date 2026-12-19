@@ -61,6 +61,7 @@
                         />
                         <span class="ui-stacked-chart__legend-name">{{ item.name }}</span>
                         <span class="ui-stacked-chart__legend-value">{{ item.latestLabel }}</span>
+                        <span v-if="item.latestPct" class="ui-stacked-chart__legend-pct">{{ item.latestPct }}</span>
                     </button>
                 </li>
             </ul>
@@ -98,7 +99,7 @@ import {
 import "chartjs-adapter-dayjs-4";
 import { Line } from "vue-chartjs";
 import ProjectIcon from "./ProjectIcon.vue";
-import { formatBytes, summarise, toChartData } from "../../util-servers";
+import { formatBytes, formatPct, summarise, toChartData } from "../../util-servers";
 
 Chart.register(
     LineController,
@@ -213,6 +214,10 @@ export default {
             type: String,
             default: "cpu",
             validator: (value) => [ "cpu", "mem" ].includes(value),
+        },
+        capacity: {
+            type: Object,
+            default: null,
         },
         caption: {
             type: String,
@@ -348,8 +353,20 @@ export default {
         },
 
         /**
+         * Total server capacity for the current metric, or null when unavailable.
+         * @returns {number|null} Millicores for cpu or bytes for mem
+         */
+        capacityTotal() {
+            if (!this.capacity || typeof this.capacity !== "object") {
+                return null;
+            }
+            const raw = this.metric === "mem" ? this.capacity.memBytes : this.capacity.cpuMillicores;
+            return Number.isFinite(raw) && raw > 0 ? raw : null;
+        },
+
+        /**
          * Items rendered in the custom HTML legend.
-         * @returns {Array<{key: string, name: string, color: string, latestLabel: string, isHost: boolean, iconUrl: string|null, showIcon: boolean}>} Legend items
+         * @returns {Array<{key: string, name: string, color: string, latestLabel: string, latestPct: string, isHost: boolean, iconUrl: string|null, showIcon: boolean}>} Legend items
          */
         legendItems() {
             const items = [];
@@ -359,6 +376,7 @@ export default {
                     name: this.$t("Host total"),
                     color: this.palette.hostLine,
                     latestLabel: this.formatValue(this.hostSummary.latest),
+                    latestPct: this.formatServerPct(this.hostSummary.latest),
                     isHost: true,
                     iconUrl: null,
                     showIcon: false,
@@ -371,6 +389,7 @@ export default {
                     name: entry.name,
                     color: entry.color,
                     latestLabel: stats ? this.formatValue(stats.latest) : "",
+                    latestPct: stats ? this.formatServerPct(stats.latest) : "",
                     isHost: false,
                     iconUrl: entry.iconUrl,
                     showIcon: entry.showIcon,
@@ -591,7 +610,10 @@ export default {
                                 if (!Number.isFinite(value)) {
                                     return null;
                                 }
-                                return `${item.dataset.label}: ${this.formatValue(value)}`;
+                                const pctText = this.formatServerPct(value);
+                                return pctText
+                                    ? `${item.dataset.label}: ${this.formatValue(value)} ${pctText}`
+                                    : `${item.dataset.label}: ${this.formatValue(value)}`;
                             },
                         },
                     },
@@ -649,6 +671,22 @@ export default {
                 ...this.hiddenKeys,
                 [key]: !this.hiddenKeys[key],
             };
+        },
+
+        /**
+         * Format a value's share of total server capacity as "(x% of server)", or "" when unavailable.
+         * @param {number} value Millicores for cpu, bytes for mem
+         * @returns {string} Parenthesized percent text or empty string
+         */
+        formatServerPct(value) {
+            if (this.capacityTotal === null || !Number.isFinite(value) || value < 0) {
+                return "";
+            }
+            const pct = formatPct((value / this.capacityTotal) * 100);
+            if (pct === "-") {
+                return "";
+            }
+            return this.$t("serverPctInParens", { pct });
         },
 
         /**
@@ -817,6 +855,12 @@ export default {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
     color: var(--text-primary);
+}
+
+.ui-stacked-chart__legend-pct {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-tertiary);
 }
 
 .ui-stacked-chart__sr-only {
