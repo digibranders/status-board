@@ -181,4 +181,35 @@ describe("server and project monitors", () => {
             { message: "Server not found" }
         );
     });
+
+    test("createProject cleans up its monitor row when project insert fails", async () => {
+        const { server } = await servers.createServer("alice", { name: "atomic-proj-box" }, hooks);
+        const beforeMonitors = await R.knex("monitor").where({ type: "server-project" }).count({ c: "*" }).first();
+        const startedBefore = started.length;
+        await R.knex.raw(`
+            CREATE TRIGGER test_fail_project_insert
+            BEFORE INSERT ON server_project
+            BEGIN
+                SELECT RAISE(ABORT, 'forced project insert failure');
+            END;
+        `);
+        try {
+            await assert.rejects(
+                () =>
+                    projects.createProject(
+                        "alice",
+                        server.id,
+                        { name: "broken", rules: [{ type: "unit", pattern: "broken-*" }] },
+                        hooks
+                    ),
+                /forced project insert failure/
+            );
+        } finally {
+            await R.knex.raw("DROP TRIGGER IF EXISTS test_fail_project_insert;");
+        }
+
+        const afterMonitors = await R.knex("monitor").where({ type: "server-project" }).count({ c: "*" }).first();
+        assert.strictEqual(Number(afterMonitors.c), Number(beforeMonitors.c));
+        assert.strictEqual(started.length, startedBefore);
+    });
 });

@@ -94,4 +94,26 @@ describe("servers module and tokens", () => {
         await assert.rejects(() => servers.createServer("alice", { name: "" }));
         await assert.rejects(() => servers.createServer("alice", { name: "x".repeat(101) }));
     });
+
+    test("createServer cleans up its monitor row when server insert fails", async () => {
+        const beforeMonitors = await R.knex("monitor").where({ type: "server-agent" }).count({ c: "*" }).first();
+        await R.knex.raw(`
+            CREATE TRIGGER test_fail_server_insert
+            BEFORE INSERT ON server
+            BEGIN
+                SELECT RAISE(ABORT, 'forced server insert failure');
+            END;
+        `);
+        try {
+            await assert.rejects(
+                () => servers.createServer("alice", { name: "atomic-box" }),
+                /forced server insert failure/
+            );
+        } finally {
+            await R.knex.raw("DROP TRIGGER IF EXISTS test_fail_server_insert;");
+        }
+
+        const afterMonitors = await R.knex("monitor").where({ type: "server-agent" }).count({ c: "*" }).first();
+        assert.strictEqual(Number(afterMonitors.c), Number(beforeMonitors.c));
+    });
 });

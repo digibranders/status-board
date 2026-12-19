@@ -79,11 +79,9 @@ async function validateErrorProjectId(userId, rawId) {
  * @param {string} userId Owner user ID
  * @param {string} name Monitor display name
  * @param {string} type Monitor type
- * @param {object} hooks Optional lifecycle hooks
- * @param {(userId: string, monitorId: number) => Promise<void>} hooks.startMonitor Start hook
  * @returns {Promise<number>} Stored monitor ID
  */
-async function createLinkedMonitor(userId, name, type, hooks = {}) {
+async function createLinkedMonitor(userId, name, type) {
     const bean = R.dispense("monitor");
     bean.name = name;
     bean.type = type;
@@ -92,9 +90,6 @@ async function createLinkedMonitor(userId, name, type, hooks = {}) {
     bean.active = 1;
     bean.validate();
     await R.store(bean);
-    if (typeof hooks?.startMonitor === "function") {
-        await hooks.startMonitor(userId, bean.id);
-    }
     return bean.id;
 }
 
@@ -133,16 +128,26 @@ async function createProject(userId, serverId, input, hooks = {}) {
     const maxRow = await R.knex("server_project").where({ server_id: server.id }).max({ maxP: "priority" }).first();
     const priority = Number(maxRow?.maxP ?? 0) + 1;
 
-    const monitorId = await createLinkedMonitor(userId, `${server.name}: ${name}`.slice(0, 150), "server-project", hooks);
+    const monitorId = await createLinkedMonitor(userId, `${server.name}: ${name}`.slice(0, 150), "server-project");
 
-    const [id] = await R.knex("server_project").insert({
-        server_id: server.id,
-        name,
-        rules: JSON.stringify(rules),
-        priority,
-        monitor_id: monitorId,
-        error_project_id: errorProjectId,
-    });
+    let id;
+    try {
+        [id] = await R.knex("server_project").insert({
+            server_id: server.id,
+            name,
+            rules: JSON.stringify(rules),
+            priority,
+            monitor_id: monitorId,
+            error_project_id: errorProjectId,
+        });
+    } catch (err) {
+        await R.knex("monitor").where({ id: monitorId }).del();
+        throw err;
+    }
+
+    if (typeof hooks?.startMonitor === "function") {
+        await hooks.startMonitor(userId, monitorId);
+    }
 
     const row = await R.knex("server_project").where({ id }).first();
     return publicProject(row);

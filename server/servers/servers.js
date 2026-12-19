@@ -90,12 +90,18 @@ async function createServer(userId, input, hooks = {}) {
     bean.validate();
     await R.store(bean);
 
-    const [id] = await R.knex("server").insert({
-        user_id: userId,
-        name,
-        token_hash: hashToken(token),
-        monitor_id: bean.id,
-    });
+    let id;
+    try {
+        [id] = await R.knex("server").insert({
+            user_id: userId,
+            name,
+            token_hash: hashToken(token),
+            monitor_id: bean.id,
+        });
+    } catch (err) {
+        await R.knex("monitor").where({ id: bean.id }).del();
+        throw err;
+    }
     if (typeof hooks?.startMonitor === "function") {
         await hooks.startMonitor(userId, bean.id);
     }
