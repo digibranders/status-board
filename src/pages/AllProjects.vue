@@ -205,13 +205,91 @@
                                 </router-link>
                             </div>
 
-                            <AppBadge v-if="item.kind === 'status-page'" :variant="item.published ? 'up' : 'neutral'">
-                                {{ item.published ? $t("Published") : $t("Draft") }}
-                            </AppBadge>
-                            <AppBadge v-else-if="item.status === 'paused'" variant="neutral">
-                                {{ $t("Paused") }}
-                            </AppBadge>
-                            <StatusPill v-else :status="item.status" />
+                            <div class="ui-pcard__head-actions">
+                                <AppBadge v-if="item.kind === 'status-page'" :variant="item.published ? 'up' : 'neutral'">
+                                    {{ item.published ? $t("Published") : $t("Draft") }}
+                                </AppBadge>
+                                <AppBadge v-else-if="item.status === 'paused'" variant="neutral">
+                                    {{ $t("Paused") }}
+                                </AppBadge>
+                                <StatusPill v-else :status="item.status" />
+
+                                <AppButton
+                                    v-if="item.kind === 'errors' && item.settingsTo"
+                                    size="sm"
+                                    variant="ghost"
+                                    icon-only
+                                    :to="item.settingsTo"
+                                    :aria-label="$t('Project settings')"
+                                    :title="$t('Project settings')"
+                                    class="ui-pcard__icon-btn"
+                                >
+                                    <template #icon><font-awesome-icon icon="cog" aria-hidden="true" /></template>
+                                </AppButton>
+                                <AppButton
+                                    v-if="item.kind === 'uptime' && item.editTo"
+                                    size="sm"
+                                    variant="ghost"
+                                    icon-only
+                                    :to="item.editTo"
+                                    :aria-label="$t('Edit')"
+                                    :title="$t('Edit')"
+                                    class="ui-pcard__icon-btn"
+                                >
+                                    <template #icon><font-awesome-icon icon="edit" aria-hidden="true" /></template>
+                                </AppButton>
+                                <AppButton
+                                    v-if="item.kind === 'status-page' && item.editHref"
+                                    tag="a"
+                                    :href="item.editHref"
+                                    size="sm"
+                                    variant="ghost"
+                                    icon-only
+                                    :aria-label="$t('Edit')"
+                                    :title="$t('Edit')"
+                                    class="ui-pcard__icon-btn"
+                                >
+                                    <template #icon><font-awesome-icon icon="edit" aria-hidden="true" /></template>
+                                </AppButton>
+
+                                <AppButton
+                                    v-if="item.externalHref"
+                                    tag="a"
+                                    :href="item.externalHref"
+                                    size="sm"
+                                    variant="secondary"
+                                    icon-only
+                                    :aria-label="`${$t('Open')} ${item.name}`"
+                                    :title="$t('Open')"
+                                    class="ui-pcard__open-btn"
+                                >
+                                    <template #icon>
+                                        <font-awesome-icon
+                                            class="ui-pcard__open-chevron"
+                                            icon="chevron-right"
+                                            aria-hidden="true"
+                                        />
+                                    </template>
+                                </AppButton>
+                                <AppButton
+                                    v-else
+                                    size="sm"
+                                    variant="secondary"
+                                    icon-only
+                                    :to="item.primaryTo"
+                                    :aria-label="`${primaryActionLabel(item)} ${item.name}`"
+                                    :title="primaryActionLabel(item)"
+                                    class="ui-pcard__open-btn"
+                                >
+                                    <template #icon>
+                                        <font-awesome-icon
+                                            class="ui-pcard__open-chevron"
+                                            icon="chevron-right"
+                                            aria-hidden="true"
+                                        />
+                                    </template>
+                                </AppButton>
+                            </div>
                         </header>
 
                         <p v-if="item.reason && item.status !== 'up'" class="ui-pcard__reason">
@@ -342,72 +420,15 @@
                                 <font-awesome-icon icon="bug" aria-hidden="true" />
                                 <span>{{ ep.name }}</span>
                             </router-link>
+                            <router-link
+                                v-if="item.kind === 'errors' && item.setupTo"
+                                :to="item.setupTo"
+                                class="ui-pcard__link"
+                            >
+                                <font-awesome-icon icon="file" aria-hidden="true" />
+                                <span>{{ $t("Setup guide") }}</span>
+                            </router-link>
                         </div>
-
-                        <footer class="ui-pcard__footer">
-                            <AppButton
-                                v-if="item.externalHref"
-                                tag="a"
-                                :href="item.externalHref"
-                                size="sm"
-                                variant="secondary"
-                            >
-                                {{ $t("Open") }}
-                            </AppButton>
-                            <AppButton
-                                v-else
-                                size="sm"
-                                variant="secondary"
-                                :to="item.primaryTo"
-                            >
-                                {{ primaryActionLabel(item) }}
-                            </AppButton>
-
-                            <div class="ui-pcard__actions">
-                                <AppButton
-                                    v-if="item.kind === 'errors' && item.setupTo"
-                                    size="sm"
-                                    variant="ghost"
-                                    :to="item.setupTo"
-                                >
-                                    {{ $t("Setup guide") }}
-                                </AppButton>
-                                <AppButton
-                                    v-if="item.kind === 'errors' && item.settingsTo"
-                                    size="sm"
-                                    variant="ghost"
-                                    icon-only
-                                    :to="item.settingsTo"
-                                    :aria-label="$t('Project settings')"
-                                    :title="$t('Project settings')"
-                                >
-                                    <template #icon><font-awesome-icon icon="cog" /></template>
-                                </AppButton>
-                                <AppButton
-                                    v-if="item.kind === 'uptime' && item.editTo"
-                                    size="sm"
-                                    variant="ghost"
-                                    icon-only
-                                    :to="item.editTo"
-                                    :aria-label="$t('Edit')"
-                                    :title="$t('Edit')"
-                                >
-                                    <template #icon><font-awesome-icon icon="edit" /></template>
-                                </AppButton>
-                                <AppButton
-                                    v-if="item.kind === 'status-page' && item.editHref"
-                                    tag="a"
-                                    :href="item.editHref"
-                                    size="sm"
-                                    variant="ghost"
-                                    icon-only
-                                    :aria-label="$t('Edit')"
-                                    :title="$t('Edit')"
-                                >
-                                    <template #icon><font-awesome-icon icon="edit" /></template>
-                                </AppButton>
-                            </div>
-                        </footer>
                     </article>
                 </div>
             </template>
@@ -825,6 +846,7 @@ export default {
             return Boolean(
                 item.monitorId ||
                 item.errorProjectId ||
+                (item.kind === "errors" && item.setupTo) ||
                 (item.linkedServers && item.linkedServers.length > 0) ||
                 (item.linkedErrorProjects && item.linkedErrorProjects.length > 0)
             );
@@ -931,6 +953,33 @@ export default {
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--space-2);
+}
+
+.ui-pcard__head-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    flex-shrink: 0;
+}
+
+.ui-pcard__icon-btn,
+.ui-pcard__open-btn {
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+}
+
+.ui-pcard__open-chevron {
+    flex-shrink: 0;
+    font-size: 0.65rem;
+    color: var(--text-tertiary);
+    transition: color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+
+.ui-pcard__open-btn:hover .ui-pcard__open-chevron,
+.ui-pcard__open-btn:focus-visible .ui-pcard__open-chevron {
+    color: var(--color-accent-400);
+    transform: translateX(1px);
 }
 
 .ui-pcard__title-wrap {
@@ -1107,22 +1156,6 @@ export default {
     text-underline-offset: 2px;
 }
 
-.ui-pcard__footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    margin-top: auto;
-    padding-top: var(--space-2);
-    border-top: 1px solid var(--border-subtle);
-}
-
-.ui-pcard__actions {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-}
-
 @media (max-width: 900px) {
     .ui-all-projects__tiles {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1155,6 +1188,17 @@ export default {
 
     .ui-all-projects__grid {
         grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ui-pcard__open-chevron {
+        transition: none;
+    }
+
+    .ui-pcard__open-btn:hover .ui-pcard__open-chevron,
+    .ui-pcard__open-btn:focus-visible .ui-pcard__open-chevron {
+        transform: none;
     }
 }
 </style>

@@ -19,6 +19,37 @@
                         autocomplete="off"
                     />
 
+                    <div class="ui-rules-editor__icon-group">
+                        <div class="ui-rules-editor__icon-row">
+                            <ProjectIcon
+                                class="ui-rules-editor__icon-preview"
+                                :url="iconPreviewUrl"
+                                :name="name"
+                                size="lg"
+                            />
+                            <AppInput
+                                v-model="iconUrl"
+                                class="ui-rules-editor__icon-input"
+                                :label="$t('Icon URL')"
+                                :placeholder="suggestedUrl"
+                                :help="$t('serverIconUrlHint')"
+                                :error="iconUrlError"
+                                autocomplete="off"
+                                maxlength="500"
+                            />
+                        </div>
+                        <div class="ui-rules-editor__icon-actions">
+                            <AppButton
+                                size="sm"
+                                variant="secondary"
+                                :disabled="!canUseSuggestedIcon"
+                                @click="useSuggestedIcon"
+                            >
+                                {{ $t("Use suggested address") }}
+                            </AppButton>
+                        </div>
+                    </div>
+
                     <AppSelect
                         v-model="selectedErrorProject"
                         :label="$t('Error project')"
@@ -264,9 +295,15 @@
 </template>
 
 <script>
+import ProjectIcon from "./ProjectIcon.vue";
 import errors from "../../mixins/errors";
 import servers from "../../mixins/servers";
-import { describeRule, rulesValid } from "../../util-servers";
+import {
+    describeRule,
+    looksLikeIconUrl,
+    rulesValid,
+    suggestedIconUrl,
+} from "../../util-servers";
 
 const MAX_RULES = 20;
 const NONE_VALUE = "__none__";
@@ -291,6 +328,7 @@ function makeRule(type = "unit", pattern = "") {
 
 export default {
     name: "RulesEditor",
+    components: { ProjectIcon },
     mixins: [ servers, errors ],
     props: {
         modelValue: {
@@ -311,6 +349,8 @@ export default {
         return {
             maxRules: MAX_RULES,
             name: "",
+            iconUrl: "",
+            iconBaseUrl: "",
             selectedErrorProject: NONE_VALUE,
             rules: [ makeRule("unit", "") ],
 
@@ -422,12 +462,64 @@ export default {
         },
 
         /**
+         * Trimmed icon URL string from the input field.
+         * @returns {string} Trimmed URL value
+         */
+        trimmedIconUrl() {
+            return String(this.iconUrl || "").trim();
+        },
+
+        /**
+         * Early client-side validation error when a non-empty icon URL is invalid.
+         * @returns {string} Localized error message or empty string
+         */
+        iconUrlError() {
+            if (!this.trimmedIconUrl) {
+                return "";
+            }
+            if (!looksLikeIconUrl(this.trimmedIconUrl)) {
+                return this.$t("serverIconUrlInvalid");
+            }
+            return "";
+        },
+
+        /**
+         * Safe URL passed to the live ProjectIcon preview (null when empty or invalid).
+         * @returns {string|null} Preview image URL or null for the letter badge
+         */
+        iconPreviewUrl() {
+            if (!this.trimmedIconUrl || this.iconUrlError) {
+                return null;
+            }
+            return this.trimmedIconUrl;
+        },
+
+        /**
+         * Suggested CDN icon address derived from iconBaseUrl and the project name.
+         * @returns {string} Suggested URL or empty string when unavailable
+         */
+        suggestedUrl() {
+            return suggestedIconUrl(this.iconBaseUrl, this.name);
+        },
+
+        /**
+         * True when the suggested address button can populate the icon URL field.
+         * @returns {boolean} Enabled flag for the suggested address button
+         */
+        canUseSuggestedIcon() {
+            return Boolean(this.name.trim() && this.iconBaseUrl && this.suggestedUrl);
+        },
+
+        /**
          * Inline explanation when Save is disabled.
          * @returns {string} Reason text or empty string when valid
          */
         saveDisabledReason() {
             if (!this.name.trim()) {
                 return this.$t("serverRulesSaveDisabledName");
+            }
+            if (this.iconUrlError) {
+                return this.iconUrlError;
             }
             if (!this.hasValidRules) {
                 return this.$t("serverRulesSaveDisabledRules");
@@ -474,9 +566,11 @@ export default {
             this.previewHasResult = false;
             this.previewCount = 0;
             this.previewNames = [];
+            this.iconBaseUrl = "";
 
             if (this.isEdit) {
                 this.name = String(this.project.name || "");
+                this.iconUrl = typeof this.project.iconUrl === "string" ? this.project.iconUrl : "";
                 this.selectedErrorProject = this.project.errorProjectId != null
                     ? String(this.project.errorProjectId)
                     : NONE_VALUE;
@@ -487,9 +581,11 @@ export default {
                 this.loadPriorityProjects();
             } else {
                 this.name = "";
+                this.iconUrl = "";
                 this.selectedErrorProject = NONE_VALUE;
                 this.rules = [ makeRule("unit", "") ];
                 this.loadSuggestions();
+                this.loadIconBaseUrl();
             }
 
             this.loadErrorProjects();
@@ -614,7 +710,38 @@ export default {
         },
 
         /**
-         * Fetch current project priority ordering for edit mode.
+         * Fill the icon URL field with the suggested CDN address.
+         * @returns {void}
+         */
+        useSuggestedIcon() {
+            if (!this.canUseSuggestedIcon) {
+                return;
+            }
+            this.iconUrl = this.suggestedUrl;
+        },
+
+        /**
+         * Fetch iconBaseUrl in create mode from getServerProjects.
+         * @returns {void}
+         */
+        loadIconBaseUrl() {
+            const reqId = ++this.priorityReqId;
+            this.callServers("getServerProjects", this.serverId)
+                .then((res) => {
+                    if (reqId !== this.priorityReqId) {
+                        return;
+                    }
+                    this.iconBaseUrl = typeof res.iconBaseUrl === "string" ? res.iconBaseUrl : "";
+                })
+                .catch(() => {
+                    if (reqId === this.priorityReqId) {
+                        this.iconBaseUrl = "";
+                    }
+                });
+        },
+
+        /**
+         * Fetch current project priority ordering and iconBaseUrl for edit mode.
          * @returns {void}
          */
         loadPriorityProjects() {
@@ -626,6 +753,7 @@ export default {
                     if (reqId !== this.priorityReqId) {
                         return;
                     }
+                    this.iconBaseUrl = typeof res.iconBaseUrl === "string" ? res.iconBaseUrl : "";
                     const list = Array.isArray(res.projects) ? res.projects.slice() : [];
                     list.sort((a, b) => (a?.priority ?? 0) - (b?.priority ?? 0));
                     this.orderedProjects = list;
@@ -738,6 +866,7 @@ export default {
             }
             const payload = {
                 name: this.name.trim(),
+                iconUrl: this.trimmedIconUrl,
                 rules: this.payloadRules,
                 errorProjectId: this.selectedErrorProject === NONE_VALUE
                     ? null
@@ -785,6 +914,35 @@ export default {
     flex-direction: column;
     gap: var(--space-3);
     min-width: 0;
+}
+
+.ui-rules-editor__icon-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.ui-rules-editor__icon-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.ui-rules-editor__icon-preview {
+    margin-top: 1.625rem;
+}
+
+.ui-rules-editor__icon-input {
+    flex: 1;
+    min-width: 0;
+}
+
+.ui-rules-editor__icon-actions {
+    display: flex;
+    align-items: center;
+    padding-left: calc(2rem + var(--space-3));
 }
 
 .ui-rules-editor__section-label {
@@ -1054,6 +1212,10 @@ export default {
 
     .ui-rules-editor__rule-type {
         grid-column: 1 / -1;
+    }
+
+    .ui-rules-editor__icon-actions {
+        padding-left: 0;
     }
 }
 
