@@ -16,6 +16,20 @@ COPY ./extra/healthcheck.go ./extra/healthcheck.go
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -ldflags="-s -w" -o ./extra/healthcheck ./extra/healthcheck.go
 
 ############################################
+# Build the server monitoring agent in Golang
+############################################
+FROM --platform=$BUILDPLATFORM golang:1-trixie AS build_agent
+WORKDIR /app/agent
+COPY ./agent/go.mod ./agent/VERSION ./agent/main.go ./
+COPY ./agent/internal ./internal
+RUN mkdir -p /app/agent/dist \
+    && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o /app/agent/dist/status-board-agent-linux-amd64 . \
+    && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w" -o /app/agent/dist/status-board-agent-linux-arm64 . \
+    && cd /app/agent/dist \
+    && sha256sum status-board-agent-linux-amd64 > status-board-agent-linux-amd64.sha256 \
+    && sha256sum status-board-agent-linux-arm64 > status-board-agent-linux-arm64.sha256
+
+############################################
 # Build the frontend (needs the dev dependencies)
 ############################################
 FROM node:26-trixie-slim AS build_frontend
@@ -41,6 +55,7 @@ RUN npm ci --omit=dev
 COPY --chown=node:node . .
 COPY --chown=node:node --from=build_frontend /app/dist /app/dist
 COPY --chown=node:node --from=build_healthcheck /app/extra/healthcheck /app/extra/healthcheck
+COPY --chown=node:node --from=build_agent /app/agent/dist/status-board-agent-linux-* /app/agent/dist/
 RUN mkdir ./data
 
 ############################################
