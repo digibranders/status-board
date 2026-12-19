@@ -67,7 +67,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          claude_args: "--mcp-config /tmp/status-board-mcp.json --max-turns 25"
+          claude_args: "--model sonnet --effort medium --mcp-config /tmp/status-board-mcp.json --max-turns 25"
           prompt: |
             You received an automated production alert from Status Board.
 

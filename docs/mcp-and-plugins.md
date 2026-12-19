@@ -82,6 +82,7 @@ When an error project reports a new or returning error, Status Board classifies 
 3. Protect `main` in each repo with a ruleset that requires a PR and one approval, and allows no direct push.
 4. Create one routine in Claude Code. Add every repo, the Status Board connector, and the prompt below.
 5. Add an **API trigger** to the routine. Copy its URL and token.
+6. In the routine's model selector, choose **Sonnet** and set **Effort** to **Medium**. The model and effort belong to the routine: the fire request carries only text, so Status Board cannot change them. Check the selector shows Sonnet 5.5, and open the routine's Edit dialog later to confirm the choice stuck.
 
 ### For each project
 
