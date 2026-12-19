@@ -241,10 +241,14 @@ const ACTIVITY: Record<Activity["kind"], string> = {
     unresolved: "Reopened",
     ignored: "Ignored",
     note: "Note",
+    autofix: "Auto-fix dispatched",
+    autofix_pr: "Auto-fix PR opened",
+    autofix_none: "Auto-fix found no fix",
+    autofix_failed: "Auto-fix failed",
 };
 
-export function activityLabel(kind: Activity["kind"]): string {
-    return ACTIVITY[kind];
+export function activityLabel(kind: Activity["kind"] | string): string {
+    return ACTIVITY[kind as Activity["kind"]] ?? kind;
 }
 
 export const NOTE_MAX = 2000;

@@ -43,6 +43,11 @@ describe("monitorDetails()", () => {
         expect(rows[1]).toEqual({ label: "Address", value: "-" });
     });
 
+    it("names server-agent and server-project monitor types", () => {
+        expect(monitorDetails(monitor({ type: "server-agent" }), channels)[0]).toEqual({ label: "Type", value: "Server agent" });
+        expect(monitorDetails(monitor({ type: "server-project" }), channels)[0]).toEqual({ label: "Type", value: "Server project" });
+    });
+
     it("falls back to the raw type for a type the app does not name", () => {
         expect(monitorDetails(monitor({ type: "dns" }), channels)[0]).toEqual({ label: "Type", value: "dns" });
     });

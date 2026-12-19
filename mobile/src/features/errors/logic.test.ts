@@ -223,6 +223,10 @@ describe("small helpers", () => {
         expect(activityLabel("regressed")).toBe("Came back");
         expect(activityLabel("unresolved")).toBe("Reopened");
         expect(activityLabel("note")).toBe("Note");
+        expect(activityLabel("autofix")).toBe("Auto-fix dispatched");
+        expect(activityLabel("autofix_pr")).toBe("Auto-fix PR opened");
+        expect(activityLabel("autofix_none")).toBe("Auto-fix found no fix");
+        expect(activityLabel("autofix_failed")).toBe("Auto-fix failed");
     });
 
     it("accepts a note of 1 to 2000 characters", () => {

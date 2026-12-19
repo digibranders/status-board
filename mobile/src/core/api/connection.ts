@@ -36,6 +36,8 @@ export interface ConnectionSink {
     onAlarmState: (state: AlarmState) => void;
     /** The server's error data changed for this project: an event arrived, or someone changed an issue or project */
     onErrorsChanged: (projectId: number) => void;
+    /** Server monitoring state or metrics changed for this server */
+    onServersChanged?: (serverId: number | string) => void;
 }
 
 /**
@@ -102,6 +104,7 @@ export function createConnection({
         target.on("uptime", (id: number, window: number | string, value: number) => sink.onUptime(id, window, value));
         target.on("alarmState", (state: AlarmState) => sink.onAlarmState(state));
         target.on("errorsChanged", (projectId: number) => sink.onErrorsChanged(projectId));
+        target.on("serversChanged", (serverId: number | string) => sink.onServersChanged?.(serverId));
     };
 
     return {

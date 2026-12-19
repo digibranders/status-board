@@ -8,6 +8,7 @@ import { ConnectionBanner } from "@/features/ConnectionBanner";
 import { usePublicPage } from "@/features/pages/usePublicPage";
 import { Button } from "@/ui/Button";
 import { EmptyState } from "@/ui/EmptyState";
+import { Header } from "@/ui/Header";
 import { Screen } from "@/ui/Screen";
 import { Skeleton } from "@/ui/Skeleton";
 import { StatusDot } from "@/ui/StatusDot";
@@ -76,7 +77,6 @@ export default function PagesScreen() {
     const [refreshKey, setRefreshKey] = useState(0);
     const [refreshing, setRefreshing] = useState(false);
 
-    // Each row loads its own page; the spinner only acknowledges the pull
     function refresh() {
         setRefreshing(true);
         setRefreshKey((key) => key + 1);
@@ -84,7 +84,8 @@ export default function PagesScreen() {
     }
 
     return (
-        <Screen padded={false}>
+        <Screen padded={false} edges={["top", "bottom"]}>
+            <Header title="Status pages" />
             <FlatList
                 data={pages}
                 keyExtractor={(page) => String(page.id)}
@@ -92,9 +93,6 @@ export default function PagesScreen() {
                 onRefresh={refresh}
                 ListHeaderComponent={
                     <View style={styles.header}>
-                        <Text variant="largeTitle" weight="medium" style={styles.title}>
-                            Status pages
-                        </Text>
                         <ConnectionBanner />
                         {pages.length > 0 ? <Button variant="secondary" label="New page" onPress={() => router.push("/status-form/new")} /> : null}
                     </View>
@@ -111,8 +109,7 @@ export default function PagesScreen() {
 }
 
 const styles = StyleSheet.create({
-    header: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md, gap: space.md },
-    title: { marginBottom: space.xs },
+    header: { paddingHorizontal: space.lg, paddingBottom: space.md, gap: space.md },
     row: { flexDirection: "row", alignItems: "center", minHeight: 72, paddingLeft: space.lg, borderBottomWidth: StyleSheet.hairlineWidth },
     rowMain: { flex: 1, gap: 2, paddingVertical: space.md },
     state: { flexDirection: "row", alignItems: "center", gap: space.sm },
