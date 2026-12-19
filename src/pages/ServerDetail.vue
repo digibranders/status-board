@@ -96,6 +96,7 @@
                                 <div class="ui-sdetail__card">
                                     <StackedUsageChart
                                         :title="$t('CPU')"
+                                        :caption="$t('serverStackedCpuCaption')"
                                         :series="stackedCpu.series"
                                         :host="stackedCpu.host"
                                         metric="cpu"
@@ -107,6 +108,7 @@
                                 <div class="ui-sdetail__card">
                                     <StackedUsageChart
                                         :title="$t('Memory')"
+                                        :caption="$t('serverStackedMemoryCaption')"
                                         :series="stackedMem.series"
                                         :host="stackedMem.host"
                                         metric="mem"
@@ -124,6 +126,8 @@
                                 <div class="ui-sdetail__card">
                                     <UsageChart
                                         :title="$t('Disk used')"
+                                        :caption="$t('serverDiskUsedCaption')"
+                                        reserve-caption
                                         :points="diskPoints"
                                         unit="percent"
                                         :max="100"
@@ -135,6 +139,8 @@
                                 <div class="ui-sdetail__card">
                                     <UsageChart
                                         :title="$t('Network in and out')"
+                                        :caption="$t('serverNetworkCaption')"
+                                        reserve-caption
                                         :points="networkPoints"
                                         unit="rate"
                                         :loading="hostSeries.loading"
@@ -145,6 +151,8 @@
                                 <div class="ui-sdetail__card">
                                     <UsageChart
                                         :title="$t('Load')"
+                                        :caption="loadCaption"
+                                        reserve-caption
                                         :points="loadPoints"
                                         unit="number"
                                         :loading="hostSeries.loading"
@@ -714,6 +722,21 @@ export default {
                 ts: point.ts,
                 value: Number.isFinite(point?.load1) ? point.load1 : null,
             }));
+        },
+
+        /**
+         * Plain-language caption for the host load chart.
+         * @returns {string} Localized load caption
+         */
+        loadCaption() {
+            const count = this.facts.cpu_count;
+            if (Number.isFinite(count) && count > 0) {
+                if (count === 1) {
+                    return this.$t("serverLoadCaptionOneCore");
+                }
+                return this.$t("serverLoadCaptionWithCores", { n: count });
+            }
+            return this.$t("serverLoadCaption");
         },
 
         /**

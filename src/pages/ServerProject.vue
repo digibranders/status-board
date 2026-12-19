@@ -107,6 +107,7 @@
                     <div class="ui-sproj__card">
                         <UsageChart
                             :title="$t('CPU')"
+                            :caption="$t('serverProjectCpuCaption')"
                             :points="cpuPoints"
                             unit="cores"
                             :loading="charts.cpu.loading"
@@ -117,6 +118,7 @@
                     <div class="ui-sproj__card">
                         <UsageChart
                             :title="$t('Memory')"
+                            :caption="$t('serverProjectMemoryCaption')"
                             :points="memPoints"
                             unit="bytes"
                             :loading="charts.mem.loading"
@@ -127,6 +129,7 @@
                     <div class="ui-sproj__card">
                         <UsageChart
                             :title="$t('Disk I/O')"
+                            :caption="$t('serverProjectDiskIoCaption')"
                             :points="ioPoints"
                             unit="rate"
                             :loading="charts.io.loading"
@@ -137,6 +140,7 @@
                     <div class="ui-sproj__card">
                         <UsageChart
                             :title="$t('Network in and out')"
+                            :caption="$t('serverProjectNetworkCaption')"
                             :points="netPoints"
                             unit="rate"
                             :empty-text="$t('serverNetworkEmpty')"

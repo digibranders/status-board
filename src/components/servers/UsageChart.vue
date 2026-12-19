@@ -7,6 +7,14 @@
             </span>
         </div>
 
+        <p
+            v-if="caption || reserveCaption"
+            class="ui-usage-chart__caption"
+            :aria-hidden="!caption ? 'true' : undefined"
+        >
+            {{ caption }}
+        </p>
+
         <div v-if="loading" class="ui-usage-chart__stage">
             <Skeleton height="100%" />
         </div>
@@ -168,6 +176,14 @@ export default {
         emptyText: {
             type: String,
             default: "",
+        },
+        caption: {
+            type: String,
+            default: "",
+        },
+        reserveCaption: {
+            type: Boolean,
+            default: false,
         },
         max: {
             type: Number,
@@ -533,6 +549,14 @@ export default {
     font-size: var(--text-size-body);
     font-weight: 600;
     color: var(--text-primary);
+}
+
+.ui-usage-chart__caption {
+    margin: 0;
+    min-height: calc(2 * 1.4em);
+    font-size: var(--text-size-caption);
+    line-height: 1.4;
+    color: var(--text-secondary);
 }
 
 .ui-usage-chart__stage {

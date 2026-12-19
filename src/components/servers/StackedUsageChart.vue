@@ -7,6 +7,10 @@
             </span>
         </div>
 
+        <p v-if="caption" class="ui-stacked-chart__caption">
+            {{ caption }}
+        </p>
+
         <div v-if="loading" class="ui-stacked-chart__stage">
             <Skeleton height="100%" />
         </div>
@@ -209,6 +213,10 @@ export default {
             type: String,
             default: "cpu",
             validator: (value) => [ "cpu", "mem" ].includes(value),
+        },
+        caption: {
+            type: String,
+            default: "",
         },
         loading: {
             type: Boolean,
@@ -694,6 +702,14 @@ export default {
     font-size: var(--text-size-body);
     font-weight: 600;
     color: var(--text-primary);
+}
+
+.ui-stacked-chart__caption {
+    margin: 0;
+    min-height: calc(2 * 1.4em);
+    font-size: var(--text-size-caption);
+    line-height: 1.4;
+    color: var(--text-secondary);
 }
 
 .ui-stacked-chart__stage {
