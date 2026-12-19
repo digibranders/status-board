@@ -493,3 +493,82 @@ export function groupEventsByDay(events, nowMs = Date.now()) {
 
     return groups;
 }
+
+const ICON_EXTENSION_PATTERN = /\.(png|webp|jpe?g|svg)$/i;
+
+/**
+ * Turn a project name into a URL-friendly slug.
+ * Lower-cases the name and replaces runs of non-ASCII-letter/digit characters with one hyphen.
+ * @param {string|null|undefined} name Project name
+ * @returns {string} Slug string (empty when name has no letters or digits)
+ */
+export function projectSlug(name) {
+    return String(name ?? "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+}
+
+/**
+ * Build the suggested CDN icon address for a project name.
+ * @param {string|null|undefined} baseUrl Base URL ending in the icon folder path
+ * @param {string|null|undefined} name Project name
+ * @returns {string} Suggested .png URL, or empty string when baseUrl or slug is empty
+ */
+export function suggestedIconUrl(baseUrl, name) {
+    const base = String(baseUrl ?? "");
+    const slug = projectSlug(name);
+    if (!base || !slug) {
+        return "";
+    }
+    const normalizedBase = base.endsWith("/") ? base : `${base}/`;
+    return `${normalizedBase}${slug}.png`;
+}
+
+/**
+ * Return the first letter or digit of a name in upper case, or "?" when none exists.
+ * @param {string|null|undefined} name Project name
+ * @returns {string} Single upper-case character or "?"
+ */
+export function iconInitial(name) {
+    const match = String(name ?? "").match(/[a-z0-9]/i);
+    return match ? match[0].toUpperCase() : "?";
+}
+
+/**
+ * Fast client-side check for whether a value looks like an HTTPS icon image URL.
+ * For early form feedback only; the server remains authoritative.
+ * @param {unknown} value Candidate URL value
+ * @returns {boolean} True when value parses as https: with an allowed image extension
+ */
+export function looksLikeIconUrl(value) {
+    if (typeof value !== "string") {
+        return false;
+    }
+    const trimmed = value.trim();
+    if (!trimmed) {
+        return false;
+    }
+    let parsed;
+    try {
+        parsed = new URL(trimmed);
+    } catch {
+        return false;
+    }
+    return parsed.protocol === "https:" && ICON_EXTENSION_PATTERN.test(parsed.pathname);
+}
+
+/**
+ * Return a stable series color CSS variable derived from a project name.
+ * Maps the name via a deterministic hash into seriesColor index 0 to 7.
+ * @param {string|null|undefined} name Project name
+ * @returns {string} CSS variable expression from --series-1 to --series-8
+ */
+export function iconColor(name) {
+    const text = String(name ?? "");
+    let hash = 0;
+    for (let i = 0; i < text.length; i++) {
+        hash = ((hash * 31) + text.charCodeAt(i)) >>> 0;
+    }
+    return seriesColor(hash % SERIES_COUNT);
+}

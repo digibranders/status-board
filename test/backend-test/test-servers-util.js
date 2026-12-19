@@ -19,6 +19,11 @@ const {
     describeRule,
     rulesValid,
     groupEventsByDay,
+    projectSlug,
+    suggestedIconUrl,
+    iconInitial,
+    looksLikeIconUrl,
+    iconColor,
 } = require("../../src/util-servers");
 
 describe("servers utilities", () => {
@@ -330,5 +335,40 @@ describe("servers utilities", () => {
         assert.deepStrictEqual(groups[2].events.map((e) => e.id), [ 2 ]);
         assert.deepStrictEqual(groupEventsByDay([], now.getTime()), []);
         assert.deepStrictEqual(groupEventsByDay(null, now.getTime()), []);
+    });
+
+    test("projectSlug lowercases and collapses non-alphanumeric runs to hyphens", () => {
+        assert.strictEqual(projectSlug("Social publisher"), "social-publisher");
+        assert.strictEqual(projectSlug("  Status Board! "), "status-board");
+        assert.strictEqual(projectSlug(""), "");
+    });
+
+    test("suggestedIconUrl builds png address under baseUrl", () => {
+        assert.strictEqual(
+            suggestedIconUrl("https://cdn.oyechats.com/status-board/icons/", "Status Board"),
+            "https://cdn.oyechats.com/status-board/icons/status-board.png"
+        );
+    });
+
+    test("iconInitial returns first upper-case letter or digit, or question mark", () => {
+        assert.strictEqual(iconInitial("fynix"), "F");
+        assert.strictEqual(iconInitial("9lives"), "9");
+        assert.strictEqual(iconInitial(""), "?");
+    });
+
+    test("looksLikeIconUrl accepts https image URLs and rejects invalid inputs", () => {
+        assert.strictEqual(looksLikeIconUrl("http://x/a.png"), false);
+        assert.strictEqual(looksLikeIconUrl("https://cdn.oyechats.com/status-board/icons/a.svg"), true);
+        assert.strictEqual(looksLikeIconUrl("https://x/a.html"), false);
+        assert.strictEqual(looksLikeIconUrl(null), false);
+        assert.strictEqual(looksLikeIconUrl(123), false);
+    });
+
+    test("iconColor maps names stably into series colors 1 to 8", () => {
+        const first = iconColor("Status Board");
+        const second = iconColor("Status Board");
+        assert.strictEqual(first, second);
+        assert.match(first, /^var\(--series-[1-8]\)$/);
+        assert.match(iconColor(""), /^var\(--series-[1-8]\)$/);
     });
 });

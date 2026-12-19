@@ -703,8 +703,20 @@ export default {
 .ui-sproj {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: var(--space-3);
     min-width: 0;
+}
+
+.ui-sproj :deep(.ui-page-header) {
+    margin-bottom: 0;
+}
+
+.ui-sproj :deep(.ui-page-header__crumbs) {
+    margin-bottom: var(--space-1);
+}
+
+.ui-sproj :deep(.ui-page-header__row) {
+    gap: var(--space-2) var(--space-4);
 }
 
 .ui-sproj__skeleton-head {
@@ -721,9 +733,12 @@ export default {
 
 .ui-sproj__banner {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    padding: var(--space-4);
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-2) var(--space-3);
     border: 1px solid var(--border-subtle);
     border-left: 3px solid var(--banner-accent, var(--text-tertiary));
     border-radius: var(--radius-panel);
@@ -812,12 +827,12 @@ export default {
 .ui-sproj__chart-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-4);
+    gap: var(--space-3);
 }
 
 .ui-sproj__card {
     min-width: 0;
-    padding: var(--space-4);
+    padding: var(--space-3);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-panel);
     background-color: var(--surface-raised);

@@ -48,8 +48,6 @@
 
                     <template #meta>
                         <div class="ui-sdetail__meta">
-                            <StatusPill :status="server.status || 'unknown'" />
-
                             <span v-if="facts.os" class="ui-sdetail__meta-item ui-sdetail__mono">
                                 {{ facts.os }}
                             </span>
@@ -81,7 +79,8 @@
                     </template>
 
                     <template #actions>
-                        <RangePicker :model-value="range" @update:model-value="setRange" />
+                        <StatusPill :status="server.status || 'unknown'" />
+                        <RangePicker v-if="tab === 'overview'" :model-value="range" @update:model-value="setRange" />
                     </template>
                 </PageHeader>
 
@@ -1312,8 +1311,24 @@ export default {
 .ui-sdetail {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: var(--space-3);
     min-width: 0;
+}
+
+.ui-sdetail :deep(.ui-page-header) {
+    margin-bottom: 0;
+}
+
+.ui-sdetail :deep(.ui-page-header__crumbs) {
+    margin-bottom: var(--space-1);
+}
+
+.ui-sdetail :deep(.ui-page-header__row) {
+    gap: var(--space-2) var(--space-4);
+}
+
+.ui-sdetail :deep(.ui-tabs__panels) {
+    padding-top: var(--space-3);
 }
 
 .ui-sdetail__skeleton-head {
@@ -1332,8 +1347,8 @@ export default {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2) var(--space-3);
-    font-size: var(--text-size-body-sm);
+    gap: var(--space-1) var(--space-3);
+    font-size: var(--text-size-caption);
     color: var(--text-secondary);
 }
 
@@ -1349,14 +1364,14 @@ export default {
 .ui-sdetail__panel {
     display: flex;
     flex-direction: column;
-    gap: var(--space-5);
+    gap: var(--space-4);
     min-width: 0;
 }
 
 .ui-sdetail__section {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--space-2);
     min-width: 0;
 }
 
@@ -1370,18 +1385,18 @@ export default {
 .ui-sdetail__chart-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-4);
+    gap: var(--space-3);
 }
 
 .ui-sdetail__host-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-4);
+    gap: var(--space-3);
 }
 
 .ui-sdetail__card {
     min-width: 0;
-    padding: var(--space-4);
+    padding: var(--space-3);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-panel);
     background-color: var(--surface-raised);
@@ -1488,7 +1503,7 @@ export default {
 .ui-sdetail__software-groups {
     display: flex;
     flex-direction: column;
-    gap: var(--space-5);
+    gap: var(--space-4);
 }
 
 .ui-sdetail__sw-group {
@@ -1510,7 +1525,7 @@ export default {
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2) var(--space-4);
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--border-subtle);
     font-size: var(--text-size-body-sm);
 }

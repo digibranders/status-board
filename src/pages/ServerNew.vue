@@ -258,11 +258,19 @@ export default {
     min-width: 0;
 }
 
+.ui-snew :deep(.ui-page-header) {
+    margin-bottom: var(--space-3);
+}
+
+.ui-snew :deep(.ui-page-header__crumbs) {
+    margin-bottom: var(--space-1);
+}
+
 .ui-snew__panel {
     display: grid;
-    gap: var(--space-4);
+    gap: var(--space-3);
     min-width: 0;
-    padding: var(--space-5);
+    padding: var(--space-4);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-panel);
     background-color: var(--surface-raised);
@@ -288,8 +296,8 @@ export default {
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
-    margin-bottom: var(--space-4);
-    padding: var(--space-3) var(--space-4);
+    margin-bottom: var(--space-3);
+    padding: var(--space-2) var(--space-3);
     border: 1px solid color-mix(in srgb, var(--color-pending) 40%, transparent);
     border-radius: var(--radius-control);
     background-color: var(--surface-raised);

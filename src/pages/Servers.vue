@@ -43,6 +43,26 @@
             </EmptyState>
 
             <template v-else>
+                <div class="ui-servers__toolbar">
+                    <AppInput
+                        v-model="search"
+                        type="search"
+                        class="ui-servers__search"
+                        :placeholder="$t('Search servers and projects')"
+                        :aria-label="$t('Search servers and projects')"
+                    >
+                        <template #prefix>
+                            <font-awesome-icon icon="search" aria-hidden="true" />
+                        </template>
+                    </AppInput>
+                    <SegmentedControl
+                        v-model="statusFilter"
+                        class="ui-servers__filter"
+                        :label="$t('Filter by status')"
+                        :options="statusOptions"
+                    />
+                </div>
+
                 <section
                     v-if="attentionItems.length === 0"
                     class="ui-servers__calm"
@@ -139,26 +159,6 @@
                         class="ui-servers__tile-hottest"
                     />
                     <!-- Phase 2: Pending security StatTile is hidden until posture checks land. -->
-                </div>
-
-                <div class="ui-servers__toolbar">
-                    <AppInput
-                        v-model="search"
-                        type="search"
-                        class="ui-servers__search"
-                        :placeholder="$t('Search servers and projects')"
-                        :aria-label="$t('Search servers and projects')"
-                    >
-                        <template #prefix>
-                            <font-awesome-icon icon="search" aria-hidden="true" />
-                        </template>
-                    </AppInput>
-                    <SegmentedControl
-                        v-model="statusFilter"
-                        class="ui-servers__filter"
-                        :label="$t('Filter by status')"
-                        :options="statusOptions"
-                    />
                 </div>
 
                 <EmptyState
@@ -495,7 +495,15 @@ export default {
 .ui-servers {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: var(--space-3);
+}
+
+.ui-servers :deep(.ui-page-header) {
+    margin-bottom: 0;
+}
+
+.ui-servers :deep(.ui-page-header__row) {
+    gap: var(--space-2) var(--space-4);
 }
 
 .ui-servers__skeleton-strip {
@@ -527,7 +535,7 @@ export default {
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-2) var(--space-3);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-panel);
     background-color: var(--surface-raised);
@@ -558,7 +566,7 @@ export default {
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2) var(--space-3);
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--border-subtle);
     font-size: var(--text-size-body-sm);
     transition: background-color var(--duration-fast) var(--ease-out);
@@ -641,7 +649,7 @@ export default {
 .ui-servers__tiles {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-4);
+    gap: var(--space-3);
 }
 
 .ui-servers__tiles :deep(.ui-tile__value) {
@@ -679,11 +687,17 @@ export default {
 .ui-servers__grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
-    gap: var(--space-4);
+    gap: var(--space-3);
 }
 
 @media (max-width: 640px) {
+    .ui-servers__calm,
+    .ui-servers__attention {
+        order: 0;
+    }
+
     .ui-servers__tiles {
+        order: 1;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: var(--space-3);
     }
@@ -693,8 +707,14 @@ export default {
     }
 
     .ui-servers__toolbar {
+        order: 2;
         flex-direction: column;
         align-items: stretch;
+    }
+
+    .ui-servers__grid,
+    .ui-servers :deep(.ui-empty) {
+        order: 3;
     }
 
     .ui-servers__search {
