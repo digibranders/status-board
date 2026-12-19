@@ -52,7 +52,7 @@
             </div>
         </dl>
 
-        <footer v-if="hasEventBadges" class="ui-project-card__badges">
+        <div v-if="hasEventBadges" class="ui-project-card__badges">
             <AppBadge v-if="restarts24h > 0" variant="pending">
                 <font-awesome-icon icon="undo" aria-hidden="true" />
                 <span class="ui-project-card__mono">{{ restarts24h }}</span>
@@ -63,6 +63,23 @@
                 <span class="ui-project-card__mono">{{ oom24h }}</span>
                 <span>{{ $t("OOM (24h)") }}</span>
             </AppBadge>
+        </div>
+
+        <footer class="ui-project-card__footer">
+            <AppButton
+                variant="ghost"
+                size="sm"
+                :to="projectUrl"
+                :aria-label="viewDetailsAriaLabel"
+                class="ui-project-card__footer-link"
+            >
+                <span>{{ $t("View details") }}</span>
+                <font-awesome-icon
+                    class="ui-project-card__footer-chevron"
+                    icon="chevron-right"
+                    aria-hidden="true"
+                />
+            </AppButton>
         </footer>
     </article>
 </template>
@@ -200,10 +217,18 @@ export default {
 
         /**
          * True when at least one 24h incident badge should render.
-         * @returns {boolean} Whether to display the footer badge row
+         * @returns {boolean} Whether to display the event badge row
          */
         hasEventBadges() {
             return this.restarts24h > 0 || this.oom24h > 0;
+        },
+
+        /**
+         * Localized aria-label for the card footer details link.
+         * @returns {string} Accessible link label
+         */
+        viewDetailsAriaLabel() {
+            return this.$t("serverViewProjectDetails", { name: this.project.name || "" });
         },
     },
 };
@@ -348,9 +373,55 @@ export default {
     border-top: 1px solid var(--border-subtle);
 }
 
+.ui-project-card__footer {
+    display: flex;
+    align-items: center;
+    margin-top: auto;
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--border-subtle);
+}
+
+.ui-project-card__footer-link {
+    width: 100%;
+    justify-content: space-between;
+    color: var(--text-secondary);
+}
+
+.ui-project-card__footer-link:hover,
+.ui-project-card__footer-link:focus-visible {
+    color: var(--text-primary);
+}
+
+.ui-project-card__footer-link :deep(.ui-btn__label) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    width: 100%;
+}
+
+.ui-project-card__footer-chevron {
+    flex-shrink: 0;
+    font-size: 0.7rem;
+    color: var(--text-tertiary);
+    transition: color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+
+.ui-project-card__footer-link:hover .ui-project-card__footer-chevron,
+.ui-project-card__footer-link:focus-visible .ui-project-card__footer-chevron {
+    color: var(--color-accent-400);
+    transform: translateX(2px);
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .ui-project-card__fill {
+    .ui-project-card__fill,
+    .ui-project-card__footer-chevron {
         transition: none;
+    }
+
+    .ui-project-card__footer-link:hover .ui-project-card__footer-chevron,
+    .ui-project-card__footer-link:focus-visible .ui-project-card__footer-chevron {
+        transform: none;
     }
 }
 </style>

@@ -2141,5 +2141,7 @@
     "serverKindSystemd": "systemd",
     "serverKindDocker": "docker",
     "serverKindPodman": "podman",
-    "serverKindProcess": "process"
+    "serverKindProcess": "process",
+    "View details": "View details",
+    "serverViewProjectDetails": "View details for {name}"
 }
