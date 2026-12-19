@@ -17,3 +17,4 @@
 - Task 15 | eb57267 | `test/backend-test/test-servers-monitors.js`, `test-servers-crud.js` and eslint passed
 - Task 16 | a988f9f | `test/backend-test/test-servers-rollup.js` and eslint passed
 - Task 17 | 167e88f | `test/backend-test/test-servers-metrics.js` and eslint passed
+- Task 18 | c7ee4aa | `test/backend-test/test-servers-install.js` and eslint passed
