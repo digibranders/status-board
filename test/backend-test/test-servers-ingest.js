@@ -458,6 +458,18 @@ describe("agent ingest pipeline and router", () => {
                 assert.strictEqual(res.status, 401, `Expected 401 on attempt ${i}`);
             }
 
+            // A valid token from the same address must still succeed even after 60 bad tokens
+            const validAfterBad = await fetch(url, {
+                method: "POST",
+                headers: {
+                    "content-type": "application/json",
+                    authorization: `Bearer ${token}`,
+                },
+                body,
+            });
+            assert.strictEqual(validAfterBad.status, 202);
+            await ingest.drain();
+
             const blocked = await fetch(url, {
                 method: "POST",
                 headers: {

@@ -7,6 +7,7 @@ const { log } = require("../../src/util");
 const { TOKEN_PATTERN } = require("../servers/token");
 const { findByToken } = require("../servers/servers");
 const { PayloadError, parsePayload } = require("../servers/payload");
+const { StatusBoardServer } = require("../status-board-server");
 
 const gunzip = promisify(zlib.gunzip);
 
@@ -287,8 +288,20 @@ function createServerAgentRouter({ ingest, requestsPerMinute = DEFAULT_REQUESTS_
     }
 
     /**
+     * Resolve client IP via the server's proxy-aware helper.
+     * @param {express.Request} req Express request
+     * @returns {Promise<string>} Resolved client IP string
+     */
+    async function resolveClientIp(req) {
+        const rawIp = (req.connection && req.connection.remoteAddress) || (req.socket && req.socket.remoteAddress) || req.ip || "";
+        const target = StatusBoardServer.instance || StatusBoardServer.prototype;
+        const resolved = await target.getClientIPwithProxy(rawIp, req.headers);
+        return resolved || "unknown";
+    }
+
+    /**
      * Return true when clientIp has already reached the failed-token cap this minute.
-     * @param {string} clientIp Client IP string from req.ip
+     * @param {string} clientIp Resolved client IP string
      * @returns {boolean} True when requests from this IP should be rejected with 429
      */
     function isFailedAuthLimited(clientIp) {
@@ -299,7 +312,7 @@ function createServerAgentRouter({ ingest, requestsPerMinute = DEFAULT_REQUESTS_
 
     /**
      * Record a failed token lookup for clientIp within the current 1-minute window.
-     * @param {string} clientIp Client IP string from req.ip
+     * @param {string} clientIp Resolved client IP string
      * @returns {void}
      */
     function recordFailedAuth(clientIp) {
@@ -354,17 +367,17 @@ function createServerAgentRouter({ ingest, requestsPerMinute = DEFAULT_REQUESTS_
 
     router.post("/api/agent/v1/ingest", async (req, res) => {
         try {
-            const clientIp = req.ip || "unknown";
-            if (isFailedAuthLimited(clientIp)) {
-                res.set("Retry-After", "60");
-                res.status(429).json({ ok: false, msg: "Rate limited" });
-                return;
-            }
-
             const token = extractBearerToken(req.headers.authorization);
             const serverRow = await findByToken(token);
             if (!serverRow) {
+                const clientIp = await resolveClientIp(req);
+                const limited = isFailedAuthLimited(clientIp);
                 recordFailedAuth(clientIp);
+                if (limited) {
+                    res.set("Retry-After", "60");
+                    res.status(429).json({ ok: false, msg: "Rate limited" });
+                    return;
+                }
                 res.status(401).json({ ok: false, msg: "Unauthorized" });
                 return;
             }
