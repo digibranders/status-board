@@ -34,3 +34,5 @@
 - Task 29 + project metric cleanup | 572f0c0 | `test/backend-test/test-servers-apps.js`, `test-servers-ingest.js`, `test-servers-matching.js`, `test-servers-status.js`, `test-servers-crud.js`, `test-servers-rollup.js`, `test-servers-metrics.js` and eslint passed
 - Task 30 | 52b4a3a | `test/backend-test/test-servers-apps.js`, `test-servers-metrics.js`, `test-servers-matching.js` and eslint passed
 - Task 30b | 2e83994 | `extra/seed/server-projects.json`, `extra/seed/apply-server-projects.js`, `test/backend-test/test-servers-apps.js` and eslint passed
+- Review fix (seed array icons, extra/seed/icons.json, fill missing icons/URLs) | 09c1527 | `test/backend-test/test-servers-apps.js` and eslint passed
+- Review fix (remove unreachable numbered-pair merge in suggest) | 1d93b1c | `test/backend-test/test-servers-apps.js`, `test/backend-test/test-servers-matching.js` and eslint passed
