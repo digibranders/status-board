@@ -408,4 +408,30 @@ describe("agent ingest pipeline and router", () => {
             assert.strictEqual(row.first_seen, expectedFirstSeen);
         }
     });
+
+    test("retired workload that reappears becomes unretired without emitting an event", async () => {
+        const created = await servers.createServer("alice", { name: "unretire-box" });
+        const now = Math.floor(Date.now() / 1000);
+        const w = { kind: "systemd", name: "worker.service", state: "running", cpu_millicores: 10, mem_bytes: 500 };
+
+        await postIngest({ v: 1, agent_version: "0.1.0", sent_at: now - 60, samples: [{ ts: now - 60, host: { cpu_millicores: 100, load1: 0.1, mem_used: 1000, swap_used: 0, disk: [], io_read_bps: 0, io_write_bps: 0, net_rx_bps: 0, net_tx_bps: 0 }, workloads: [w] }] }, { authToken: created.token });
+
+        await R.knex("server_workload")
+            .where({ server_id: created.server.id, kind: "systemd", name: "worker.service" })
+            .update({ retired: true });
+
+        const eventsBefore = await R.knex("server_event").where({ server_id: created.server.id }).select();
+
+        const res = await postIngest({ v: 1, agent_version: "0.1.0", sent_at: now, samples: [{ ts: now, host: { cpu_millicores: 100, load1: 0.1, mem_used: 1000, swap_used: 0, disk: [], io_read_bps: 0, io_write_bps: 0, net_rx_bps: 0, net_tx_bps: 0 }, workloads: [w] }] }, { authToken: created.token });
+        assert.strictEqual(res.status, 202);
+
+        const row = await R.knex("server_workload")
+            .where({ server_id: created.server.id, kind: "systemd", name: "worker.service" })
+            .first();
+        assert.strictEqual(Boolean(row.retired), false);
+        assert.strictEqual(row.last_seen, toSqlDateTime(new Date(now * 1000)));
+
+        const eventsAfter = await R.knex("server_event").where({ server_id: created.server.id }).select();
+        assert.strictEqual(eventsAfter.length, eventsBefore.length);
+    });
 });

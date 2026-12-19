@@ -189,7 +189,7 @@ function createServerIngest({ onChange = () => undefined } = {}) {
                     await trx("server_workload")
                         .insert(chunk)
                         .onConflict(["server_id", "kind", "name"])
-                        .merge(["last_seen"]);
+                        .merge(["last_seen", "retired"]);
                 }
             });
         }
