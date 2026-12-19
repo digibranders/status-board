@@ -246,10 +246,10 @@ export default {
 
 .ui-resize-handle__bar {
     display: block;
-    width: 2px;
-    height: 100%;
+    width: 3px;
+    height: 1.75rem;
     border-radius: var(--radius-pill);
-    background-color: transparent;
+    background-color: var(--border-strong);
     transition:
         background-color var(--duration-fast) var(--ease-out),
         width var(--duration-fast) var(--ease-out),
@@ -259,13 +259,14 @@ export default {
 .ui-resize-handle--gutter .ui-resize-handle__bar {
     width: 3px;
     height: 2rem;
-    background-color: var(--border-default);
+    background-color: var(--border-strong);
 }
 
 .ui-resize-handle:hover .ui-resize-handle__bar,
 .ui-resize-handle:focus-visible .ui-resize-handle__bar,
 .ui-resize-handle--active .ui-resize-handle__bar {
     width: 2px;
+    height: 100%;
     background-color: var(--color-accent-500);
 }
 

@@ -22,8 +22,8 @@ test.describe("Sidebar Resize", () => {
         const initialMonitorBox = await monitorSidebar.boundingBox();
         const initialContentBox = await dashboardContent.boundingBox();
 
-        expect(Math.round(initialNavBox.width)).toBe(200);
-        expect(Math.round(initialMonitorBox.width)).toBe(272);
+        expect(Math.round(initialNavBox.width)).toBe(188);
+        expect(Math.round(initialMonitorBox.width)).toBe(256);
 
         // Resize navigation sidebar wider by 40px via pointer drag
         const navHandle = page.getByRole("separator", { name: "Resize navigation sidebar" });
@@ -37,7 +37,7 @@ test.describe("Sidebar Resize", () => {
         await page.mouse.up();
 
         const resizedNavBox = await navSidebar.boundingBox();
-        expect(Math.round(resizedNavBox.width)).toBe(240);
+        expect(Math.round(resizedNavBox.width)).toBe(228);
 
         // Resize monitor sidebar narrower by 40px via pointer drag and verify main content grows
         const monitorHandle = page.getByRole("separator", { name: "Resize monitor sidebar" });
@@ -52,7 +52,7 @@ test.describe("Sidebar Resize", () => {
 
         const resizedMonitorBox = await monitorSidebar.boundingBox();
         const resizedContentBox = await dashboardContent.boundingBox();
-        expect(Math.round(resizedMonitorBox.width)).toBe(232);
+        expect(Math.round(resizedMonitorBox.width)).toBe(216);
         // Main content width stays balanced (lost 40px to nav, gained 40px from monitor)
         expect(Math.round(resizedContentBox.width)).toBe(Math.round(initialContentBox.width));
 
@@ -61,22 +61,22 @@ test.describe("Sidebar Resize", () => {
         await expect(navSidebar).toBeVisible();
         await expect(monitorSidebar).toBeVisible();
 
-        expect(Math.round((await navSidebar.boundingBox()).width)).toBe(240);
-        expect(Math.round((await monitorSidebar.boundingBox()).width)).toBe(232);
+        expect(Math.round((await navSidebar.boundingBox()).width)).toBe(228);
+        expect(Math.round((await monitorSidebar.boundingBox()).width)).toBe(216);
 
-        // Collapse nav sidebar -> hides handle and collapses width; expand restores 240px
+        // Collapse nav sidebar -> hides handle and collapses width; expand restores 228px
         await page.locator(".ui-sidebar__collapse-btn").click();
         await expect(navHandle).toBeHidden();
         expect(Math.round((await navSidebar.boundingBox()).width)).toBe(68);
 
         await page.locator(".ui-sidebar__collapse-btn").click();
         await expect(navHandle).toBeVisible();
-        expect(Math.round((await navSidebar.boundingBox()).width)).toBe(240);
+        expect(Math.round((await navSidebar.boundingBox()).width)).toBe(228);
 
         // Double-click resets both sidebars to defaults
         await navHandle.dblclick();
         await monitorHandle.dblclick();
-        expect(Math.round((await navSidebar.boundingBox()).width)).toBe(200);
-        expect(Math.round((await monitorSidebar.boundingBox()).width)).toBe(272);
+        expect(Math.round((await navSidebar.boundingBox()).width)).toBe(188);
+        expect(Math.round((await monitorSidebar.boundingBox()).width)).toBe(256);
     });
 });

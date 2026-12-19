@@ -68,7 +68,7 @@ import MonitorList from "../components/MonitorList.vue";
 import { readStoredSidebarWidth, writeStoredSidebarWidth } from "../util-frontend";
 
 const MONITOR_SIDEBAR_WIDTH_STORAGE_KEY = "monitorSidebarWidth";
-const DEFAULT_MONITOR_SIDEBAR_WIDTH = 272;
+const DEFAULT_MONITOR_SIDEBAR_WIDTH = 256;
 const MIN_MONITOR_SIDEBAR_WIDTH = 216;
 const MAX_MONITOR_SIDEBAR_WIDTH = 480;
 const MIN_DASHBOARD_CONTENT_WIDTH = 300;
@@ -184,7 +184,7 @@ export default {
 }
 
 .ui-dashboard__sidebar {
-    width: 17rem;
+    width: 16rem;
     max-width: calc(100% - 18.75rem);
     flex-shrink: 0;
     position: sticky;

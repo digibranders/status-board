@@ -244,8 +244,8 @@ import { readStoredSidebarWidth, writeStoredSidebarWidth } from "../util-fronten
 const toast = useToast();
 
 const SIDEBAR_WIDTH_STORAGE_KEY = "sidebarWidth";
-const DEFAULT_SIDEBAR_WIDTH = 200;
-const MIN_SIDEBAR_WIDTH = 176;
+const DEFAULT_SIDEBAR_WIDTH = 188;
+const MIN_SIDEBAR_WIDTH = 164;
 const MAX_SIDEBAR_WIDTH = 320;
 const MIN_MAIN_WIDTH = 360;
 const COMPACT_SIDEBAR_BREAKPOINT = 1100;
@@ -461,7 +461,7 @@ export default {
 .ui-sidebar {
     display: flex;
     flex-direction: column;
-    width: 12.5rem;
+    width: 11.75rem;
     flex-shrink: 0;
     background-color: var(--surface-raised);
     border-right: 1px solid var(--border-subtle);
