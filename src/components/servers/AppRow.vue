@@ -444,7 +444,9 @@ export default {
 
 .ui-app-row--compact .ui-app-row__main {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+
+    /* Both columns flex: an auto metrics column takes the whole card and squeezes the app name to nothing */
+    grid-template-columns: minmax(6rem, 1fr) minmax(0, 1.6fr);
     gap: var(--space-1) var(--space-2);
     flex: 1 1 auto;
     padding: var(--space-1) 0;

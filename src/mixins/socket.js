@@ -207,6 +207,8 @@ export default {
                     this.heartbeatList[data.monitorID] = [];
                 }
 
+                // A monitor's first beat has nothing before it, so an Up there is not a recovery worth a toast
+                const hadHistory = this.heartbeatList[data.monitorID].length > 0;
                 this.heartbeatList[data.monitorID].push(data);
 
                 if (this.heartbeatList[data.monitorID].length >= 150) {
@@ -222,9 +224,11 @@ export default {
                                 timeout: getToastErrorTimeout(),
                             });
                         } else if (data.status === 1) {
-                            toast.success(`[${this.monitorList[data.monitorID].name}] [Up] ${data.msg}`, {
-                                timeout: getToastSuccessTimeout(),
-                            });
+                            if (hadHistory) {
+                                toast.success(`[${this.monitorList[data.monitorID].name}] [Up] ${data.msg}`, {
+                                    timeout: getToastSuccessTimeout(),
+                                });
+                            }
                         } else {
                             toast(`[${this.monitorList[data.monitorID].name}] ${data.msg}`);
                         }
