@@ -202,6 +202,7 @@ const { createIngest } = require("./errors/ingest");
 const { createErrorIngestRouter } = require("./routers/error-ingest-router");
 const { createErrorUploadRouter } = require("./routers/error-upload-router");
 const { errorSocketHandler } = require("./socket-handlers/error-socket-handler");
+const { serverSocketHandler } = require("./socket-handlers/server-socket-handler");
 const { createServerIngest } = require("./servers/ingest");
 const { createServerAgentRouter } = require("./routers/server-agent-router");
 const { createMcpOAuthRouter } = require("./mcp/oauth");
@@ -1439,6 +1440,7 @@ app.use(function (req, res, next) {
         apiKeySocketHandler(socket);
         mobileSocketHandler(socket);
         errorSocketHandler(socket);
+        serverSocketHandler(socket, { startMonitor });
         remoteBrowserSocketHandler(socket);
         generalSocketHandler(socket, server);
         chartSocketHandler(socket);
