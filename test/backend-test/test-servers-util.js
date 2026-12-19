@@ -12,6 +12,7 @@ const {
     summarise,
     fleetAttention,
     serverTone,
+    installCommand,
 } = require("../../src/util-servers");
 
 describe("servers utilities", () => {
@@ -179,5 +180,31 @@ describe("servers utilities", () => {
         assert.strictEqual(serverTone(95), "down");
         assert.strictEqual(serverTone(100), "down");
         assert.strictEqual(serverTone(null), "ok");
+    });
+
+    test("installCommand builds curl command with stripped base URL and encoded token", () => {
+        const cmd = installCommand({
+            baseUrl: "https://status.example.com///",
+            token: "abc+def/123=",
+            docker: false,
+        });
+        assert.strictEqual(
+            cmd,
+            "curl -fsSL https://status.example.com/agent/install.sh?token=abc%2Bdef%2F123%3D | sudo sh"
+        );
+        assert.strictEqual(cmd.split("abc%2Bdef%2F123%3D").length - 1, 1);
+    });
+
+    test("installCommand adds docker socket env var when docker is true", () => {
+        const cmd = installCommand({
+            baseUrl: "https://status.example.com/",
+            token: "tok_123",
+            docker: true,
+        });
+        assert.strictEqual(
+            cmd,
+            "curl -fsSL https://status.example.com/agent/install.sh?token=tok_123 | sudo SB_DOCKER_SOCKET=/var/run/docker.sock sh"
+        );
+        assert.strictEqual(cmd.split("tok_123").length - 1, 1);
     });
 });

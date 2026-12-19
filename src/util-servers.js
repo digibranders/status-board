@@ -280,3 +280,16 @@ export function fleetAttention(fleet) {
 
     return [ ...serversDown, ...projectsDown, ...projectsDegraded ];
 }
+
+/**
+ * Build the one-line shell command that installs the Status Board server agent.
+ * Strips trailing slashes from baseUrl and URL-encodes the token so it appears once.
+ * @param {{baseUrl: string, token: string, docker?: boolean}} options Install command options
+ * @returns {string} Shell command string
+ */
+export function installCommand({ baseUrl, token, docker = false }) {
+    const base = String(baseUrl || "").replace(/\/+$/, "");
+    const encodedToken = encodeURIComponent(String(token || ""));
+    const env = docker ? "SB_DOCKER_SOCKET=/var/run/docker.sock " : "";
+    return `curl -fsSL ${base}/agent/install.sh?token=${encodedToken} | sudo ${env}sh`;
+}
