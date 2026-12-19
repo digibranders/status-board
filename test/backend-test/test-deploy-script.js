@@ -83,7 +83,8 @@ function dockerCalls(box) {
     return fs.existsSync(box.log) ? fs.readFileSync(box.log, "utf8").trim().split("\n") : [];
 }
 
-describe("deploy/deploy.sh", () => {
+// The script runs on the Linux server and the stubs are bash, so Windows runners cannot exercise it
+describe("deploy/deploy.sh", { skip: process.platform === "win32" }, () => {
     const boxes = [];
     const sandbox = () => {
         const box = makeSandbox();

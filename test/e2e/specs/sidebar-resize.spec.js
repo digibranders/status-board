@@ -67,11 +67,11 @@ test.describe("Sidebar Resize", () => {
         // Collapse nav sidebar -> hides handle and collapses width; expand restores 228px
         await page.locator(".ui-sidebar__collapse-btn").click();
         await expect(navHandle).toBeHidden();
-        expect(Math.round((await navSidebar.boundingBox()).width)).toBe(68);
+        await expect.poll(async () => Math.round((await navSidebar.boundingBox()).width)).toBe(68);
 
         await page.locator(".ui-sidebar__collapse-btn").click();
         await expect(navHandle).toBeVisible();
-        expect(Math.round((await navSidebar.boundingBox()).width)).toBe(228);
+        await expect.poll(async () => Math.round((await navSidebar.boundingBox()).width)).toBe(228);
 
         // Double-click resets both sidebars to defaults
         await navHandle.dblclick();
