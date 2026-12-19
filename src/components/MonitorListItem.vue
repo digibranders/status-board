@@ -23,7 +23,11 @@
             <router-link
                 :to="monitorURL(monitor.id)"
                 class="ui-mitem__link"
-                :class="{ 'ui-mitem__link--disabled': !monitor.active, 'ui-mitem__link--select-mode': isSelectMode }"
+                :class="{
+                    'ui-mitem__link--active': isActiveMonitor,
+                    'ui-mitem__link--disabled': !monitor.active,
+                    'ui-mitem__link--select-mode': isSelectMode,
+                }"
             >
                 <div class="ui-mitem__row">
                     <div class="ui-mitem__main">
@@ -153,6 +157,9 @@ export default {
         },
         hasChildren() {
             return this.sortedChildMonitorList.length > 0;
+        },
+        isActiveMonitor() {
+            return Number(this.$route.params.id) === this.monitor.id;
         },
         depthMargin() {
             return {
@@ -361,6 +368,19 @@ export default {
 
 .ui-mitem__link:hover {
     background-color: var(--surface-hover);
+}
+
+.ui-mitem__link--active {
+    background-color: color-mix(in srgb, var(--color-accent-500) 14%, transparent);
+}
+
+.ui-mitem__link--active:hover {
+    background-color: color-mix(in srgb, var(--color-accent-500) 18%, transparent);
+}
+
+.ui-mitem__link--active .ui-mitem__name {
+    color: var(--color-accent-400);
+    font-weight: 600;
 }
 
 .ui-mitem__link--disabled {

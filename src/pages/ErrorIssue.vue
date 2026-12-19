@@ -41,10 +41,21 @@
                             <template #icon><font-awesome-icon icon="copy" /></template>
                             {{ $t("Copy fix prompt") }}
                         </AppButton>
-                        <AppButton variant="ghost" :disabled="!event" @click="copy(issueMarkdown(issue, event))">
-                            {{ $t("Copy as Markdown") }}
-                        </AppButton>
-                        <AppButton variant="danger" @click="$refs.confirmDelete.show()">{{ $t("Delete") }}</AppButton>
+                        <AppDropdownMenu align="end">
+                            <template #trigger>
+                                <span>
+                                    <AppButton variant="secondary" :aria-label="$t('More actions')">
+                                        <font-awesome-icon icon="ellipsis-h" />
+                                    </AppButton>
+                                </span>
+                            </template>
+                            <AppMenuItem icon="file" :disabled="!event" @select="copy(issueMarkdown(issue, event))">
+                                {{ $t("Copy as Markdown") }}
+                            </AppMenuItem>
+                            <AppMenuItem icon="trash" danger @select="$refs.confirmDelete.show()">
+                                {{ $t("Delete") }}
+                            </AppMenuItem>
+                        </AppDropdownMenu>
                     </div>
                 </header>
 

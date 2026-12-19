@@ -1,10 +1,32 @@
 <template>
     <div ref="dashboardRoot" class="ui-dashboard" :class="{ 'ui-dashboard--mobile': $root.isMobile }">
         <div
+            v-if="isCompactDashboard && showMonitorSidebar && monitorDrawerOpen"
+            class="ui-dashboard__backdrop"
+            @click="monitorDrawerOpen = false"
+        />
+
+        <div
             v-if="!$root.isMobile && showMonitorSidebar"
+            v-show="!isCompactDashboard || monitorDrawerOpen"
             class="ui-dashboard__sidebar"
-            :style="{ width: `${monitorSidebarWidth}px` }"
+            :class="{ 'ui-dashboard__sidebar--drawer ui-shadow-panel': isCompactDashboard }"
+            :style="sidebarStyle"
         >
+            <div v-if="isCompactDashboard" class="ui-dashboard__drawer-header">
+                <span class="ui-dashboard__drawer-title">{{ $t("Monitor List") }}</span>
+                <AppButton
+                    variant="ghost"
+                    size="sm"
+                    icon-only
+                    :aria-label="$t('Close')"
+                    @click="monitorDrawerOpen = false"
+                >
+                    <template #icon>
+                        <font-awesome-icon icon="times" />
+                    </template>
+                </AppButton>
+            </div>
             <AppButton variant="primary" to="/add" class="ui-dashboard__add-btn">
                 <template #icon>
                     <font-awesome-icon icon="plus" />
@@ -13,6 +35,7 @@
             </AppButton>
             <MonitorList :scrollbar="true" />
             <ResizeHandle
+                v-if="!isCompactDashboard"
                 v-model="monitorSidebarWidth"
                 :default-width="monitorSidebarBounds.defaultWidth"
                 :min-width="monitorSidebarBounds.minWidth"
@@ -26,6 +49,15 @@
         </div>
 
         <div ref="container" class="ui-dashboard__content">
+            <div v-if="isCompactDashboard && showMonitorSidebar" class="ui-dashboard__drawer-bar">
+                <AppButton variant="secondary" size="sm" @click="monitorDrawerOpen = true">
+                    <template #icon>
+                        <font-awesome-icon icon="list" />
+                    </template>
+                    {{ $t("Monitor List") }}
+                    <span class="ui-dashboard__drawer-count">{{ Object.keys($root.monitorList).length }}</span>
+                </AppButton>
+            </div>
             <router-view :key="$route.fullPath" :calculatedHeight="height" />
         </div>
     </div>
@@ -40,6 +72,7 @@ const DEFAULT_MONITOR_SIDEBAR_WIDTH = 272;
 const MIN_MONITOR_SIDEBAR_WIDTH = 216;
 const MAX_MONITOR_SIDEBAR_WIDTH = 480;
 const MIN_DASHBOARD_CONTENT_WIDTH = 300;
+const COMPACT_DASHBOARD_BREAKPOINT = 1024;
 
 export default {
     components: {
@@ -48,6 +81,7 @@ export default {
     data() {
         return {
             height: 0,
+            monitorDrawerOpen: false,
             monitorSidebarWidth: readStoredSidebarWidth(
                 MONITOR_SIDEBAR_WIDTH_STORAGE_KEY,
                 DEFAULT_MONITOR_SIDEBAR_WIDTH,
@@ -57,6 +91,17 @@ export default {
         };
     },
     computed: {
+        isCompactDashboard() {
+            return !this.$root.isMobile && this.$root.windowWidth <= COMPACT_DASHBOARD_BREAKPOINT;
+        },
+        sidebarStyle() {
+            if (this.isCompactDashboard) {
+                return {};
+            }
+            return {
+                width: `${this.monitorSidebarWidth}px`,
+            };
+        },
         monitorSidebarBounds() {
             return {
                 defaultWidth: DEFAULT_MONITOR_SIDEBAR_WIDTH,
@@ -74,10 +119,35 @@ export default {
             return path === "/dashboard" || path.startsWith("/dashboard/") || path === "/list";
         },
     },
+    watch: {
+        "$route.fullPath"() {
+            this.monitorDrawerOpen = false;
+        },
+        isCompactDashboard(compact) {
+            if (!compact) {
+                this.monitorDrawerOpen = false;
+            }
+        },
+    },
     mounted() {
         this.height = this.$refs.container.offsetHeight;
+        window.addEventListener("keydown", this.onDrawerKeydown);
+    },
+    beforeUnmount() {
+        window.removeEventListener("keydown", this.onDrawerKeydown);
     },
     methods: {
+        /**
+         * Close the tablet monitor drawer when pressing Escape.
+         * @param {KeyboardEvent} event Keydown event
+         * @returns {void}
+         */
+        onDrawerKeydown(event) {
+            if (event.key === "Escape" && this.monitorDrawerOpen) {
+                this.monitorDrawerOpen = false;
+            }
+        },
+
         /**
          * Compute the maximum allowed monitor sidebar width for the current container.
          * @returns {number} Maximum width in pixels
@@ -119,6 +189,62 @@ export default {
     flex-shrink: 0;
     position: sticky;
     top: 1.5rem;
+}
+
+.ui-dashboard__backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background-color: rgba(0, 0, 0, 0.5);
+}
+
+.ui-dashboard__sidebar--drawer {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    inset-inline-start: 0;
+    z-index: 60;
+    width: 19rem;
+    max-width: calc(100vw - 3rem);
+    padding: 1rem;
+    background-color: var(--surface-base);
+    border-inline-end: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+}
+
+.ui-dashboard__sidebar--drawer :deep(.ui-mlist) {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    position: static;
+}
+
+.ui-dashboard__drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+}
+
+.ui-dashboard__drawer-title {
+    font-size: var(--text-size-section);
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.ui-dashboard__drawer-bar {
+    margin-bottom: 0.875rem;
+}
+
+.ui-dashboard__drawer-count {
+    margin-left: 0.25rem;
+    padding: 0 0.375rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--surface-hover);
+    color: var(--text-secondary);
+    font-size: var(--text-size-caption);
+    font-variant-numeric: tabular-nums;
 }
 
 .ui-dashboard__add-btn {

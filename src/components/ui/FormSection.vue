@@ -1,25 +1,27 @@
 <template>
-    <section class="ui-fsec" :class="{ 'ui-fsec--collapsed': collapsible && !open }">
-        <div class="ui-fsec__intro">
-            <h2 class="ui-fsec__title">
-                <button
-                    v-if="collapsible"
-                    type="button"
-                    class="ui-fsec__toggle"
-                    :aria-expanded="open"
-                    @click="$emit('update:open', !open)"
-                >
-                    <font-awesome-icon icon="chevron-right" class="ui-fsec__chevron" :class="{ 'ui-fsec__chevron--open': open }" />
-                    {{ title }}
-                </button>
-                <template v-else>{{ title }}</template>
-            </h2>
-            <p v-if="help" class="ui-fsec__help">{{ help }}</p>
-        </div>
-        <div v-show="!collapsible || open" class="ui-fsec__card">
-            <slot />
-        </div>
-    </section>
+    <div class="ui-fsec-wrap">
+        <section class="ui-fsec" :class="{ 'ui-fsec--collapsed': collapsible && !open }">
+            <div class="ui-fsec__intro">
+                <h2 class="ui-fsec__title">
+                    <button
+                        v-if="collapsible"
+                        type="button"
+                        class="ui-fsec__toggle"
+                        :aria-expanded="open"
+                        @click="$emit('update:open', !open)"
+                    >
+                        <font-awesome-icon icon="chevron-right" class="ui-fsec__chevron" :class="{ 'ui-fsec__chevron--open': open }" />
+                        {{ title }}
+                    </button>
+                    <template v-else>{{ title }}</template>
+                </h2>
+                <p v-if="help" class="ui-fsec__help">{{ help }}</p>
+            </div>
+            <div v-show="!collapsible || open" class="ui-fsec__card">
+                <slot />
+            </div>
+        </section>
+    </div>
 </template>
 
 <script>
@@ -46,6 +48,10 @@ export default {
 </script>
 
 <style scoped>
+.ui-fsec-wrap {
+    container-type: inline-size;
+}
+
 .ui-fsec {
     display: grid;
     grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
@@ -54,7 +60,7 @@ export default {
     border-top: 1px solid var(--border-subtle);
 }
 
-.ui-fsec:first-child {
+.ui-fsec-wrap:first-child .ui-fsec {
     border-top: 0;
     padding-top: 0;
 }
@@ -108,7 +114,7 @@ export default {
     border-radius: var(--radius-panel);
 }
 
-@media (max-width: 1100px) {
+@container (max-width: 44rem) {
     .ui-fsec {
         grid-template-columns: minmax(0, 1fr);
         gap: var(--space-3);

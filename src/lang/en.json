@@ -1948,5 +1948,10 @@
     "autofixInstructions": "Agent Instructions (Optional)",
     "Resize navigation sidebar": "Resize navigation sidebar",
     "Resize monitor sidebar": "Resize monitor sidebar",
-    "Drag to resize (double-click to reset)": "Drag to resize (double-click to reset)"
+    "Drag to resize (double-click to reset)": "Drag to resize (double-click to reset)",
+    "Monitor List": "Monitors",
+    "Clear filters": "Clear filters",
+    "noMonitorsMatchFilters": "No monitors match your filters.",
+    "Light mode": "Light mode",
+    "Dark mode": "Dark mode"
 }

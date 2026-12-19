@@ -85,25 +85,37 @@
             ref="monitorList"
             class="ui-mlist__items"
             :class="{ scrollbar: scrollbar }"
-            :style="monitorListStyle"
             data-testid="monitor-list"
         >
-            <div v-if="Object.keys($root.monitorList).length === 0" class="ui-mlist__empty">
+            <div v-if="!$root.monitorListLoaded" class="ui-mlist__skeleton" aria-busy="true">
+                <Skeleton v-for="n in 6" :key="n" height="2.25rem" />
+            </div>
+
+            <div v-else-if="Object.keys($root.monitorList).length === 0" class="ui-mlist__empty">
                 {{ $t("No Monitors, please") }}
                 <router-link to="/add">{{ $t("add one") }}</router-link>
             </div>
 
-            <MonitorListItem
-                v-for="item in sortedMonitorList"
-                :key="`${item.id}-${collapseKey}`"
-                :monitor="item"
-                :isSelectMode="selectMode"
-                :isSelected="isSelected"
-                :select="select"
-                :deselect="deselect"
-                :filter-func="filterFunc"
-                :sort-func="sortFunc"
-            />
+            <div v-else-if="sortedMonitorList.length === 0" class="ui-mlist__empty ui-mlist__empty--filtered">
+                <p class="ui-mlist__empty-text">{{ $t("noMonitorsMatchFilters") }}</p>
+                <AppButton variant="secondary" size="sm" @click="resetAllFilters">
+                    {{ $t("Clear filters") }}
+                </AppButton>
+            </div>
+
+            <template v-else>
+                <MonitorListItem
+                    v-for="item in sortedMonitorList"
+                    :key="`${item.id}-${collapseKey}`"
+                    :monitor="item"
+                    :isSelectMode="selectMode"
+                    :isSelected="isSelected"
+                    :select="select"
+                    :deselect="deselect"
+                    :filter-func="filterFunc"
+                    :sort-func="sortFunc"
+                />
+            </template>
         </div>
     </div>
 
@@ -176,21 +188,6 @@ export default {
 
         isDarkTheme() {
             return document.body.classList.contains("dark");
-        },
-
-        monitorListStyle() {
-            // The header height has to be changed in case it is modified in the future.
-            // +10px is the margin-bottom of the header
-            let listHeaderHeight = 58 + 10;
-
-            // Only add extra height when selection row is visible
-            if (this.selectMode) {
-                listHeaderHeight += 42;
-            }
-
-            return {
-                height: `calc(100% - ${listHeaderHeight}px)`,
-            };
         },
 
         selectedMonitorCount() {
@@ -307,6 +304,18 @@ export default {
          */
         clearSearchText() {
             this.searchText = "";
+        },
+        /**
+         * Clear both search text and all active monitor list filters.
+         * @returns {void}
+         */
+        resetAllFilters() {
+            this.searchText = "";
+            this.filterState = {
+                status: null,
+                active: null,
+                tags: null,
+            };
         },
         /**
          * Update the MonitorList Filter
@@ -695,10 +704,30 @@ export default {
     padding: 0.5rem;
 }
 
+.ui-mlist__skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.25rem;
+}
+
 .ui-mlist__empty {
     text-align: center;
     padding: 0.75rem 0.5rem;
     font-size: 0.875rem;
+    color: var(--text-secondary);
+}
+
+.ui-mlist__empty--filtered {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 1.25rem 0.5rem;
+}
+
+.ui-mlist__empty-text {
+    margin: 0;
     color: var(--text-secondary);
 }
 

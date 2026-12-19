@@ -120,6 +120,9 @@
                         </button>
                     </template>
 
+                    <AppMenuItem :icon="$root.isDark ? 'sun' : 'moon'" @select="toggleTheme">
+                        {{ $root.isDark ? $t("Light mode") : $t("Dark mode") }}
+                    </AppMenuItem>
                     <AppMenuItem icon="info-circle" @select="openHelp">
                         {{ $t("Help") }}
                     </AppMenuItem>
@@ -218,6 +221,7 @@ const DEFAULT_SIDEBAR_WIDTH = 200;
 const MIN_SIDEBAR_WIDTH = 176;
 const MAX_SIDEBAR_WIDTH = 320;
 const MIN_MAIN_WIDTH = 360;
+const COMPACT_SIDEBAR_BREAKPOINT = 1100;
 
 export default {
     components: {
@@ -231,6 +235,8 @@ export default {
             numActiveToasts: 0,
             toastContainerObserver: null,
             sidebarCollapsed: false,
+            storedSidebarCollapsed: false,
+            compactViewport: typeof window !== "undefined" ? window.innerWidth <= COMPACT_SIDEBAR_BREAKPOINT : false,
             sidebarWidth: readStoredSidebarWidth(
                 SIDEBAR_WIDTH_STORAGE_KEY,
                 DEFAULT_SIDEBAR_WIDTH,
@@ -273,14 +279,26 @@ export default {
         },
     },
 
+    watch: {
+        "$root.windowWidth"(width) {
+            const isCompact = width <= COMPACT_SIDEBAR_BREAKPOINT;
+            if (isCompact !== this.compactViewport) {
+                this.compactViewport = isCompact;
+                this.sidebarCollapsed = isCompact ? true : this.storedSidebarCollapsed;
+            }
+        },
+    },
+
     mounted() {
         window.addEventListener("keydown", this.onGlobalKeydown);
 
         try {
-            this.sidebarCollapsed = localStorage.getItem("sidebarCollapsed") === "true";
+            this.storedSidebarCollapsed = localStorage.getItem("sidebarCollapsed") === "true";
         } catch (error) {
             // localStorage may be unavailable (private browsing, blocked storage); default to expanded.
         }
+        this.compactViewport = this.$root.windowWidth <= COMPACT_SIDEBAR_BREAKPOINT;
+        this.sidebarCollapsed = this.compactViewport ? true : this.storedSidebarCollapsed;
 
         this.toastContainer = document.querySelector(".bottom-right.toast-container");
 
@@ -330,11 +348,22 @@ export default {
          */
         toggleSidebarCollapsed() {
             this.sidebarCollapsed = !this.sidebarCollapsed;
-            try {
-                localStorage.setItem("sidebarCollapsed", String(this.sidebarCollapsed));
-            } catch (error) {
-                // localStorage may be unavailable; the toggle still works for this session.
+            if (!this.compactViewport) {
+                this.storedSidebarCollapsed = this.sidebarCollapsed;
+                try {
+                    localStorage.setItem("sidebarCollapsed", String(this.sidebarCollapsed));
+                } catch (error) {
+                    // localStorage may be unavailable; the toggle still works for this session.
+                }
             }
+        },
+
+        /**
+         * Switch between light and dark themes.
+         * @returns {void}
+         */
+        toggleTheme() {
+            this.$root.userTheme = this.$root.isDark ? "light" : "dark";
         },
 
         /**
