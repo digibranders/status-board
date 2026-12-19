@@ -59,7 +59,7 @@ class ServerProjectMonitorType extends MonitorType {
             .map((w) => ({ key: workloadKey(w), state: w.state }));
 
         const allRegistry = await R.knex("server_workload")
-            .where({ server_id: serverRow.id })
+            .where({ server_id: serverRow.id, job: false })
             .select("kind", "name", "retired");
         const regAssign = assign(allRegistry, allProjects);
 

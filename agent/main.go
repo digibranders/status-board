@@ -132,6 +132,7 @@ func run(ctx context.Context, cfg Config) error {
 					if st, ok := units[workloads[i].Name]; ok {
 						workloads[i].State = st.Active
 						workloads[i].Restarts = st.Restarts
+						workloads[i].Job = st.Job
 					}
 				}
 			}

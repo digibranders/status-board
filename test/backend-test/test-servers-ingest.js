@@ -435,6 +435,39 @@ describe("agent ingest pipeline and router", () => {
         assert.strictEqual(eventsAfter.length, eventsBefore.length);
     });
 
+    test("a timer job that finished is not reported missing, a crashed service still is", async () => {
+        const created = await servers.createServer("alice", { name: "vps-jobs" });
+        const [projectId] = await R.knex("server_project").insert({
+            server_id: created.server.id,
+            name: "cron",
+            rules: JSON.stringify([{ type: "unit", pattern: "cron-*" }]),
+            priority: 1,
+        });
+        const ts = Math.floor(Date.now() / 1000) - 120;
+        const api = { kind: "systemd", name: "cron-api.service", state: "running", cpu_millicores: 10, mem_bytes: 100 };
+        const job = { kind: "systemd", name: "cron-backup.service", state: "running", job: true, cpu_millicores: 5, mem_bytes: 50 };
+
+        assert.strictEqual((await postIngest(makePayload(ts, [api, job]), { authToken: created.token })).status, 202);
+        const stored = await R.knex("server_workload").where({ server_id: created.server.id, name: "cron-backup.service" }).first();
+        assert.ok(stored.job, "the job flag is stored");
+
+        // The job has finished: only the service is running now
+        assert.strictEqual((await postIngest(makePayload(ts + 30, [api]), { authToken: created.token })).status, 202);
+        const afterJob = await R.knex("server_event").where({ server_id: created.server.id, project_id: projectId, kind: "status" }).orderBy("id", "asc");
+        assert.ok(afterJob.length > 0);
+        assert.ok(
+            afterJob.every((ev) => ev.detail.split(":")[0] === "up"),
+            `expected only up events, got ${afterJob.map((ev) => ev.detail).join(" | ")}`
+        );
+
+        // The real service disappears: this must still be down
+        assert.strictEqual((await postIngest(makePayload(ts + 60, []), { authToken: created.token })).status, 202);
+        const afterCrash = await R.knex("server_event").where({ server_id: created.server.id, project_id: projectId, kind: "status" }).orderBy("id", "desc").first();
+        assert.strictEqual(afterCrash.detail.split(":")[0], "down");
+        assert.match(afterCrash.detail, /cron-api/);
+        assert.doesNotMatch(afterCrash.detail, /cron-backup/);
+    });
+
     test("61st failed token attempt from the same IP in a minute returns 429 with Retry-After", async () => {
         let clockMs = 1700000000000;
         const app = express();

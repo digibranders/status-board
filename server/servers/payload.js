@@ -121,6 +121,7 @@ function parseWorkload(raw) {
         state,
         restarts: nonNegInt(raw.restarts),
         oom_kills: nonNegInt(raw.oom_kills),
+        job: raw.job === true,
         cpu_millicores: nonNegInt(raw.cpu_millicores),
         mem_bytes: nonNegInt(raw.mem_bytes),
         io_read_bps: nonNeg(raw.io_read_bps),

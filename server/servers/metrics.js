@@ -149,7 +149,7 @@ async function loadServerProjectsState(serverRow, nowSec) {
     const snapAssign = assignApps(snapshot, allProjects);
 
     const registry = await R.knex("server_workload")
-        .where({ server_id: serverRow.id })
+        .where({ server_id: serverRow.id, job: false })
         .select("kind", "name", "retired");
     const regAssign = assignApps(registry, allProjects);
 

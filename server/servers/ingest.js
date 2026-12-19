@@ -194,6 +194,7 @@ function createServerIngest({ onChange = () => undefined } = {}) {
                         name: w.name,
                         firstTs: sample.ts,
                         lastTs: sample.ts,
+                        job: w.job === true,
                     });
                 } else {
                     if (sample.ts < existing.firstTs) {
@@ -202,6 +203,7 @@ function createServerIngest({ onChange = () => undefined } = {}) {
                     if (sample.ts > existing.lastTs) {
                         existing.lastTs = sample.ts;
                     }
+                    existing.job = existing.job || w.job === true;
                 }
             }
         }
@@ -216,6 +218,7 @@ function createServerIngest({ onChange = () => undefined } = {}) {
                     first_seen: toSqlDateTime(new Date(entry.firstTs * 1000)),
                     last_seen: toSqlDateTime(new Date(entry.lastTs * 1000)),
                     retired: false,
+                    job: entry.job,
                 });
             }
             await R.knex.transaction(async (trx) => {
@@ -224,7 +227,7 @@ function createServerIngest({ onChange = () => undefined } = {}) {
                     await trx("server_workload")
                         .insert(chunk)
                         .onConflict(["server_id", "kind", "name"])
-                        .merge(["last_seen", "retired"]);
+                        .merge(["last_seen", "retired", "job"]);
                 }
             });
         }
@@ -374,7 +377,7 @@ function createServerIngest({ onChange = () => undefined } = {}) {
 
                 if (projects.length > 0) {
                     const registry = await trx("server_workload")
-                        .where({ server_id: serverId, retired: false })
+                        .where({ server_id: serverId, retired: false, job: false })
                         .andWhere("first_seen", "<=", seenAt)
                         .select("kind", "name");
                     const registryAssign = assignApps(registry, projects);

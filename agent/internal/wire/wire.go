@@ -58,6 +58,7 @@ type Workload struct {
 	State         string            `json:"state"`
 	Restarts      int               `json:"restarts"`
 	OOMKills      int               `json:"oom_kills"`
+	Job           bool              `json:"job,omitempty"`
 	CPUMillicores int64             `json:"cpu_millicores"`
 	MemBytes      int64             `json:"mem_bytes"`
 	IOReadBps     float64           `json:"io_read_bps"`
