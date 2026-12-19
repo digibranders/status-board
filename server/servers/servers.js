@@ -1,4 +1,5 @@
 const { R } = require("redbean-node");
+const Monitor = require("../model/monitor");
 const { generateToken, hashToken } = require("./token");
 
 /**
@@ -72,16 +73,33 @@ function publicServer(row) {
  * Create a new server and return its public representation and one-time raw token.
  * @param {string} userId Owner user ID
  * @param {{name: string}} input Server creation options
+ * @param {object} hooks Lifecycle hooks
+ * @param {(userId: string, monitorId: number) => Promise<void>} hooks.startMonitor Start hook
  * @returns {Promise<{server: object, token: string}>} Created server and raw token
  */
-async function createServer(userId, input) {
+async function createServer(userId, input, hooks = {}) {
     const name = normalizeName(input?.name);
     const token = generateToken();
+
+    const bean = R.dispense("monitor");
+    bean.name = name;
+    bean.type = "server-agent";
+    bean.interval = 60;
+    bean.user_id = userId;
+    bean.active = 1;
+    bean.validate();
+    await R.store(bean);
+
     const [id] = await R.knex("server").insert({
         user_id: userId,
         name,
         token_hash: hashToken(token),
+        monitor_id: bean.id,
     });
+    if (typeof hooks?.startMonitor === "function") {
+        await hooks.startMonitor(userId, bean.id);
+    }
+
     const row = await requireServer(userId, id);
     return {
         server: publicServer(row),
@@ -120,6 +138,9 @@ async function renameServer(userId, serverId, name) {
     const row = await requireServer(userId, serverId);
     const clean = normalizeName(name);
     await R.knex("server").where({ id: row.id, user_id: userId }).update({ name: clean });
+    if (row.monitor_id) {
+        await R.knex("monitor").where({ id: row.monitor_id, user_id: userId }).update({ name: clean });
+    }
     return publicServer(await requireServer(userId, row.id));
 }
 
@@ -139,14 +160,23 @@ async function rotateToken(userId, serverId) {
 }
 
 /**
- * Delete a server owned by userId.
+ * Delete a server owned by userId and its linked monitors.
  * @param {string} userId Owner user ID
  * @param {number} serverId Server ID
  * @returns {Promise<void>}
  */
 async function deleteServer(userId, serverId) {
     const row = await requireServer(userId, serverId);
+    const projectRows = await R.knex("server_project").where({ server_id: row.id }).select("monitor_id");
     await R.knex("server").where({ id: row.id, user_id: userId }).del();
+    for (const proj of projectRows) {
+        if (proj.monitor_id) {
+            await Monitor.deleteMonitor(proj.monitor_id, userId);
+        }
+    }
+    if (row.monitor_id) {
+        await Monitor.deleteMonitor(row.monitor_id, userId);
+    }
 }
 
 /**
