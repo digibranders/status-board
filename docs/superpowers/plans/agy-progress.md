@@ -7,3 +7,4 @@
 - Task 5 | 08d01bb | `cd agent && go test ./internal/docker -count=1 && go vet ./internal/docker` passed
 - Task 6 | 440c963 | `cd agent && go test ./internal/software -count=1 && go vet ./internal/software` passed
 - Task 7 | ae1fd94 | `cd agent && go test ./internal/spool ./internal/push -count=1 && go vet ./internal/spool ./internal/push` passed
+- Task 8 | 4a6ab73 | `cd agent && go test . -count=1 && go vet ./...` and linux amd64/arm64 cross-builds passed
