@@ -3,3 +3,4 @@
 - Task 1 | 69fb5ca | `cd agent && go test ./internal/wire -count=1 && go vet ./internal/wire` passed
 - Task 2 | 597057f | `cd agent && go test ./internal/hostmetrics -count=1 && go vet ./internal/hostmetrics` passed
 - Task 3 | b55beb4 | `cd agent && go test ./internal/cgroups -count=1 && go vet ./internal/cgroups` passed
+- Task 4 | ecf963c | `cd agent && go test ./internal/systemdstate -count=1 && go vet ./internal/systemdstate` passed
