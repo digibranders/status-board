@@ -10,3 +10,4 @@
 - Task 8 | 4a6ab73 | `cd agent && go test . -count=1 && go vet ./...` and linux amd64/arm64 cross-builds passed
 - Task 9 | da7f22d | `test/backend-test/test-servers-migration.js` and eslint passed
 - Task 10 | 88d603f | `test/backend-test/test-servers-crud.js` and eslint passed
+- Task 11 | b52a455 | `test/backend-test/test-servers-payload.js` and eslint passed
