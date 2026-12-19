@@ -209,10 +209,14 @@ async function main() {
 }
 
 if (require.main === module) {
-    main().catch((err) => {
-        console.error(err);
-        process.exit(1);
-    });
+    // Exit explicitly: open handles left by the server modules keep the process alive after the database is closed
+    main().then(
+        () => process.exit(0),
+        (err) => {
+            console.error(err);
+            process.exit(1);
+        }
+    );
 }
 
 module.exports = {
