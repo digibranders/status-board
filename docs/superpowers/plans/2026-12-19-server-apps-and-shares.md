@@ -26,6 +26,8 @@ Extends the phase 1 plan. Backend tasks (28 to 30) run after the fix prompt and 
 
 All new fields are additive.
 
+App objects everywhere also carry `url` (string or null).
+
 `getServerProjects(serverId)`: reply adds `hostMem` (latest host bytes in use), `hostMemTotal`, and `hostCpuCount` stays. Each `projects[]` entry adds `cpuServerPct, memServerPct, cpuUsedPct, memUsedPct`, `appCount`, and `apps: [{ id, name, priority, status, reason, rules, cpu, mem, cpuServerPct, memServerPct, cpuUsedPct, memUsedPct, spark: number[48], restarts24h, oom24h, workloadCount, instanceCount }]` (empty when none) and `other: { cpu, mem, cpuServerPct, memServerPct, workloadCount } | null` (null when the project has no apps). `unassigned` adds the same four percentages.
 
 `getServerProjectEvents(serverId, projectId)`: `project` adds the four percentages, `apps` (same shape as above), `other`. `events[]` adds `appId` (number or null). `workloads[]` adds `appId`, `cpuServerPct`, `memServerPct`.
@@ -38,7 +40,7 @@ All new fields are additive.
 
 `suggestServerProjects(serverId)`: each suggestion adds `apps: [{ name, rules, workloadKeys }]` (empty for single-service projects).
 
-New writes (all return `{ ok, ... }`): `saveServerApp(serverId, projectId, { id?, name, rules })` replies `app: { id }`; `deleteServerApp(serverId, projectId, appId)`; `reorderServerApps(serverId, projectId, ids)`. `saveServerProject` keeps its shape; `rules` may now be empty when the project has at least one app.
+New writes (all return `{ ok, ... }`): `saveServerApp(serverId, projectId, { id?, name, url?, rules })` replies `app: { id }`; `deleteServerApp(serverId, projectId, appId)`; `reorderServerApps(serverId, projectId, ids)`. `saveServerProject` keeps its shape; `rules` may now be empty when the project has at least one app.
 
 ## Backend tasks (Antigravity)
 
@@ -57,9 +59,9 @@ New writes (all return `{ ok, ... }`): `saveServerApp(serverId, projectId, { id?
 **Files:** Create `db/knex_migrations/2026-12-22-0000-server-apps.js`, `server/servers/scope.js`, `server/servers/apps.js`, Test `test/backend-test/test-servers-apps.js`; Modify `server/servers/matching.js`, `ingest.js`, `status.js` (only if needed), `projects.js` (delete cascades), `metrics.js`
 
 **Interfaces:**
-- Table `server_app`: `id` increments, `server_id` FK cascade, `project_id` FK cascade, `name` string(100), `rules` text JSON, `priority` integer, `created_date`. Index on `(project_id, priority)`. `server_event` gains nullable `app_id` integer (set null on delete).
+- Table `server_app`: `id` increments, `server_id` FK cascade, `project_id` FK cascade, `name` string(100), `url` string(200) nullable, `rules` text JSON, `priority` integer, `created_date`. Index on `(project_id, priority)`. `server_event` gains nullable `app_id` integer (set null on delete).
 - `matching.assign(workloads, projects)` keeps returning `Map<key, projectId|null>`. New `assignApps(workloads, projects): Map<key, {projectId: number|null, appId: number|null}>` where each project has `apps: [{id, priority, rules}]`. A workload belongs to a project if the project's rules or any of its apps' rules match (effective rules are the union). Project order and first-match-wins across projects is unchanged. Inside the winning project the app is the first app, by priority then id, whose rules match; otherwise `appId` is null.
-- `apps.js`: `listApps(userId, serverId, projectId)`, `saveApp(userId, serverId, projectId, input)`, `deleteApp(userId, serverId, projectId, appId)`, `reorderApps(userId, serverId, projectId, ids)`. Every function checks the server belongs to `userId` and the project belongs to the server. Validate name (1 to 100) and rules with the existing `validateRules`. Deleting an app also deletes its `server_metric` rows for `appScope(id)` (SQLite can reuse the id).
+- `apps.js`: `listApps(userId, serverId, projectId)`, `saveApp(userId, serverId, projectId, input)`, `deleteApp(userId, serverId, projectId, appId)`, `reorderApps(userId, serverId, projectId, ids)`. Every function checks the server belongs to `userId` and the project belongs to the server. Validate name (1 to 100), rules with the existing `validateRules`, and `url` (optional, https only, at most 200 characters, no credentials, display and link only: the server never requests it). Deleting an app also deletes its `server_metric` rows for `appScope(id)` (SQLite can reuse the id).
 - `projects.js`: deleting a project deletes its apps (cascade) and also the `server_metric` rows for the project scope and each app scope. Project `rules` may be empty only when the project has at least one app; deleting the last app of a project with empty rules must be rejected with `Add rules to the project first`.
 - Ingest: per sample, resolve `assignApps`; write one metric row per app at `appScope(app.id)` using the same `sumWorkloads`; project and unassigned rows are unchanged. Restart and OOM events carry `app_id`. Derive status per app with `deriveProjectStatus` (matched, registered, restarts in the last 10 minutes by app, new OOM by app); the project status is the worst app status combined with the project's own derivation, with the reason from the worst app prefixed by its name, or `N apps need attention: A, B` when more than one. Write a status event with `app_id` for each app status change, plus the project status event as today.
 
@@ -72,12 +74,40 @@ New writes (all return `{ ok, ... }`): `saveServerApp(serverId, projectId, { id?
 **Files:** Modify `server/servers/metrics.js`, `server/servers/matching.js` (suggest), `server/socket-handlers/server-socket-handler.js`, `servers-ui-contract-notes.md`, Test `test-servers-apps.js`, `test-servers-metrics.js`
 
 - [ ] Failing tests: `getServerProjects returns apps and other with percentages`, `other equals project total minus apps`, `getServerStacked by app returns the project's apps plus Other and a project total as host`, `getServerStacked by project ignores app scopes`, `getServerSeries accepts an app scope of this server and rejects one from another server`, `getFleet chips carry appCount and appsNeedingAttention`, `suggest groups fynix-admin fynix-api fynix-app fynix-cms fynix-leads fynix-sales into one project with six apps named Admin, Api, App, Cms, Leads, Sales`, `suggest merges firstfold-website@3000 and @3004 into one app named Website with instanceCount 2`, `single services stay single projects`, `socket events saveServerApp deleteServerApp reorderServerApps are scoped to the user`.
-- [ ] Suggestion rule: group running systemd units by the text before the first `-` (or `@`); a group of two or more units becomes a project with one app per unit (name from the rest, title-cased, rules `unit: <exact unit name>`; template instances merge into one app with rule `unit: <prefix>-<name>@*`); a group of one becomes a plain project. Docker compose projects stay one project with no apps unless they have two or more services (then one app per `com.docker.compose.service` label, rule type `container`).
+- [ ] Suggestion rule: units `X` and `X2` or `X-2` (a trailing number on a name that also exists, such as `firstfold-app` and `firstfold-app2`) merge into one app with a rule `unit: X*` only when they share the same working folder or listen on different ports of one program; otherwise keep them separate. Then group running systemd units by the text before the first `-` (or `@`); a group of two or more units becomes a project with one app per unit (name from the rest, title-cased, rules `unit: <exact unit name>`; template instances merge into one app with rule `unit: <prefix>-<name>@*`); a group of one becomes a plain project. Docker compose projects stay one project with no apps unless they have two or more services (then one app per `com.docker.compose.service` label, rule type `container`).
+- [ ] Also suggest two fixed groups when present: `Shared databases` (units `postgresql@*`, `redis-server*`, `mysql*`, `mariadb*`, `mongod*`) and `System` (`nginx`, `ssh`, `sshd`, `auditd`, `fail2ban`, `clamav-*`, `monarx-agent`, `cron`, `containerd`, `docker`), both created last in priority so they never steal an app's units.
 - [ ] Implement, run the touched test files one at a time, eslint, commit `feat: app replies, socket events and suggestions`.
 
 ### Task 30b: seed layout for the real servers (after merge)
 
-Add `extra/seed/server-projects.json` describing the target layout so it can be applied through the socket API or a small script: `firstfold-vps`: Fynix (Admin, Api, App, Cms, Leads, Sales), Firstfold (Admin, App, App2, Website with `@*`), Brandbasket (Admin, Cms, Customer), Alsonotify, Currycook; `oyechats-vps`: Status Board (compose `status-board`), CleanStart portal (compose `cleanstart`), Social publisher (unit `social-publisher*`). Icons come from `project-icons/icons.json`. Do this only after the owner confirms the real servers are connected.
+Verified by a read-only survey of both servers on 2026-12-19 (systemd units with users and working folders, containers, nginx hostnames and upstream ports; no pm2 on either, Docker only on `oyechats-vps`). Add `extra/seed/server-projects.json` with exactly this layout and a small script `extra/seed/apply-server-projects.js` that applies it through the same functions the socket handlers use (idempotent: match servers by name and projects and apps by name, create what is missing, never delete). Icons come from `project-icons/icons.json`. Apply only after the owner confirms the real servers are connected.
+
+`firstfold-vps` (16 GB, no Docker):
+
+| Project | Apps (rule) | Hostname |
+|---|---|---|
+| Fynix | Admin `unit fynix-admin.service`, App `fynix-app.service`, Api `fynix-api.service`, Cms `fynix-cms.service`, Leads `fynix-leads.service`, Sales `fynix-sales.service` | console, app, api, cms, leads, sales .fynix.digital |
+| Firstfold | Admin `firstfold-admin.service`, App `firstfold-app.service` plus `firstfold-app2.service` (two instances, blue and green), Website `firstfold-website@*` (three instances), Video `livekit.service` | admin, app, www .firstfold.io, video.firstfold.io |
+| Brandbasket | Admin `brandbasket-admin.service`, Customer `brandbasket-customer.service`, Cms `brandbasket-cms.service` | console, app, cms .brandbasket.in |
+| Alsonotify | none (`alsonotify.service`) | api.alsonotify.com |
+| Currycook | none (`currycook.service`) | api.currycook.com |
+| Shared databases | Postgres 16 `postgresql@16-main.service` | none |
+| System | nginx, ssh, auditd, clamav-*, monarx-agent | none |
+
+`oyechats-vps` (16 GB, Docker):
+
+| Project | Apps (rule) | Hostname |
+|---|---|---|
+| OyeChats | Api `oyechats-api.service`, Worker `oyechats-worker.service`, Realtime `oyechats-ws.service` | api.oyechats.com |
+| iDraft | Api `idraft-api.service`, Web `idraft-web.service`, Worker `idraft-worker.service`, Cache `redis-server@idraft.service` | app.checknext.io |
+| Social auto | Dashboard `social-dashboard.service`, Jobs `social-jobs.service`, Publisher `social-publisher.service`, Review `social-review.service` | social.digibranders.com |
+| GSC MCP | none (`gsc-mcp.service`) | gsc.digibranders.com |
+| CleanStart portal | Portal `container cleanstart-portal-*`, Postgres `container cleanstart-postgres-*` (compose project `cleanstart`) | partners.cleanstart.com |
+| Status Board | none (compose project `status-board`) | statusboard.fynix.digital |
+| Shared databases | Postgres 16 `postgresql@16-main.service`, Postgres 18 `postgresql@18-main.service`, Redis `redis-server.service` | none |
+| System | nginx, ssh, auditd, monarx-agent, containerd, docker | none |
+
+Notes for the apply script and the owner: Postgres 18 uses about 3 GB, the largest single consumer on `oyechats-vps`; it is kept under Shared databases because the survey cannot tell which app owns which database. The Beszel test containers (`beszel-hub`, `beszel-agent`) are deliberately not listed and are to be removed. Rules use unit or container names, not Linux users, because Fynix's api, app and admin share the user `fynix`.
 
 ## UI tasks (UI session)
 
@@ -97,6 +127,7 @@ Add `extra/seed/server-projects.json` describing the target layout so it can be 
 
 - Project card: below the metrics, up to 4 `AppRow`s (status dot, name, CPU and memory with `% of server`, a thin bar for its share of the project), then `+N more` linking to the project page. Projects without apps look as today.
 - Project page: new "Apps" panel above the workload table: one row per app plus `Other` (muted), status, reason when not up, CPU and memory with percentages, 24h sparkline, restarts and OOM counts. Clicking an app sets `?app=<id>` and filters the events timeline and workload table (a chip with an x clears it). Add a CPU and memory stacked chart "by app" using `getServerStacked` with `by: "app"`. Empty state: "No apps yet. Split this project into apps to see each service on its own." with a button to the rules editor.
+- An app with a `url` shows a small external-link icon button next to its name (`target="_blank"`, `rel="noopener noreferrer"`, label from en.json). The rules editor app row has an optional "Address" field (https only, inline error).
 - Events carry `appId`: show the app name as a muted prefix in the timeline.
 - Verify with the mock extended with apps for Fynix (six apps) and Firstfold (four, with an instance count of 3 on Website), one app down, one degraded.
 - Commit by path: `feat(ui): apps inside projects`.
