@@ -20,7 +20,7 @@ server: { id, name, status, lastSeen, agentVersion, latestAgentVersion, monitorI
           software: [{ name, version, source }] }       // source: binary, dpkg, docker-image
 ```
 
-`getServerSeries(serverId, { scope, range })` (scope 0 is the host, -1 unassigned, else a project id) replies:
+`getServerSeries(serverId, { scope, range })` (scope 0 is the host, -1 unassigned, > 0 project id, <= -3 app scope; -2 is reserved for folded `Other` in stacked replies) replies:
 ```
 resolution: 0|1|2
 points: [{ ts, cpu, mem, memTotal, ioRead, ioWrite, netRx, netTx, load1, diskUsed, diskTotal }]  // cpu in millicores, others bytes or bytes per second, null when absent

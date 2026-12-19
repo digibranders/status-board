@@ -19,7 +19,7 @@ Extends the phase 1 plan. Backend tasks (28 to 30) run after the fix prompt and 
 - `cpuServerPct = round1(cpu_millicores / (cpu_count * 1000) * 100)`, `memServerPct = round1(mem_bytes / mem_total * 100)`. Null when `cpu_count` or `mem_total` is 0 or unknown.
 - `cpuUsedPct = round1(cpu / hostCpu * 100)`, `memUsedPct = round1(mem / hostMem * 100)`. Null when host value is 0.
 - `round1` rounds to one decimal.
-- Metric scopes: `0` host, `-1` unassigned, `> 0` project id, `<= -2` app. `appScope(appId) = -(appId + 1)`, `isAppScope(scope) = scope <= -2`. Put both helpers in `server/servers/scope.js`.
+- Metric scopes: `0` host, `-1` unassigned, `-2` folded `"Other"` series in stacked replies, `> 0` project id, `<= -3` app. `appScope(appId) = -(appId + 2)`, `isAppScope(scope) = scope <= -3`. Put both helpers in `server/servers/scope.js`.
 - Project totals include every workload of the project, apps and Other alike. App totals are a subset. Never add app rows to project or host sums.
 
 ## Contract changes (the UI builds against this; update `servers-ui-contract-notes.md` in the same commit)
@@ -34,7 +34,7 @@ App objects everywhere also carry `url` (string or null).
 
 `getServerStacked(serverId, { range, metric, by })`: new `by` option, `"project"` (default, as today) or `"app"` with a required `projectId`. For `by: "app"`, `series[]` are the project's apps plus `Other`, and `host` is the project total. Reply adds `capacity: { cpuMillicores, memBytes }` (server totals, null when unknown) so the chart can show percentages.
 
-`getServerSeries(serverId, { scope, range })`: `scope` may be an app scope (`<= -2`) of a project on that server.
+`getServerSeries(serverId, { scope, range })`: `scope` may be an app scope (`<= -3`) of a project on that server.
 
 `getFleet`: each `servers[].projects[]` chip adds `appCount` and `appsNeedingAttention` (count of apps not `up`).
 
