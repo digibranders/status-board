@@ -62,6 +62,15 @@
                     <span v-if="$root.stats.down > 0" class="ui-sidebar__count ui-sidebar__link-text">{{ $root.stats.down }}</span>
                 </router-link>
                 <router-link
+                    to="/projects"
+                    class="ui-sidebar__link"
+                    active-class="ui-sidebar__link--active"
+                    :title="sidebarCollapsed ? $t('Projects') : null"
+                >
+                    <font-awesome-icon icon="folder" />
+                    <span class="ui-sidebar__link-text">{{ $t("Projects") }}</span>
+                </router-link>
+                <router-link
                     to="/errors"
                     class="ui-sidebar__link"
                     active-class="ui-sidebar__link--active"
@@ -69,6 +78,16 @@
                 >
                     <font-awesome-icon icon="bug" />
                     <span class="ui-sidebar__link-text">{{ $t("Errors") }}</span>
+                </router-link>
+                <router-link
+                    to="/servers"
+                    class="ui-sidebar__link"
+                    active-class="ui-sidebar__link--active"
+                    :title="sidebarCollapsed ? $t('Servers') : null"
+                >
+                    <font-awesome-icon icon="server" />
+                    <span class="ui-sidebar__link-text">{{ $t("Servers") }}</span>
+                    <span v-if="$root.serversDown > 0" class="ui-sidebar__count ui-sidebar__link-text">{{ $root.serversDown }}</span>
                 </router-link>
                 <router-link
                     to="/manage-status-page"
@@ -177,9 +196,17 @@
                 <font-awesome-icon icon="exclamation-triangle" />
                 <span>{{ $t("Incidents") }}</span>
             </router-link>
+            <router-link to="/projects" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
+                <font-awesome-icon icon="folder" />
+                <span>{{ $t("Projects") }}</span>
+            </router-link>
             <router-link to="/errors" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
                 <font-awesome-icon icon="bug" />
                 <span>{{ $t("Errors") }}</span>
+            </router-link>
+            <router-link to="/servers" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
+                <font-awesome-icon icon="server" />
+                <span>{{ $t("Servers") }}</span>
             </router-link>
             <router-link to="/add" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
                 <font-awesome-icon icon="plus" />

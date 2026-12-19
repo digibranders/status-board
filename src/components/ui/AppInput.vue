@@ -180,7 +180,7 @@ export default {
 
 .ui-field__control-wrap--affixed:focus-within {
     border-color: var(--color-accent-500);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-500) 20%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-accent-500) 25%, transparent);
 }
 
 .ui-field__control-wrap--affixed.ui-field__control-wrap--error {
@@ -188,7 +188,7 @@ export default {
 }
 
 .ui-field__control-wrap--affixed.ui-field__control-wrap--error:focus-within {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-down) 20%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-down) 25%, transparent);
 }
 
 .ui-field__control-wrap--affixed .ui-field__control {
@@ -200,6 +200,13 @@ export default {
     box-shadow: none;
 }
 
+.ui-field__control-wrap--affixed .ui-field__control:focus,
+.ui-field__control-wrap--affixed .ui-field__control--error:focus {
+    outline: none;
+    border-color: transparent;
+    box-shadow: none;
+}
+
 .ui-field__control::placeholder {
     color: var(--text-tertiary);
 }
@@ -207,7 +214,7 @@ export default {
 .ui-field__control:focus {
     outline: none;
     border-color: var(--color-accent-500);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-500) 20%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-accent-500) 25%, transparent);
 }
 
 .ui-field__control--error {
@@ -215,7 +222,7 @@ export default {
 }
 
 .ui-field__control--error:focus {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-down) 20%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-down) 25%, transparent);
 }
 
 .ui-field__control:disabled {

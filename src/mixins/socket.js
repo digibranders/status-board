@@ -38,6 +38,7 @@ export default {
             loggedIn: false,
             monitorListLoaded: false,
             monitorList: {},
+            serversDown: 0,
             alarmState: { session: null, incidents: [] },
             monitorTypeList: {},
             maintenanceList: {},

@@ -71,6 +71,16 @@
     --text-tertiary: #8b93a1;
 
     --shadow-color: 220 40% 2%;
+
+    /* Categorical chart series palette (3:1+ contrast on #101216, distinct from status colors) */
+    --series-1: #4f7cff;
+    --series-2: #2dd4bf;
+    --series-3: #f472b6;
+    --series-4: #fb923c;
+    --series-5: #38bdf8;
+    --series-6: #c084fc;
+    --series-7: #facc15;
+    --series-8: #a3e635;
 }
 
 body.light {
@@ -99,6 +109,16 @@ body.light {
     --color-pending: #b45309;
     --color-maintenance: #6d28d9;
     --color-accent-400: #2e4fc4;
+
+    /* Categorical chart series palette (3:1+ contrast on #ffffff, distinct from status colors) */
+    --series-1: #4f7cff;
+    --series-2: #0f766e;
+    --series-3: #be185d;
+    --series-4: #c2410c;
+    --series-5: #0369a1;
+    --series-6: #7e22ce;
+    --series-7: #a16207;
+    --series-8: #4d7c0f;
 }
 
 body {
@@ -262,7 +282,7 @@ textarea.form-control {
 textarea.form-control:focus {
     outline: none;
     border-color: var(--color-accent-500);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-500) 20%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-accent-500) 25%, transparent);
 }
 
 .badge {
