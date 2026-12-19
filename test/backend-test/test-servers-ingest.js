@@ -314,4 +314,40 @@ describe("agent ingest pipeline and router", () => {
         assert.strictEqual(lastStatus, 429);
         assert.ok(retryAfter);
     });
+
+    test("status events are emitted only on state transitions", async () => {
+        const ts1 = Math.floor(Date.now() / 1000) + 150;
+        const upWorkloads = [
+            { kind: "systemd", name: "fynix-api.service", state: "running", cpu_millicores: 20, mem_bytes: 100 },
+            { kind: "systemd", name: "fynix-worker.service", state: "running", cpu_millicores: 10, mem_bytes: 100 },
+        ];
+        const r1 = await postIngest(makePayload(ts1, upWorkloads));
+        assert.strictEqual(r1.status, 202);
+        const before = await R.knex("server_event")
+            .where({ server_id: serverRow.id, project_id: projectA, kind: "status" })
+            .orderBy("id", "asc");
+        const countAfterUp = before.length;
+        assert.strictEqual(before[before.length - 1].detail.split(":")[0], "up");
+
+        // Same up status in a new batch must not emit another status event
+        const r2 = await postIngest(makePayload(ts1 + 30, upWorkloads));
+        assert.strictEqual(r2.status, 202);
+        const afterSame = await R.knex("server_event")
+            .where({ server_id: serverRow.id, project_id: projectA, kind: "status" });
+        assert.strictEqual(afterSame.length, countAfterUp);
+
+        // Transition to failed must emit exactly one down status event
+        const r3 = await postIngest(
+            makePayload(ts1 + 60, [
+                { kind: "systemd", name: "fynix-api.service", state: "failed", cpu_millicores: 0, mem_bytes: 0 },
+                { kind: "systemd", name: "fynix-worker.service", state: "running", cpu_millicores: 10, mem_bytes: 100 },
+            ])
+        );
+        assert.strictEqual(r3.status, 202);
+        const afterDown = await R.knex("server_event")
+            .where({ server_id: serverRow.id, project_id: projectA, kind: "status" })
+            .orderBy("id", "asc");
+        assert.strictEqual(afterDown.length, countAfterUp + 1);
+        assert.strictEqual(afterDown[afterDown.length - 1].detail.split(":")[0], "down");
+    });
 });

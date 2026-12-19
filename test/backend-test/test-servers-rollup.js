@@ -141,4 +141,20 @@ describe("server metric rollups", () => {
         const rolled = await R.knex("server_metric").where({ server_id: serverId, res: 1 });
         assert.strictEqual(rolled.length, 0);
     });
+
+    test("prunes server_event rows older than 90 days and returns deletedEvents count", async () => {
+        await R.knex("server_event").where({ server_id: serverId }).del();
+        const nowSec = base + 120 * 86400;
+        await R.knex("server_event").insert([
+            { server_id: serverId, project_id: null, ts: nowSec - 91 * 86400, kind: "status", detail: "old" },
+            { server_id: serverId, project_id: null, ts: nowSec - 89 * 86400, kind: "status", detail: "recent" },
+        ]);
+
+        const res = await rollupServerMetrics(nowSec * 1000);
+        assert.strictEqual(res.deletedEvents, 1);
+
+        const remaining = await R.knex("server_event").where({ server_id: serverId }).select();
+        assert.strictEqual(remaining.length, 1);
+        assert.strictEqual(remaining[0].detail, "recent");
+    });
 });

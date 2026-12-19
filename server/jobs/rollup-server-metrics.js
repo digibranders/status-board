@@ -8,6 +8,7 @@ const FIVE_MIN_ROLLUP_LAG_SEC = 7200;
 const KEEP_RAW_SEC = 48 * 3600;
 const KEEP_5M_SEC = 30 * 86400;
 const KEEP_1H_SEC = 365 * 86400;
+const KEEP_EVENT_SEC = 90 * 86400;
 
 /**
  * Roll up rows from `fromRes` into `toRes` buckets of `bucketSec` before `cutoffTs`.
@@ -59,7 +60,7 @@ async function rollupResolution(trx, fromRes, toRes, bucketSec, cutoffTs) {
 /**
  * Roll up raw 30s metrics into 5m and 1h buckets and prune expired retention windows.
  * @param {number} now Current unix timestamp in milliseconds
- * @returns {Promise<{rolled5m: number, rolled1h: number, deleted: number}>} Counts of inserted and deleted rows
+ * @returns {Promise<{rolled5m: number, rolled1h: number, deleted: number, deletedEvents: number}>} Counts of inserted and deleted rows
  */
 async function rollupServerMetrics(now = Date.now()) {
     const nowSec = Math.floor(now / 1000);
@@ -82,11 +83,15 @@ async function rollupServerMetrics(now = Date.now()) {
             .where({ res: 2 })
             .andWhere("ts", "<", nowSec - KEEP_1H_SEC)
             .del();
+        const deletedEvents = await trx("server_event")
+            .where("ts", "<", nowSec - KEEP_EVENT_SEC)
+            .del();
 
         return {
             rolled5m,
             rolled1h,
             deleted: Number(delRaw) + Number(del5m) + Number(del1h),
+            deletedEvents: Number(deletedEvents),
         };
     });
 }

@@ -124,16 +124,18 @@ function createServerIngest({ onChange = () => undefined } = {}) {
         const effectiveFacts = parsed.facts ?? prevFacts;
         const memTotal = effectiveFacts?.mem_total ?? null;
 
-        const latestStatusRows = await R.knex("server_event")
+        const latestIds = R.knex("server_event")
             .where({ server_id: serverId, kind: "status" })
             .whereNotNull("project_id")
-            .orderBy("id", "desc");
+            .groupBy("project_id")
+            .max("id");
+        const latestStatusRows = await R.knex("server_event")
+            .whereIn("id", latestIds)
+            .select("project_id", "detail");
         const prevStatusByProject = new Map();
         for (const ev of latestStatusRows) {
-            if (!prevStatusByProject.has(ev.project_id)) {
-                const statusWord = String(ev.detail || "").split(":")[0];
-                prevStatusByProject.set(ev.project_id, statusWord);
-            }
+            const statusWord = String(ev.detail || "").split(":")[0];
+            prevStatusByProject.set(ev.project_id, statusWord);
         }
 
         let currentLastSeq = Number(server.last_seq ?? 0);
