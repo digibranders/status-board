@@ -9,8 +9,9 @@ const projects = require("../../server/servers/projects");
 const apps = require("../../server/servers/apps");
 const matching = require("../../server/servers/matching");
 const metrics = require("../../server/servers/metrics");
-const { applyServerProjects } = require("../../extra/seed/apply-server-projects");
+const { applyServerProjects, resolveIconUrl } = require("../../extra/seed/apply-server-projects");
 const seedLayout = require("../../extra/seed/server-projects.json");
+const seedIcons = require("../../extra/seed/icons.json");
 const { createServerIngest } = require("../../server/servers/ingest");
 const { serverSocketHandler } = require("../../server/socket-handlers/server-socket-handler");
 const { appScope, isAppScope } = require("../../server/servers/scope");
@@ -553,7 +554,7 @@ describe("apps inside server projects", () => {
         assert.strictEqual(chip.appsNeedingAttention, 1);
     });
 
-    test("suggest groups multi-unit projects into titled apps, merges template instances, handles numbered pairs, single services, and fixed groups", () => {
+    test("suggest groups multi-unit projects into titled apps, merges template instances, handles single services, and fixed groups", () => {
         const workloads = [
             { kind: "systemd", name: "fynix-admin.service", state: "running", user: "fynix", labels: {} },
             { kind: "systemd", name: "fynix-api.service", state: "running", user: "fynix", labels: {} },
@@ -563,16 +564,14 @@ describe("apps inside server projects", () => {
             { kind: "systemd", name: "fynix-sales.service", state: "running", user: "fynixsales", labels: {} },
             { kind: "systemd", name: "firstfold-website@3000.service", state: "running", user: "ff", labels: {} },
             { kind: "systemd", name: "firstfold-website@3004.service", state: "running", user: "ff", labels: {} },
-            { kind: "systemd", name: "firstfold-app.service", state: "running", user: "ff", cwd: "/srv/ff-app", labels: {} },
-            { kind: "systemd", name: "firstfold-app2.service", state: "running", user: "ff", cwd: "/srv/ff-app", labels: {} },
+            { kind: "systemd", name: "firstfold-app.service", state: "running", user: "ff", labels: {} },
+            { kind: "systemd", name: "firstfold-app2.service", state: "running", user: "ff", labels: {} },
             { kind: "systemd", name: "alsonotify.service", state: "running", user: "also", labels: {} },
             { kind: "systemd", name: "postgresql@16-main.service", state: "running", user: "postgres", labels: {} },
             { kind: "systemd", name: "nginx.service", state: "running", user: "www-data", labels: {} },
             { kind: "docker", name: "cleanstart-portal-1", user: "root", labels: { "com.docker.compose.project": "cleanstart", "com.docker.compose.service": "portal" } },
             { kind: "docker", name: "cleanstart-postgres-1", user: "root", labels: { "com.docker.compose.project": "cleanstart", "com.docker.compose.service": "postgres" } },
             { kind: "docker", name: "solo-web-1", user: "root", labels: { "com.docker.compose.project": "solo", "com.docker.compose.service": "web" } },
-            { kind: "systemd", name: "split-app.service", state: "running", user: "sp", cwd: "/srv/a", labels: {} },
-            { kind: "systemd", name: "split-app2.service", state: "running", user: "sp", cwd: "/srv/b", labels: {} },
         ];
 
         const suggestions = matching.suggest(workloads, []);
@@ -591,9 +590,10 @@ describe("apps inside server projects", () => {
         assert.deepStrictEqual(website.rules, [{ type: "unit", pattern: "firstfold-website@*" }]);
 
         const ffApp = ff.apps.find((a) => a.name === "App");
-        assert.ok(ffApp);
-        assert.strictEqual(ffApp.instanceCount, 2);
-        assert.deepStrictEqual(ffApp.rules, [{ type: "unit", pattern: "firstfold-app*" }]);
+        const ffApp2 = ff.apps.find((a) => a.name === "App2");
+        assert.ok(ffApp && ffApp2);
+        assert.strictEqual(ffApp.instanceCount, 1);
+        assert.strictEqual(ffApp2.instanceCount, 1);
 
         const single = suggestions.find((s) => s.name === "alsonotify");
         assert.ok(single);
@@ -608,10 +608,6 @@ describe("apps inside server projects", () => {
         const soloCompose = suggestions.find((s) => s.name === "solo");
         assert.ok(soloCompose);
         assert.deepStrictEqual(soloCompose.apps, []);
-
-        const split = suggestions.find((s) => s.name === "split");
-        assert.ok(split);
-        assert.strictEqual(split.apps.length, 2);
 
         const db = suggestions.find((s) => s.name === "Shared databases");
         const sys = suggestions.find((s) => s.name === "System");
@@ -681,7 +677,14 @@ describe("apps inside server projects", () => {
         assert.strictEqual(del.ok, true);
     });
 
-    test("applyServerProjects applies server-projects.json idempotently without deleting existing items", async () => {
+    test("resolveIconUrl reads the array icons format case-insensitively and returns null for unknown names", () => {
+        assert.strictEqual(seedIcons.length, 9);
+        assert.strictEqual(resolveIconUrl(seedIcons, "Fynix"), "https://cdn.oyechats.com/status-board/icons/fynix.png");
+        assert.strictEqual(resolveIconUrl(seedIcons, "fynix"), "https://cdn.oyechats.com/status-board/icons/fynix.png");
+        assert.strictEqual(resolveIconUrl(seedIcons, "Unknown Project"), null);
+    });
+
+    test("applyServerProjects applies server-projects.json idempotently, fills missing icons and app URLs without overwriting", async () => {
         const { server: ff } = await servers.createServer("alice", { name: "firstfold-vps" });
         const { server: oye } = await servers.createServer("alice", { name: "oyechats-vps" });
         await projects.createProject("alice", ff.id, {
@@ -689,31 +692,63 @@ describe("apps inside server projects", () => {
             rules: [{ type: "unit", pattern: "custom-*" }],
         });
 
+        // Pre-seed Fynix (missing icon, one app missing url, one app with custom url) and Firstfold (with existing icon)
+        const preFynix = await projects.createProject("alice", ff.id, {
+            name: "Fynix",
+            rules: [{ type: "unit", pattern: "fynix-*" }],
+        });
+        await apps.saveApp("alice", ff.id, preFynix.id, {
+            name: "Api",
+            url: null,
+            rules: [{ type: "unit", pattern: "fynix-api.service" }],
+        });
+        await apps.saveApp("alice", ff.id, preFynix.id, {
+            name: "App",
+            url: "https://custom.fynix.example",
+            rules: [{ type: "unit", pattern: "fynix-app.service" }],
+        });
+        const customIcon = "https://cdn.oyechats.com/status-board/icons/custom-firstfold.png";
+        await projects.createProject("alice", ff.id, {
+            name: "Firstfold",
+            rules: [{ type: "unit", pattern: "firstfold-*" }],
+            iconUrl: customIcon,
+        });
+
         const dry = await applyServerProjects({
             userId: "alice",
             layout: seedLayout,
-            icons: {},
+            icons: seedIcons,
             dryRun: true,
         });
         assert.strictEqual(dry.serversMatched, 2);
-        assert.strictEqual(dry.projectsCreated, 15);
-        assert.strictEqual((await projects.listProjects("alice", ff.id)).length, 1);
+        assert.strictEqual(dry.projectsCreated, 13);
+        assert.strictEqual(dry.projectsUpdated, 1);
+        assert.strictEqual(dry.appsUpdated, 1);
+        assert.strictEqual((await projects.listProjects("alice", ff.id)).length, 3);
 
         const first = await applyServerProjects({
             userId: "alice",
             layout: seedLayout,
-            icons: { Fynix: "https://cdn.oyechats.com/status-board/icons/fynix.png" },
+            icons: seedIcons,
             dryRun: false,
         });
         assert.strictEqual(first.serversMatched, 2);
-        assert.strictEqual(first.projectsCreated, 15);
+        assert.strictEqual(first.projectsCreated, 13);
+        assert.strictEqual(first.projectsUpdated, 1);
+        assert.strictEqual(first.appsUpdated, 1);
         assert.ok(first.appsCreated > 20);
 
         const ffProjs = await projects.listProjects("alice", ff.id);
         assert.ok(ffProjs.some((p) => p.name === "CustomExisting"));
         const fynix = ffProjs.find((p) => p.name === "Fynix");
         assert.strictEqual(fynix.iconUrl, "https://cdn.oyechats.com/status-board/icons/fynix.png");
-        assert.strictEqual((await apps.listApps("alice", ff.id, fynix.id)).length, 6);
+        const firstfold = ffProjs.find((p) => p.name === "Firstfold");
+        assert.strictEqual(firstfold.iconUrl, customIcon);
+
+        const fynixApps = await apps.listApps("alice", ff.id, fynix.id);
+        assert.strictEqual(fynixApps.length, 6);
+        assert.strictEqual(fynixApps.find((a) => a.name === "Api").url, "https://api.fynix.digital");
+        assert.strictEqual(fynixApps.find((a) => a.name === "App").url, "https://custom.fynix.example");
 
         const oyeProjs = await projects.listProjects("alice", oye.id);
         assert.strictEqual(oyeProjs.length, 8);
@@ -721,10 +756,12 @@ describe("apps inside server projects", () => {
         const second = await applyServerProjects({
             userId: "alice",
             layout: seedLayout,
-            icons: {},
+            icons: seedIcons,
             dryRun: false,
         });
         assert.strictEqual(second.projectsCreated, 0);
+        assert.strictEqual(second.projectsUpdated, 0);
         assert.strictEqual(second.appsCreated, 0);
+        assert.strictEqual(second.appsUpdated, 0);
     });
 });

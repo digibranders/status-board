@@ -225,59 +225,6 @@ function stripServiceSuffix(name) {
 }
 
 /**
- * Extract optional working directory from a workload or its labels.
- * @param {object} w Workload object
- * @returns {?string} Working directory or null
- */
-function workingFolder(w) {
-    const val = w.cwd ?? w.workingDir ?? w.working_dir ?? w.labels?.cwd ?? w.labels?.working_dir ?? w.labels?.WorkingDirectory;
-    return typeof val === "string" && val.trim() ? val.trim() : null;
-}
-
-/**
- * Extract optional program executable name from a workload or its labels.
- * @param {object} w Workload object
- * @returns {?string} Program name or null
- */
-function programName(w) {
-    const val = w.program ?? w.exe ?? w.comm ?? w.labels?.program ?? w.labels?.exe ?? w.labels?.comm;
-    return typeof val === "string" && val.trim() ? val.trim() : null;
-}
-
-/**
- * Extract optional listening port specification from a workload or its labels.
- * @param {object} w Workload object
- * @returns {?string} Port string or null
- */
-function listenPorts(w) {
-    const val = w.listen ?? w.ports ?? w.labels?.listen ?? w.labels?.ports;
-    if (val === null || val === undefined) {
-        return null;
-    }
-    const str = Array.isArray(val) ? val.join(",") : String(val).trim();
-    return str || null;
-}
-
-/**
- * Check whether two numbered sibling units (`X` and `X2`/`X-2`) belong in one merged app.
- * @param {object} baseW Base workload (`X`)
- * @param {object} cloneW Numbered sibling workload (`X2` or `X-2`)
- * @returns {boolean} True when sharing working directory or listening on different ports of one program
- */
-function shouldMergeNumberedPair(baseW, cloneW) {
-    const wdA = workingFolder(baseW);
-    const wdB = workingFolder(cloneW);
-    if (wdA && wdB && wdA === wdB) {
-        return true;
-    }
-    const progA = programName(baseW);
-    const progB = programName(cloneW);
-    const portsA = listenPorts(baseW);
-    const portsB = listenPorts(cloneW);
-    return Boolean(progA && progB && progA === progB && portsA && portsB && portsA !== portsB);
-}
-
-/**
  * Build app suggestions inside a Docker Compose project when 2+ services are present.
  * @param {string} composeName Compose project label value
  * @param {object[]} members Container workloads in the project
@@ -329,7 +276,6 @@ function buildComposeApps(composeName, members) {
 function buildSystemdApps(prefix, members) {
     const apps = [];
     const templates = new Map();
-    const regularByStem = new Map();
     const regularList = [];
 
     for (const w of members) {
@@ -342,7 +288,6 @@ function buildSystemdApps(prefix, members) {
             }
             templates.get(tplBase).push(w);
         } else {
-            regularByStem.set(stem, w);
             regularList.push({ w, stem });
         }
     }
@@ -363,37 +308,12 @@ function buildSystemdApps(prefix, members) {
         });
     }
 
-    const groupedRegular = new Map();
-    const mergedBases = new Set();
-    const absorbed = new Set();
-
     for (const { w, stem } of regularList) {
-        const match = /^(.+?)-?(\d+)$/.exec(stem);
-        if (match) {
-            const baseStem = match[1];
-            const baseW = regularByStem.get(baseStem);
-            if (baseW && shouldMergeNumberedPair(baseW, w)) {
-                mergedBases.add(baseStem);
-                if (!groupedRegular.has(baseStem)) {
-                    groupedRegular.set(baseStem, [baseW]);
-                }
-                groupedRegular.get(baseStem).push(w);
-                absorbed.add(stem);
-            }
-        }
-    }
-
-    for (const { w, stem } of regularList) {
-        if (absorbed.has(stem)) {
-            continue;
-        }
-        const groupMembers = groupedRegular.get(stem) || [w];
-        const isMerged = mergedBases.has(stem);
         apps.push({
             name: appSuffixName(stem),
-            rules: [{ type: "unit", pattern: isMerged ? `${stem}*` : w.name }],
-            workloadKeys: groupMembers.map(workloadKey),
-            instanceCount: groupMembers.length,
+            rules: [{ type: "unit", pattern: w.name }],
+            workloadKeys: [workloadKey(w)],
+            instanceCount: 1,
         });
     }
 
