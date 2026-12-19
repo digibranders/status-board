@@ -26,6 +26,11 @@ const {
     iconInitial,
     looksLikeIconUrl,
     iconColor,
+    isAppScope,
+    appIdFromScope,
+    filterByApp,
+    appName,
+    appsToShow,
 } = require("../../src/util-servers");
 
 describe("servers utilities", () => {
@@ -443,5 +448,83 @@ describe("servers utilities", () => {
         assert.strictEqual(first, second);
         assert.match(first, /^var\(--series-[1-8]\)$/);
         assert.match(iconColor(""), /^var\(--series-[1-8]\)$/);
+    });
+
+    test("isAppScope returns true only for scopes <= -3", () => {
+        assert.strictEqual(isAppScope(-3), true);
+        assert.strictEqual(isAppScope(-10), true);
+        assert.strictEqual(isAppScope(-2), false);
+        assert.strictEqual(isAppScope(-1), false);
+        assert.strictEqual(isAppScope(0), false);
+        assert.strictEqual(isAppScope(1), false);
+        assert.strictEqual(isAppScope(42), false);
+        assert.strictEqual(isAppScope(NaN), false);
+        assert.strictEqual(isAppScope(null), false);
+        assert.strictEqual(isAppScope("-3"), false);
+        assert.strictEqual(isAppScope(-3.5), false);
+    });
+
+    test("appIdFromScope converts scope to appId and round trips with -(appId + 2)", () => {
+        assert.strictEqual(appIdFromScope(-3), 1);
+        assert.strictEqual(appIdFromScope(-4), 2);
+        assert.strictEqual(appIdFromScope(-12), 10);
+        for (const appId of [ 1, 2, 7, 42, 100 ]) {
+            const scope = -(appId + 2);
+            assert.strictEqual(isAppScope(scope), true);
+            assert.strictEqual(appIdFromScope(scope), appId);
+        }
+    });
+
+    test("filterByApp handles null/undefined, specific appId, and 'other'", () => {
+        const items = [
+            { id: 1, appId: 10 },
+            { id: 2, appId: 20 },
+            { id: 3, appId: null },
+            { id: 4, appId: undefined },
+            { id: 5, appId: 10 },
+        ];
+        assert.deepStrictEqual(filterByApp(items, null).map((i) => i.id), [ 1, 2, 3, 4, 5 ]);
+        assert.deepStrictEqual(filterByApp(items, undefined).map((i) => i.id), [ 1, 2, 3, 4, 5 ]);
+        assert.deepStrictEqual(filterByApp(items, 10).map((i) => i.id), [ 1, 5 ]);
+        assert.deepStrictEqual(filterByApp(items, 99), []);
+        assert.deepStrictEqual(filterByApp(items, "other").map((i) => i.id), [ 3 ]);
+        assert.deepStrictEqual(filterByApp(null, 10), []);
+    });
+
+    test("appName returns matching app name or empty string", () => {
+        const apps = [
+            { id: 1, name: "Admin" },
+            { id: 2, name: "Api" },
+        ];
+        assert.strictEqual(appName(apps, 1), "Admin");
+        assert.strictEqual(appName(apps, 2), "Api");
+        assert.strictEqual(appName(apps, 99), "");
+        assert.strictEqual(appName(apps, null), "");
+        assert.strictEqual(appName(null, 1), "");
+    });
+
+    test("appsToShow splits list into shown (default max 4) and overflow count", () => {
+        const apps = [
+            { id: 1, name: "A" },
+            { id: 2, name: "B" },
+            { id: 3, name: "C" },
+            { id: 4, name: "D" },
+            { id: 5, name: "E" },
+            { id: 6, name: "F" },
+        ];
+        const resDefault = appsToShow(apps);
+        assert.deepStrictEqual(resDefault.shown.map((a) => a.id), [ 1, 2, 3, 4 ]);
+        assert.strictEqual(resDefault.more, 2);
+
+        const resExact = appsToShow(apps.slice(0, 4), 4);
+        assert.strictEqual(resExact.shown.length, 4);
+        assert.strictEqual(resExact.more, 0);
+
+        const resCustom = appsToShow(apps, 2);
+        assert.deepStrictEqual(resCustom.shown.map((a) => a.id), [ 1, 2 ]);
+        assert.strictEqual(resCustom.more, 4);
+
+        assert.deepStrictEqual(appsToShow(null), { shown: [], more: 0 });
+        assert.deepStrictEqual(appsToShow([]), { shown: [], more: 0 });
     });
 });

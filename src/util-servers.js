@@ -611,3 +611,78 @@ export function iconColor(name) {
     }
     return seriesColor(hash % SERIES_COUNT);
 }
+
+/**
+ * Return true when a metric scope identifies an app (integer <= -3).
+ * Scope -1 is Unassigned, -2 is Other, 0 is host, and > 0 is a project id.
+ * @param {unknown} scope Metric scope value
+ * @returns {boolean} True only for app scopes
+ */
+export function isAppScope(scope) {
+    return typeof scope === "number" && Number.isInteger(scope) && scope <= -3;
+}
+
+/**
+ * Convert an app metric scope (<= -3) back to its numeric app id.
+ * Round-trips with scope = -(appId + 2).
+ * @param {number} scope App metric scope
+ * @returns {number} App id
+ */
+export function appIdFromScope(scope) {
+    return -(scope) - 2;
+}
+
+/**
+ * Filter items carrying an appId field by the active app filter.
+ * null/undefined returns all items, "other" returns items with appId === null,
+ * and any other value returns items whose appId equals it.
+ * @param {Array<{appId?: number|null}>|null|undefined} items Input list
+ * @param {number|string|null|undefined} appId Active app filter
+ * @returns {Array<object>} Filtered copy of items
+ */
+export function filterByApp(items, appId) {
+    if (!Array.isArray(items)) {
+        return [];
+    }
+    if (appId === null || appId === undefined) {
+        return items.slice();
+    }
+    if (appId === "other") {
+        return items.filter((item) => item && item.appId === null);
+    }
+    return items.filter((item) => item && item.appId === appId);
+}
+
+/**
+ * Look up an app's display name by id, returning empty string when missing.
+ * @param {Array<{id?: number, name?: string}>|null|undefined} apps Project apps list
+ * @param {number|string|null|undefined} appId Target app id
+ * @returns {string} App name or ""
+ */
+export function appName(apps, appId) {
+    if (!Array.isArray(apps) || appId === null || appId === undefined) {
+        return "";
+    }
+    const found = apps.find((app) => app && app.id === appId);
+    return found && typeof found.name === "string" ? found.name : "";
+}
+
+/**
+ * Split a project's apps list into the visible slice and the overflow count.
+ * @param {Array<object>|null|undefined} apps Project apps list
+ * @param {number} max Maximum number of apps to show inline (default 4)
+ * @returns {{shown: Array<object>, more: number}} Visible apps and hidden count
+ */
+export function appsToShow(apps, max = 4) {
+    if (!Array.isArray(apps) || apps.length === 0) {
+        return {
+            shown: [],
+            more: 0,
+        };
+    }
+    const limit = Number.isFinite(max) && max > 0 ? Math.floor(max) : 4;
+    return {
+        shown: apps.slice(0, limit),
+        more: Math.max(0, apps.length - limit),
+    };
+}

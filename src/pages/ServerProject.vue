@@ -172,10 +172,72 @@
                     </div>
                 </section>
 
+                <AppsPanel
+                    :apps="eventsState.apps"
+                    :other="eventsState.other"
+                    :selected-app-id="activeAppFilter"
+                    :server-id="serverId"
+                    :project-id="projectId"
+                    :loading="eventsState.loading"
+                    :error="eventsState.error"
+                    @select="setAppFilter"
+                    @edit-rules="editorOpen = true"
+                    @retry="loadProjectEvents()"
+                />
+
+                <section v-if="hasApps" class="ui-sproj__section">
+                    <h2 class="ui-sproj__section-title">{{ $t("Resources by app") }}</h2>
+                    <div class="ui-sproj__chart-grid">
+                        <div class="ui-sproj__card">
+                            <StackedUsageChart
+                                :title="$t('CPU')"
+                                :caption="$t('serverStackedAppCpuCaption')"
+                                :series="stackedAppCpu.series"
+                                :host="stackedAppCpu.host"
+                                :capacity="stackedAppCpu.capacity"
+                                :host-label="$t('Project total')"
+                                metric="cpu"
+                                :loading="stackedAppCpu.loading"
+                                :error="stackedAppCpu.error"
+                                @retry="loadStackedApp('cpu')"
+                            />
+                        </div>
+                        <div class="ui-sproj__card">
+                            <StackedUsageChart
+                                :title="$t('Memory')"
+                                :caption="$t('serverStackedAppMemoryCaption')"
+                                :series="stackedAppMem.series"
+                                :host="stackedAppMem.host"
+                                :capacity="stackedAppMem.capacity"
+                                :host-label="$t('Project total')"
+                                metric="mem"
+                                :loading="stackedAppMem.loading"
+                                :error="stackedAppMem.error"
+                                @retry="loadStackedApp('mem')"
+                            />
+                        </div>
+                    </div>
+                </section>
+
+                <div v-if="activeAppFilter !== null" class="ui-sproj__filter-bar">
+                    <span class="ui-sproj__filter-chip">
+                        <span>{{ $t("serverShowingApp", { name: activeAppFilterLabel }) }}</span>
+                        <button
+                            type="button"
+                            class="ui-sproj__filter-clear"
+                            :aria-label="$t('serverClearAppFilterAria')"
+                            @click="setAppFilter(null)"
+                        >
+                            <font-awesome-icon icon="times" aria-hidden="true" />
+                        </button>
+                    </span>
+                </div>
+
                 <section class="ui-sproj__section">
                     <h2 class="ui-sproj__section-title">{{ $t("Events") }}</h2>
                     <EventTimeline
-                        :events="eventsState.events"
+                        :events="filteredEvents"
+                        :app-names="appNamesMap"
                         :loading="eventsState.loading"
                         :error="eventsState.error"
                         @retry="loadProjectEvents()"
@@ -185,7 +247,7 @@
                 <section class="ui-sproj__section">
                     <h2 class="ui-sproj__section-title">{{ $t("Workloads") }}</h2>
                     <WorkloadTable
-                        :workloads="eventsState.workloads"
+                        :workloads="filteredWorkloads"
                         :loading="eventsState.loading"
                         :error="eventsState.error"
                         @retire="retireWorkload"
@@ -233,20 +295,59 @@
 </template>
 
 <script>
+import AppsPanel from "../components/servers/AppsPanel.vue";
 import EventTimeline from "../components/servers/EventTimeline.vue";
 import ProjectIcon from "../components/servers/ProjectIcon.vue";
 import RangePicker from "../components/servers/RangePicker.vue";
 import RulesEditor from "../components/servers/RulesEditor.vue";
 import ShareLine from "../components/servers/ShareLine.vue";
+import StackedUsageChart from "../components/servers/StackedUsageChart.vue";
 import StatusPill from "../components/servers/StatusPill.vue";
 import UsageChart from "../components/servers/UsageChart.vue";
 import WorkloadTable from "../components/servers/WorkloadTable.vue";
 import servers from "../mixins/servers";
-import { formatBytes, summarise } from "../util-servers";
+import {
+    appName,
+    filterByApp,
+    formatBytes,
+    seriesColor,
+    summarise,
+} from "../util-servers";
 
 const VALID_RANGES = [ "1h", "6h", "24h", "7d", "30d", "1y" ];
 const CHART_KEYS = [ "cpu", "mem", "io", "net" ];
 const RELOAD_DEBOUNCE_MS = 500;
+
+/**
+ * Safely parse the ?app route query value into a positive app id, "other", or null.
+ * @param {unknown} value Route query value
+ * @returns {number|"other"|null} Parsed app filter or null when invalid
+ */
+function parseAppQuery(value) {
+    if (value === "other") {
+        return "other";
+    }
+    if (typeof value === "string" && /^\d+$/.test(value)) {
+        const parsed = Number(value);
+        return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+    }
+    return null;
+}
+
+/**
+ * Create an initial per-chart state record for StackedUsageChart.
+ * @returns {{loading: boolean, error: string, series: Array<object>, host: Array<object>, capacity: object|null, reqId: number}} Stacked chart state
+ */
+function makeStackedState() {
+    return {
+        loading: true,
+        error: "",
+        series: [],
+        host: [],
+        capacity: null,
+        reqId: 0,
+    };
+}
 
 /**
  * Validate a range query string, defaulting to 24h.
@@ -288,11 +389,13 @@ function sumNullable(a, b) {
 export default {
     name: "ServerProject",
     components: {
+        AppsPanel,
         EventTimeline,
         ProjectIcon,
         RangePicker,
         RulesEditor,
         ShareLine,
+        StackedUsageChart,
         StatusPill,
         UsageChart,
         WorkloadTable,
@@ -311,10 +414,15 @@ export default {
             eventsState: {
                 loading: true,
                 error: "",
+                apps: [],
+                other: null,
                 events: [],
                 workloads: [],
                 reqId: 0,
             },
+
+            stackedAppCpu: makeStackedState(),
+            stackedAppMem: makeStackedState(),
 
             charts: {
                 cpu: makeChartState(),
@@ -351,6 +459,73 @@ export default {
          */
         range() {
             return normalizeRange(this.$route.query.range);
+        },
+
+        /**
+         * True when the project currently defines at least one app.
+         * @returns {boolean} Whether apps exist
+         */
+        hasApps() {
+            return Array.isArray(this.eventsState.apps) && this.eventsState.apps.length > 0;
+        },
+
+        /**
+         * Validated app filter from the ?app route query, ignoring invalid or unknown values.
+         * @returns {number|"other"|null} Active app filter
+         */
+        activeAppFilter() {
+            const parsed = parseAppQuery(this.$route.query.app);
+            if (parsed === null) {
+                return null;
+            }
+            if (this.eventsState.loading) {
+                return parsed;
+            }
+            if (parsed === "other") {
+                return this.eventsState.other ? "other" : null;
+            }
+            return this.eventsState.apps.some((app) => app && app.id === parsed) ? parsed : null;
+        },
+
+        /**
+         * Display label for the active app filter chip.
+         * @returns {string} App name or localized "Other"
+         */
+        activeAppFilterLabel() {
+            if (this.activeAppFilter === "other") {
+                return this.$t("Other");
+            }
+            return appName(this.eventsState.apps, this.activeAppFilter);
+        },
+
+        /**
+         * Map of appId to app name passed to EventTimeline.
+         * @returns {Record<number, string>} Map of app id to display name
+         */
+        appNamesMap() {
+            const map = {};
+            for (const app of this.eventsState.apps) {
+                if (app && app.id !== null && app.id !== undefined && typeof app.name === "string") {
+                    map[app.id] = app.name;
+                }
+            }
+            return map;
+        },
+
+        /**
+         * Events filtered by the active app selection.
+         * @returns {Array<object>} Filtered events
+         */
+        filteredEvents() {
+            return filterByApp(this.eventsState.events, this.activeAppFilter);
+        },
+
+        /**
+         * Workloads filtered by the active app selection.
+         * @returns {Array<object>} Filtered workloads
+         */
+        filteredWorkloads() {
+            return filterByApp(this.eventsState.workloads, this.activeAppFilter);
         },
 
         /**
@@ -535,6 +710,10 @@ export default {
         range() {
             if (this.project) {
                 this.loadAllCharts();
+                if (this.hasApps) {
+                    this.loadStackedApp("cpu");
+                    this.loadStackedApp("mem");
+                }
             }
         },
     },
@@ -566,6 +745,28 @@ export default {
         },
 
         /**
+         * Update or clear the ?app filter in the route query while preserving other query keys.
+         * @param {number|"other"|null} nextApp Selected app id, "other", or null to clear
+         * @returns {void}
+         */
+        setAppFilter(nextApp) {
+            const nextQuery = { ...this.$route.query };
+            if (nextApp === null || nextApp === undefined) {
+                if (!Object.prototype.hasOwnProperty.call(nextQuery, "app")) {
+                    return;
+                }
+                delete nextQuery.app;
+            } else {
+                const value = nextApp === "other" ? "other" : String(nextApp);
+                if (nextQuery.app === value) {
+                    return;
+                }
+                nextQuery.app = value;
+            }
+            this.$router.replace({ query: nextQuery });
+        },
+
+        /**
          * Load server name, project details/events/workloads, and all four charts.
          * @param {object} options Load options
          * @param {boolean} options.silent Keep existing content visible while refreshing
@@ -581,6 +782,10 @@ export default {
             this.loadProjectEvents({ silent, isInitial: !silent }).then((ok) => {
                 if (ok) {
                     this.loadAllCharts({ silent });
+                    if (this.hasApps) {
+                        this.loadStackedApp("cpu", { silent });
+                        this.loadStackedApp("mem", { silent });
+                    }
                 }
             });
         },
@@ -626,6 +831,8 @@ export default {
                         return false;
                     }
                     this.project = res.project;
+                    this.eventsState.apps = Array.isArray(res.apps) ? res.apps : [];
+                    this.eventsState.other = res.other && typeof res.other === "object" ? res.other : null;
                     this.eventsState.events = Array.isArray(res.events) ? res.events : [];
                     this.eventsState.workloads = Array.isArray(res.workloads) ? res.workloads : [];
                     this.eventsState.error = "";
@@ -743,6 +950,59 @@ export default {
         },
 
         /**
+         * Fetch stacked per-app usage series for CPU or Memory.
+         * @param {"cpu"|"mem"} metric Metric name
+         * @param {object} options Load options
+         * @param {boolean} options.silent Keep existing data visible during refresh
+         * @returns {Promise<void>} Resolves when the request settles
+         */
+        loadStackedApp(metric, { silent = false } = {}) {
+            const target = metric === "mem" ? this.stackedAppMem : this.stackedAppCpu;
+            const reqId = ++target.reqId;
+            if (!silent) {
+                target.loading = true;
+                target.error = "";
+            }
+            return this.callServers("getServerStacked", this.serverId, {
+                range: this.range,
+                metric,
+                by: "app",
+                projectId: this.projectId,
+            })
+                .then((res) => {
+                    if (reqId !== target.reqId) {
+                        return;
+                    }
+                    const rawSeries = Array.isArray(res.series) ? res.series : [];
+                    target.series = rawSeries.map((entry, index) => ({
+                        scope: entry?.scope,
+                        name: entry?.name || "",
+                        iconUrl: null,
+                        color: entry?.scope === -2 || entry?.name === "Other"
+                            ? seriesColor(-1)
+                            : seriesColor(index),
+                        points: Array.isArray(entry?.points) ? entry.points : [],
+                    }));
+                    target.host = Array.isArray(res.host) ? res.host : [];
+                    target.capacity = res.capacity && typeof res.capacity === "object" ? res.capacity : null;
+                    target.error = "";
+                })
+                .catch((err) => {
+                    if (reqId !== target.reqId) {
+                        return;
+                    }
+                    if (!silent) {
+                        target.error = err?.message || this.$t("Failed to load chart data");
+                    }
+                })
+                .finally(() => {
+                    if (reqId === target.reqId) {
+                        target.loading = false;
+                    }
+                });
+        },
+
+        /**
          * Debounce background refreshes when serversChanged fires for this server.
          * @param {number|string} changedId Server id from push event
          * @returns {void}
@@ -833,27 +1093,51 @@ export default {
     gap: var(--space-2) var(--space-4);
 }
 
+.ui-sproj :deep(.ui-page-header__main) {
+    flex: 1 1 20rem;
+    min-width: min(20rem, 100%);
+}
+
+.ui-sproj :deep(.ui-page-header__meta) {
+    overflow: visible;
+}
+
 .ui-sproj__shares {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
     gap: var(--space-2) var(--space-5);
     margin-top: var(--space-1);
+    overflow: visible;
 }
 
 .ui-sproj__share-item {
     display: inline-flex;
+    flex: 0 0 auto;
     align-items: flex-start;
     gap: var(--space-2);
-    min-width: 0;
+    overflow: visible;
 }
 
 .ui-sproj__share-label {
+    flex-shrink: 0;
     font-size: var(--text-size-caption);
     font-weight: 500;
     line-height: 1.35;
     padding-top: 0.125rem;
     color: var(--text-tertiary);
+    white-space: nowrap;
+}
+
+.ui-sproj__share-item :deep(.ui-share-line) {
+    flex: 0 0 auto;
+    overflow: visible;
+}
+
+.ui-sproj__share-item :deep(.ui-share-line__primary),
+.ui-sproj__share-item :deep(.ui-share-line__secondary) {
+    flex-wrap: nowrap;
+    white-space: nowrap;
 }
 
 .ui-sproj__skeleton-head {
@@ -966,6 +1250,57 @@ export default {
     font-size: var(--text-size-section);
     font-weight: 600;
     color: var(--text-primary);
+}
+
+.ui-sproj__filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.ui-sproj__filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0.25rem 0.625rem;
+    border: 1px solid color-mix(in srgb, var(--color-accent-500) 40%, transparent);
+    border-radius: var(--radius-pill);
+    background-color: color-mix(in srgb, var(--color-accent-500) 12%, var(--surface-raised));
+    font-size: var(--text-size-caption);
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+.ui-sproj__filter-clear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.125rem;
+    height: 1.125rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
+}
+
+.ui-sproj__filter-clear:hover {
+    color: var(--text-primary);
+    background-color: var(--surface-hover);
+}
+
+.ui-sproj__filter-clear:focus-visible {
+    outline: 2px solid var(--color-accent-500);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ui-sproj__filter-clear {
+        transition: none;
+    }
 }
 
 @media (max-width: 900px) {

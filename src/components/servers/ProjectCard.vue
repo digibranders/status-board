@@ -103,15 +103,36 @@
                 <span>{{ $t("OOM (24h)") }}</span>
             </AppBadge>
         </div>
+
+        <div v-if="visibleApps.shown.length > 0" class="ui-project-card__apps">
+            <AppRow
+                v-for="app in visibleApps.shown"
+                :key="app.id"
+                :app="app"
+                :server-id="serverId"
+                :project-id="project.id"
+                compact
+            />
+            <router-link
+                v-if="visibleApps.more > 0"
+                :to="projectUrl"
+                class="ui-project-card__apps-more"
+                :aria-label="moreAppsAriaLabel"
+            >
+                {{ $t("serverMoreCount", { count: visibleApps.more }) }}
+            </router-link>
+        </div>
     </article>
 </template>
 
 <script>
+import AppRow from "./AppRow.vue";
 import ProjectIcon from "./ProjectIcon.vue";
 import ShareLine from "./ShareLine.vue";
 import Sparkline from "./Sparkline.vue";
 import StatusPill from "./StatusPill.vue";
 import {
+    appsToShow,
     formatBytes,
     formatPct,
     pctBarWidth,
@@ -120,7 +141,7 @@ import {
 
 export default {
     name: "ProjectCard",
-    components: { ProjectIcon, ShareLine, Sparkline, StatusPill },
+    components: { AppRow, ProjectIcon, ShareLine, Sparkline, StatusPill },
     props: {
         project: {
             type: Object,
@@ -318,6 +339,25 @@ export default {
         openProjectAriaLabel() {
             return this.$t("serverOpenProjectAria", { name: this.project.name || "" });
         },
+
+        /**
+         * Up to 4 compact app rows plus overflow count.
+         * @returns {{shown: Array<object>, more: number}} Sliced apps and overflow count
+         */
+        visibleApps() {
+            return appsToShow(this.project.apps, 4);
+        },
+
+        /**
+         * Accessible label for the "+N more" apps link.
+         * @returns {string} Localized aria-label
+         */
+        moreAppsAriaLabel() {
+            return this.$t("serverViewMoreAppsAria", {
+                count: this.visibleApps.more,
+                name: this.project.name || "",
+            });
+        },
     },
 };
 </script>
@@ -503,6 +543,35 @@ export default {
     gap: var(--space-2);
     padding-top: var(--space-2);
     border-top: 1px solid var(--border-subtle);
+}
+
+.ui-project-card__apps {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--border-subtle);
+}
+
+.ui-project-card__apps-more {
+    align-self: flex-start;
+    padding-top: 0.125rem;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-size-caption);
+    font-weight: 500;
+    color: var(--color-accent-400);
+    text-decoration: none;
+}
+
+.ui-project-card__apps-more:hover {
+    text-decoration: underline;
+}
+
+.ui-project-card__apps-more:focus-visible {
+    outline: 2px solid var(--color-accent-500);
+    outline-offset: 2px;
+    border-radius: var(--radius-control);
 }
 
 @media (prefers-reduced-motion: reduce) {

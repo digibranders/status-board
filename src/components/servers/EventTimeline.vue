@@ -47,7 +47,10 @@
                             <span class="ui-event-timeline__kind-label">{{ kindLabel(event.kind) }}</span>
                         </span>
 
-                        <span class="ui-event-timeline__detail">{{ event.detail || "" }}</span>
+                        <span class="ui-event-timeline__detail">
+                            <span v-if="eventAppName(event)" class="ui-event-timeline__app">{{ eventAppName(event) }}</span>
+                            <span>{{ event.detail || "" }}</span>
+                        </span>
 
                         <time
                             class="ui-event-timeline__time"
@@ -121,6 +124,10 @@ export default {
             type: [ String, Boolean ],
             default: false,
         },
+        appNames: {
+            type: Object,
+            default: null,
+        },
     },
     emits: [ "retry" ],
     computed: {
@@ -190,6 +197,23 @@ export default {
          */
         kindTone(kind) {
             return this.kindMeta(kind)?.tone || "neutral";
+        },
+
+        /**
+         * Look up the display name for an event's appId from the optional appNames map.
+         * @param {object} event Event item
+         * @returns {string} App name or empty string
+         */
+        eventAppName(event) {
+            const id = event?.appId;
+            if (id === null || id === undefined || !this.appNames || typeof this.appNames !== "object") {
+                return "";
+            }
+            if (!Object.prototype.hasOwnProperty.call(this.appNames, id)) {
+                return "";
+            }
+            const name = this.appNames[id];
+            return typeof name === "string" ? name : "";
         },
 
         /**
@@ -352,6 +376,13 @@ export default {
     min-width: 0;
     color: var(--text-secondary);
     overflow-wrap: anywhere;
+}
+
+.ui-event-timeline__app {
+    margin-right: var(--space-2);
+    font-size: var(--text-size-caption);
+    font-weight: 500;
+    color: var(--text-tertiary);
 }
 
 .ui-event-timeline__time {

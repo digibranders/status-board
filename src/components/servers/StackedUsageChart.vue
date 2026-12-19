@@ -223,6 +223,10 @@ export default {
             type: String,
             default: "",
         },
+        hostLabel: {
+            type: String,
+            default: "",
+        },
         loading: {
             type: Boolean,
             default: false,
@@ -260,7 +264,8 @@ export default {
                     ? entry.iconUrl.trim()
                     : null;
                 const isSpecial = name === "Other" || name === "Unassigned";
-                const showIcon = !isSpecial && (Boolean(iconUrl) || (Number.isFinite(scope) && scope > 0));
+                const isNegativeOrZeroScope = Number.isFinite(scope) && scope <= 0;
+                const showIcon = !isSpecial && !isNegativeOrZeroScope && (Boolean(iconUrl) || (Number.isFinite(scope) && scope > 0));
                 return {
                     key: `s-${index}-${name}`,
                     scope: Number.isFinite(scope) ? scope : null,
@@ -365,6 +370,14 @@ export default {
         },
 
         /**
+         * Label used for the unstacked total line in the legend and tooltip.
+         * @returns {string} Localized total line label
+         */
+        effectiveHostLabel() {
+            return this.hostLabel || this.$t("Host total");
+        },
+
+        /**
          * Items rendered in the custom HTML legend.
          * @returns {Array<{key: string, name: string, color: string, latestLabel: string, latestPct: string, isHost: boolean, iconUrl: string|null, showIcon: boolean}>} Legend items
          */
@@ -373,7 +386,7 @@ export default {
             if (this.hostSummary !== null) {
                 items.push({
                     key: HOST_KEY,
-                    name: this.$t("Host total"),
+                    name: this.effectiveHostLabel,
                     color: this.palette.hostLine,
                     latestLabel: this.formatValue(this.hostSummary.latest),
                     latestPct: this.formatServerPct(this.hostSummary.latest),
@@ -467,7 +480,7 @@ export default {
 
             if (this.hostSummary !== null && !this.isHidden(HOST_KEY)) {
                 seriesDatasets.push({
-                    label: this.$t("Host total"),
+                    label: this.effectiveHostLabel,
                     data: labels.map((ts) => (hostMap.has(ts) ? hostMap.get(ts) : null)),
                     borderColor: colors.hostLine,
                     backgroundColor: "transparent",

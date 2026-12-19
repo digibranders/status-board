@@ -318,15 +318,27 @@ export default {
         },
 
         /**
-         * Accessible label and title to open a project, including its status.
+         * Accessible label and title to open a project, including its status and apps needing attention.
          * @param {object} project Project chip data
          * @returns {string} Translated chip description
          */
         projectChipTitle(project) {
             const key = this.projectStatusKey(project.status);
+            const statusText = this.$t(PROJECT_STATUS[key].labelKey);
+            const count = Number.isFinite(project.appsNeedingAttention) ? project.appsNeedingAttention : 0;
+            if (count > 0) {
+                const attentionText = count === 1
+                    ? this.$t("serverAppsNeedingAttentionOne", { count })
+                    : this.$t("serverAppsNeedingAttention", { count });
+                return this.$t("serverOpenProjectAppsAttention", {
+                    name: project.name,
+                    status: statusText,
+                    attention: attentionText,
+                });
+            }
             return this.$t("serverOpenProject", {
                 name: project.name,
-                status: this.$t(PROJECT_STATUS[key].labelKey),
+                status: statusText,
             });
         },
     },
