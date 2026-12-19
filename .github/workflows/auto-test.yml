@@ -4,10 +4,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-server
   cancel-in-progress: true
 
+# Only pull requests into main, which is the development -> main release. Nothing runs for pushes to any branch,
+# so each release is checked once, on the merge result that main will get.
 on:
-  push:
-    branches: [main, development]
   pull_request:
+    branches: [main]
+  workflow_dispatch:
 permissions: {}
 
 jobs:

@@ -1,13 +1,9 @@
 name: validate
+# Only pull requests into main (the development -> main release). Nothing runs for pushes to any branch.
 on:
-  push:
-    branches:
-      - main
-      - development
   pull_request:
     branches:
       - main
-      - development
   workflow_dispatch:
 permissions: {}
 
