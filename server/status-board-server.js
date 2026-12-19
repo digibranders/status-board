@@ -131,6 +131,8 @@ class StatusBoardServer {
         StatusBoardServer.monitorTypeList["sftp"] = new SFTPMonitorType();
         StatusBoardServer.monitorTypeList["oracledb"] = new OracleDbMonitorType();
         StatusBoardServer.monitorTypeList["ntp"] = new NTPMonitorType();
+        StatusBoardServer.monitorTypeList["server-agent"] = new ServerAgentMonitorType();
+        StatusBoardServer.monitorTypeList["server-project"] = new ServerProjectMonitorType();
 
         // Allow all CORS origins (polling) in development
         let cors = undefined;
@@ -620,4 +622,6 @@ const { MysqlMonitorType } = require("./monitor-types/mysql");
 const { SFTPMonitorType } = require("./monitor-types/sftp");
 const { OracleDbMonitorType } = require("./monitor-types/oracledb");
 const { NTPMonitorType } = require("./monitor-types/ntp");
+const { ServerAgentMonitorType } = require("./monitor-types/server-agent");
+const { ServerProjectMonitorType } = require("./monitor-types/server-project");
 const Monitor = require("./model/monitor");

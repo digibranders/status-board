@@ -1,0 +1,47 @@
+[
+    {
+        "project": "Status Board",
+        "slug": "status-board",
+        "iconUrl": "https://cdn.oyechats.com/status-board/icons/status-board.png"
+    },
+    {
+        "project": "Fynix",
+        "slug": "fynix",
+        "iconUrl": "https://cdn.oyechats.com/status-board/icons/fynix.png"
+    },
+    {
+        "project": "Firstfold",
+        "slug": "firstfold",
+        "iconUrl": "https://cdn.oyechats.com/status-board/icons/firstfold.png"
+    },
+    {
+        "project": "Brandbasket",
+        "slug": "brandbasket",
+        "iconUrl": "https://cdn.oyechats.com/status-board/icons/brandbasket.png"
+    },
+    {
+        "project": "Alsonotify",
+        "slug": "alsonotify",
+        "iconUrl": "https://cdn.oyechats.com/status-board/icons/alsonotify.png"
+    },
+    {
+        "project": "Currycook",
+        "slug": "currycook",
+        "iconUrl": "https://cdn.oyechats.com/status-board/icons/currycook.png"
+    },
+    {
+        "project": "CleanStart portal",
+        "slug": "cleanstart-portal",
+        "iconUrl": "https://cdn.oyechats.com/status-board/icons/cleanstart-portal.png"
+    },
+    {
+        "project": "Social auto",
+        "slug": "social-publisher",
+        "iconUrl": "https://cdn.oyechats.com/status-board/icons/social-publisher.png"
+    },
+    {
+        "project": "OyeChats",
+        "slug": "oyechats",
+        "iconUrl": "https://cdn.oyechats.com/status-board/icons/oyechats.png"
+    }
+]

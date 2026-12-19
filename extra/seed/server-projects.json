@@ -1,0 +1,291 @@
+{
+    "servers": [
+        {
+            "name": "firstfold-vps",
+            "projects": [
+                {
+                    "name": "Fynix",
+                    "rules": [
+                        { "type": "unit", "pattern": "fynix-*" }
+                    ],
+                    "apps": [
+                        {
+                            "name": "Admin",
+                            "url": "https://console.fynix.digital",
+                            "rules": [{ "type": "unit", "pattern": "fynix-admin.service" }]
+                        },
+                        {
+                            "name": "App",
+                            "url": "https://app.fynix.digital",
+                            "rules": [{ "type": "unit", "pattern": "fynix-app.service" }]
+                        },
+                        {
+                            "name": "Api",
+                            "url": "https://api.fynix.digital",
+                            "rules": [{ "type": "unit", "pattern": "fynix-api.service" }]
+                        },
+                        {
+                            "name": "Cms",
+                            "url": "https://cms.fynix.digital",
+                            "rules": [{ "type": "unit", "pattern": "fynix-cms.service" }]
+                        },
+                        {
+                            "name": "Leads",
+                            "url": "https://leads.fynix.digital",
+                            "rules": [{ "type": "unit", "pattern": "fynix-leads.service" }]
+                        },
+                        {
+                            "name": "Sales",
+                            "url": "https://sales.fynix.digital",
+                            "rules": [{ "type": "unit", "pattern": "fynix-sales.service" }]
+                        }
+                    ]
+                },
+                {
+                    "name": "Firstfold",
+                    "rules": [
+                        { "type": "unit", "pattern": "firstfold-*" }
+                    ],
+                    "apps": [
+                        {
+                            "name": "Admin",
+                            "url": "https://admin.firstfold.io",
+                            "rules": [{ "type": "unit", "pattern": "firstfold-admin.service" }]
+                        },
+                        {
+                            "name": "App",
+                            "url": "https://app.firstfold.io",
+                            "rules": [
+                                { "type": "unit", "pattern": "firstfold-app.service" },
+                                { "type": "unit", "pattern": "firstfold-app2.service" }
+                            ]
+                        },
+                        {
+                            "name": "Website",
+                            "url": "https://www.firstfold.io",
+                            "rules": [{ "type": "unit", "pattern": "firstfold-website@*" }]
+                        },
+                        {
+                            "name": "Video",
+                            "url": "https://video.firstfold.io",
+                            "rules": [{ "type": "unit", "pattern": "livekit.service" }]
+                        }
+                    ]
+                },
+                {
+                    "name": "Brandbasket",
+                    "rules": [
+                        { "type": "unit", "pattern": "brandbasket-*" }
+                    ],
+                    "apps": [
+                        {
+                            "name": "Admin",
+                            "url": "https://console.brandbasket.in",
+                            "rules": [{ "type": "unit", "pattern": "brandbasket-admin.service" }]
+                        },
+                        {
+                            "name": "Customer",
+                            "url": "https://app.brandbasket.in",
+                            "rules": [{ "type": "unit", "pattern": "brandbasket-customer.service" }]
+                        },
+                        {
+                            "name": "Cms",
+                            "url": "https://cms.brandbasket.in",
+                            "rules": [{ "type": "unit", "pattern": "brandbasket-cms.service" }]
+                        }
+                    ]
+                },
+                {
+                    "name": "Alsonotify",
+                    "rules": [
+                        { "type": "unit", "pattern": "alsonotify.service" }
+                    ],
+                    "apps": []
+                },
+                {
+                    "name": "Currycook",
+                    "rules": [
+                        { "type": "unit", "pattern": "currycook.service" }
+                    ],
+                    "apps": []
+                },
+                {
+                    "name": "Shared databases",
+                    "rules": [
+                        { "type": "unit", "pattern": "postgresql@*" }
+                    ],
+                    "apps": [
+                        {
+                            "name": "Postgres 16",
+                            "url": null,
+                            "rules": [{ "type": "unit", "pattern": "postgresql@16-main.service" }]
+                        }
+                    ]
+                },
+                {
+                    "name": "System",
+                    "rules": [
+                        { "type": "unit", "pattern": "nginx.service" },
+                        { "type": "unit", "pattern": "ssh.service" },
+                        { "type": "unit", "pattern": "auditd.service" },
+                        { "type": "unit", "pattern": "clamav-*" },
+                        { "type": "unit", "pattern": "monarx-agent.service" }
+                    ],
+                    "apps": []
+                }
+            ]
+        },
+        {
+            "name": "oyechats-vps",
+            "projects": [
+                {
+                    "name": "OyeChats",
+                    "rules": [
+                        { "type": "unit", "pattern": "oyechats-*" }
+                    ],
+                    "apps": [
+                        {
+                            "name": "Api",
+                            "url": "https://api.oyechats.com",
+                            "rules": [{ "type": "unit", "pattern": "oyechats-api.service" }]
+                        },
+                        {
+                            "name": "Worker",
+                            "url": null,
+                            "rules": [{ "type": "unit", "pattern": "oyechats-worker.service" }]
+                        },
+                        {
+                            "name": "Realtime",
+                            "url": null,
+                            "rules": [{ "type": "unit", "pattern": "oyechats-ws.service" }]
+                        }
+                    ]
+                },
+                {
+                    "name": "iDraft",
+                    "rules": [
+                        { "type": "unit", "pattern": "idraft-*" }
+                    ],
+                    "apps": [
+                        {
+                            "name": "Api",
+                            "url": "https://app.checknext.io",
+                            "rules": [{ "type": "unit", "pattern": "idraft-api.service" }]
+                        },
+                        {
+                            "name": "Web",
+                            "url": "https://app.checknext.io",
+                            "rules": [{ "type": "unit", "pattern": "idraft-web.service" }]
+                        },
+                        {
+                            "name": "Worker",
+                            "url": null,
+                            "rules": [{ "type": "unit", "pattern": "idraft-worker.service" }]
+                        },
+                        {
+                            "name": "Cache",
+                            "url": null,
+                            "rules": [{ "type": "unit", "pattern": "redis-server@idraft.service" }]
+                        }
+                    ]
+                },
+                {
+                    "name": "Social auto",
+                    "rules": [
+                        { "type": "unit", "pattern": "social-*" }
+                    ],
+                    "apps": [
+                        {
+                            "name": "Dashboard",
+                            "url": "https://social.digibranders.com",
+                            "rules": [{ "type": "unit", "pattern": "social-dashboard.service" }]
+                        },
+                        {
+                            "name": "Jobs",
+                            "url": null,
+                            "rules": [{ "type": "unit", "pattern": "social-jobs.service" }]
+                        },
+                        {
+                            "name": "Publisher",
+                            "url": null,
+                            "rules": [{ "type": "unit", "pattern": "social-publisher.service" }]
+                        },
+                        {
+                            "name": "Review",
+                            "url": null,
+                            "rules": [{ "type": "unit", "pattern": "social-review.service" }]
+                        }
+                    ]
+                },
+                {
+                    "name": "GSC MCP",
+                    "rules": [
+                        { "type": "unit", "pattern": "gsc-mcp.service" }
+                    ],
+                    "apps": []
+                },
+                {
+                    "name": "CleanStart portal",
+                    "rules": [
+                        { "type": "compose", "pattern": "cleanstart" }
+                    ],
+                    "apps": [
+                        {
+                            "name": "Portal",
+                            "url": "https://partners.cleanstart.com",
+                            "rules": [{ "type": "container", "pattern": "cleanstart-portal-*" }]
+                        },
+                        {
+                            "name": "Postgres",
+                            "url": null,
+                            "rules": [{ "type": "container", "pattern": "cleanstart-postgres-*" }]
+                        }
+                    ]
+                },
+                {
+                    "name": "Status Board",
+                    "rules": [
+                        { "type": "compose", "pattern": "status-board" }
+                    ],
+                    "apps": []
+                },
+                {
+                    "name": "Shared databases",
+                    "rules": [
+                        { "type": "unit", "pattern": "postgresql@*" },
+                        { "type": "unit", "pattern": "redis-server.service" }
+                    ],
+                    "apps": [
+                        {
+                            "name": "Postgres 16",
+                            "url": null,
+                            "rules": [{ "type": "unit", "pattern": "postgresql@16-main.service" }]
+                        },
+                        {
+                            "name": "Postgres 18",
+                            "url": null,
+                            "rules": [{ "type": "unit", "pattern": "postgresql@18-main.service" }]
+                        },
+                        {
+                            "name": "Redis",
+                            "url": null,
+                            "rules": [{ "type": "unit", "pattern": "redis-server.service" }]
+                        }
+                    ]
+                },
+                {
+                    "name": "System",
+                    "rules": [
+                        { "type": "unit", "pattern": "nginx.service" },
+                        { "type": "unit", "pattern": "ssh.service" },
+                        { "type": "unit", "pattern": "auditd.service" },
+                        { "type": "unit", "pattern": "monarx-agent.service" },
+                        { "type": "unit", "pattern": "containerd.service" },
+                        { "type": "unit", "pattern": "docker.service" }
+                    ],
+                    "apps": []
+                }
+            ]
+        }
+    ]
+}
