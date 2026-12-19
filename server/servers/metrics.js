@@ -4,6 +4,7 @@ const { assign, matchRule, suggest, validateRules, workloadKey } = require("./ma
 const { deriveProjectStatus } = require("./status");
 const { isServerSilent, parseSqlDateTime } = require("./time");
 const { LATEST_AGENT_VERSION } = require("./agent-version");
+const { iconConfig } = require("./icon");
 
 const RANGES = {
     "1h": 3600,
@@ -253,6 +254,7 @@ async function getFleet(userId, nowSec = Math.floor(Date.now() / 1000)) {
             projChips.push({
                 id: p.id,
                 name: p.name,
+                iconUrl: p.icon_url ?? null,
                 status: derived.status,
                 reason: derived.reason,
             });
@@ -389,8 +391,9 @@ async function getStacked(userId, serverId, { range = "24h", metric = "cpu" } = 
     const resolution = pickResolution(range);
     const cutoff = nowSec - RANGES[range];
 
-    const projectRows = await R.knex("server_project").where({ server_id: server.id }).select("id", "name");
+    const projectRows = await R.knex("server_project").where({ server_id: server.id }).select("id", "name", "icon_url");
     const nameById = new Map(projectRows.map((p) => [p.id, p.name]));
+    const iconById = new Map(projectRows.map((p) => [p.id, p.icon_url ?? null]));
 
     const rows = await R.knex("server_metric")
         .where({ server_id: server.id, res: resolution })
@@ -441,6 +444,7 @@ async function getStacked(userId, serverId, { range = "24h", metric = "cpu" } = 
     const series = top7.map((entry) => ({
         scope: entry.scope,
         name: entry.name,
+        iconUrl: iconById.get(entry.scope) ?? null,
         points: timestamps.map((ts) => ({ ts, value: entry.pointsMap.get(ts) ?? 0 })),
     }));
 
@@ -448,6 +452,7 @@ async function getStacked(userId, serverId, { range = "24h", metric = "cpu" } = 
         series.push({
             scope: -2,
             name: "Other",
+            iconUrl: null,
             points: timestamps.map((ts) => {
                 let value = 0;
                 for (const entry of rest) {
@@ -462,6 +467,7 @@ async function getStacked(userId, serverId, { range = "24h", metric = "cpu" } = 
     series.push({
         scope: -1,
         name: "Unassigned",
+        iconUrl: null,
         points: timestamps.map((ts) => ({ ts, value: unassignedMap.get(ts) ?? 0 })),
     });
 
@@ -537,6 +543,7 @@ async function getServerProjects(userId, serverId, nowSec = Math.floor(Date.now(
         projectSummaries.push({
             id: p.id,
             name: p.name,
+            iconUrl: p.icon_url ?? null,
             priority: Number(p.priority ?? 0),
             status: derived.status,
             reason: derived.reason,
@@ -558,6 +565,7 @@ async function getServerProjects(userId, serverId, nowSec = Math.floor(Date.now(
 
     return {
         projects: projectSummaries,
+        iconBaseUrl: iconConfig().baseUrl,
         unassigned: {
             cpu: Number(unassignedLatest?.cpu ?? 0),
             mem: Number(unassignedLatest?.mem ?? 0),
@@ -637,6 +645,7 @@ async function getServerProjectEvents(userId, serverId, projectId, nowSec = Math
         project: {
             id: project.id,
             name: project.name,
+            iconUrl: project.icon_url ?? null,
             status: derived.status,
             reason: derived.reason,
             since,

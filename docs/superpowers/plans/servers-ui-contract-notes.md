@@ -9,7 +9,7 @@ The UI is built against these shapes. Task 17 of the phase 1 plan names the even
 servers: [{ id, name, status, lastSeen, agentVersion,
             cpuPercent, memPercent, diskPercent,        // 0 to 100, null when never reported
             cpuSpark: number[48], memSpark: number[48], // last 24h, percent
-            projects: [{ id, name, status, reason }] }]
+            projects: [{ id, name, iconUrl, status, reason }] }]
 totals:  { online, total, projectsDown, hottest: { serverId, serverName, projectId, projectName, cpuPercent } | null }
 ```
 
@@ -28,23 +28,24 @@ points: [{ ts, cpu, mem, memTotal, ioRead, ioWrite, netRx, netTx, load1, diskUse
 
 `getServerStacked(serverId, { range, metric })` (metric `cpu` or `mem`) replies:
 ```
-resolution, series: [{ scope, name, points: [{ ts, value }] }], host: [{ ts, value }]
+resolution, series: [{ scope, name, iconUrl, points: [{ ts, value }] }], host: [{ ts, value }]
 ```
-`name` is `Other` for the folded series and `Unassigned` for scope -1. Values are millicores or bytes.
+`name` is `Other` for the folded series and `Unassigned` for scope -1 (`iconUrl` is null for both). Values are millicores or bytes.
 
 `getServerProjects(serverId)` replies:
 ```
-projects: [{ id, name, priority, status, reason, rules, monitorId, errorProjectId, errorProjectName,
+projects: [{ id, name, iconUrl, priority, status, reason, rules, monitorId, errorProjectId, errorProjectName,
              cpu, mem,                // latest millicores and bytes
              spark: number[48],       // last 24h cpu millicores
              restarts24h, oom24h }]
+iconBaseUrl,
 unassigned: { cpu, mem, spark: number[48], workloadCount }
 hostCpu, hostCpuCount                 // latest host millicores and cpu count, for share bars
 ```
 
 `getServerProjectEvents(serverId, projectId)` replies:
 ```
-project: { id, name, status, reason, since, monitorId, errorProjectId, errorProjectName, rules }
+project: { id, name, iconUrl, status, reason, since, monitorId, errorProjectId, errorProjectName, rules }
 events: [{ id, ts, kind, detail }]    // kind: restart, oom, status, agent_up, agent_down; newest first
 workloads: [{ key, kind, name, user, state, cpu, mem, required }]   // required false once retired
 ```
@@ -57,7 +58,7 @@ workloads: [{ key, kind, name, user, state, cpu, mem, required }]   // required 
 
 `addServer({ name })` replies `server: { id, name }` and `token` (shown once).
 `renameServer(serverId, name)`, `deleteServer(serverId)`, `rotateServerToken(serverId)` (replies `token`).
-`saveServerProject(serverId, { id?, name, rules, errorProjectId? })` replies `project: { id }`.
+`saveServerProject(serverId, { id?, name, rules, errorProjectId?, iconUrl? })` replies `project: { id }`.
 `deleteServerProject(serverId, projectId)`, `reorderServerProjects(serverId, ids)`, `retireServerWorkload(serverId, key)`.
 
 Push: `serversChanged` with the server id.

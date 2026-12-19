@@ -2,6 +2,7 @@ const { R } = require("redbean-node");
 const Monitor = require("../model/monitor");
 const { requireServer } = require("./servers");
 const { validateRules } = require("./matching");
+const { validateIconUrl } = require("./icon");
 
 /**
  * Parse JSON rules column safely.
@@ -48,6 +49,7 @@ function publicProject(row) {
         priority: Number(row.priority ?? 0),
         monitorId: row.monitor_id ?? null,
         errorProjectId: row.error_project_id ?? null,
+        iconUrl: row.icon_url ?? null,
         createdDate: row.created_date ?? null,
     };
 }
@@ -124,6 +126,7 @@ async function createProject(userId, serverId, input, hooks = {}) {
     const name = normalizeProjectName(input?.name);
     const rules = validateRules(input?.rules);
     const errorProjectId = await validateErrorProjectId(userId, input?.errorProjectId);
+    const iconUrl = validateIconUrl(input?.iconUrl);
 
     const maxRow = await R.knex("server_project").where({ server_id: server.id }).max({ maxP: "priority" }).first();
     const priority = Number(maxRow?.maxP ?? 0) + 1;
@@ -139,6 +142,7 @@ async function createProject(userId, serverId, input, hooks = {}) {
             priority,
             monitor_id: monitorId,
             error_project_id: errorProjectId,
+            icon_url: iconUrl,
         });
     } catch (err) {
         await R.knex("monitor").where({ id: monitorId }).del();
@@ -176,6 +180,9 @@ async function saveProject(userId, serverId, input, hooks = {}) {
     const name = normalizeProjectName(input.name);
     const rules = validateRules(input.rules);
     const errorProjectId = await validateErrorProjectId(userId, input.errorProjectId);
+    const iconUrl = input.iconUrl === undefined
+        ? (existing.icon_url ?? null)
+        : validateIconUrl(input.iconUrl);
 
     await R.knex("server_project")
         .where({ id: existing.id, server_id: server.id })
@@ -183,6 +190,7 @@ async function saveProject(userId, serverId, input, hooks = {}) {
             name,
             rules: JSON.stringify(rules),
             error_project_id: errorProjectId,
+            icon_url: iconUrl,
         });
 
     if (existing.monitor_id) {
