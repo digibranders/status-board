@@ -258,7 +258,7 @@
                 <RulesEditor
                     v-model="editorOpen"
                     :server-id="serverId"
-                    :project="project"
+                    :project="editorProject"
                     @saved="onRulesSaved"
                 />
 
@@ -467,6 +467,20 @@ export default {
          */
         hasApps() {
             return Array.isArray(this.eventsState.apps) && this.eventsState.apps.length > 0;
+        },
+
+        /**
+         * Project object augmented with its current apps list for RulesEditor.
+         * @returns {object|null} Project with apps array, or null when unloaded
+         */
+        editorProject() {
+            if (!this.project) {
+                return null;
+            }
+            return {
+                ...this.project,
+                apps: this.eventsState.apps,
+            };
         },
 
         /**

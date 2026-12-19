@@ -686,3 +686,109 @@ export function appsToShow(apps, max = 4) {
         more: Math.max(0, apps.length - limit),
     };
 }
+
+const MAX_APP_NAME_LEN = 100;
+const MAX_APP_URL_LEN = 200;
+
+/**
+ * Validate an app entry in the rules editor (trimmed name 1 to 100 chars and valid rules).
+ * @param {{name?: unknown, rules?: unknown}|null|undefined} app Candidate app object
+ * @returns {boolean} True when the app name and rules are valid
+ */
+export function appRulesValid(app) {
+    if (!app || typeof app !== "object" || typeof app.name !== "string") {
+        return false;
+    }
+    const trimmed = app.name.trim();
+    if (trimmed.length < 1 || trimmed.length > MAX_APP_NAME_LEN) {
+        return false;
+    }
+    return rulesValid(app.rules);
+}
+
+/**
+ * Check whether a project form can be saved.
+ * Name is required; project rules may be empty only when apps has at least one valid app.
+ * @param {{name?: unknown, rules?: unknown, apps?: unknown}|null|undefined} project Candidate project fields
+ * @returns {boolean} True when the project can be saved
+ */
+export function canSaveProject(project) {
+    if (!project || typeof project !== "object" || typeof project.name !== "string") {
+        return false;
+    }
+    if (project.name.trim() === "") {
+        return false;
+    }
+    const appList = Array.isArray(project.apps) ? project.apps : [];
+    if (appList.length >= 1) {
+        if (!appList.every((app) => appRulesValid(app))) {
+            return false;
+        }
+        if (!Array.isArray(project.rules) || project.rules.length === 0) {
+            return true;
+        }
+        return rulesValid(project.rules);
+    }
+    return rulesValid(project.rules);
+}
+
+/**
+ * Validate an optional app address for early client feedback.
+ * Empty values are allowed; non-empty values must be https URLs up to 200 chars without credentials.
+ * @param {unknown} value Candidate URL value
+ * @returns {boolean} True when valid or empty
+ */
+export function looksLikeAppUrl(value) {
+    if (value === null || value === undefined) {
+        return true;
+    }
+    if (typeof value !== "string") {
+        return false;
+    }
+    const trimmed = value.trim();
+    if (!trimmed) {
+        return true;
+    }
+    if (trimmed.length > MAX_APP_URL_LEN) {
+        return false;
+    }
+    let parsed;
+    try {
+        parsed = new URL(trimmed);
+    } catch {
+        return false;
+    }
+    if (parsed.protocol !== "https:") {
+        return false;
+    }
+    if (parsed.username !== "" || parsed.password !== "") {
+        return false;
+    }
+    return true;
+}
+
+/**
+ * Return a new array with the item at index shifted by delta (clamped to bounds).
+ * Never mutates the input array.
+ * @param {Array<T>} list Source list
+ * @param {number} index Current index
+ * @param {number} delta Position offset
+ * @returns {Array<T>} New reordered array
+ * @template T
+ */
+export function moveItem(list, index, delta) {
+    if (!Array.isArray(list)) {
+        return [];
+    }
+    const next = list.slice();
+    if (next.length === 0 || !Number.isInteger(index) || index < 0 || index >= next.length) {
+        return next;
+    }
+    const targetIndex = Math.max(0, Math.min(next.length - 1, index + delta));
+    if (targetIndex === index) {
+        return next;
+    }
+    const [ moved ] = next.splice(index, 1);
+    next.splice(targetIndex, 0, moved);
+    return next;
+}

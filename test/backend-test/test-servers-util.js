@@ -31,6 +31,10 @@ const {
     filterByApp,
     appName,
     appsToShow,
+    appRulesValid,
+    canSaveProject,
+    looksLikeAppUrl,
+    moveItem,
 } = require("../../src/util-servers");
 
 describe("servers utilities", () => {
@@ -526,5 +530,80 @@ describe("servers utilities", () => {
 
         assert.deepStrictEqual(appsToShow(null), { shown: [], more: 0 });
         assert.deepStrictEqual(appsToShow([]), { shown: [], more: 0 });
+    });
+
+    test("appRulesValid checks trimmed name length 1 to 100 and rulesValid", () => {
+        const validRule = [ { type: "unit", pattern: "fynix-api.service" } ];
+        assert.strictEqual(appRulesValid({ name: "Api", rules: validRule }), true);
+        assert.strictEqual(appRulesValid({ name: "  Api  ", rules: validRule }), true);
+        assert.strictEqual(appRulesValid({ name: "a".repeat(100), rules: validRule }), true);
+        assert.strictEqual(appRulesValid({ name: "a".repeat(101), rules: validRule }), false);
+        assert.strictEqual(appRulesValid({ name: "   ", rules: validRule }), false);
+        assert.strictEqual(appRulesValid({ name: "", rules: validRule }), false);
+        assert.strictEqual(appRulesValid({ name: "Api", rules: [] }), false);
+        assert.strictEqual(appRulesValid({ name: "Api", rules: [ { type: "unit", pattern: " " } ] }), false);
+        assert.strictEqual(appRulesValid(null), false);
+    });
+
+    test("canSaveProject requires name and allows empty rules only when all apps are valid", () => {
+        const validRule = [ { type: "unit", pattern: "fynix-*" } ];
+        const validApp = { name: "Api", rules: [ { type: "unit", pattern: "fynix-api.service" } ] };
+        const invalidApp = { name: " ", rules: [ { type: "unit", pattern: "fynix-api.service" } ] };
+
+        assert.strictEqual(canSaveProject({ name: "", rules: validRule, apps: [] }), false);
+        assert.strictEqual(canSaveProject({ name: "   ", rules: validRule, apps: [] }), false);
+        assert.strictEqual(canSaveProject({ name: "Fynix", rules: [], apps: [] }), false);
+        assert.strictEqual(canSaveProject({ name: "Fynix", rules: validRule, apps: [] }), true);
+        assert.strictEqual(canSaveProject({ name: "Fynix", rules: validRule }), true);
+        assert.strictEqual(canSaveProject({ name: "Fynix", rules: [], apps: [ validApp ] }), true);
+        assert.strictEqual(canSaveProject({ name: "Fynix", rules: validRule, apps: [ validApp ] }), true);
+        assert.strictEqual(canSaveProject({ name: "Fynix", rules: [ { type: "unit", pattern: "" } ], apps: [ validApp ] }), false);
+        assert.strictEqual(canSaveProject({ name: "Fynix", rules: [], apps: [ invalidApp ] }), false);
+        assert.strictEqual(canSaveProject({ name: "Fynix", rules: validRule, apps: [ validApp, invalidApp ] }), false);
+    });
+
+    test("looksLikeAppUrl allows empty and https without credentials up to 200 chars", () => {
+        assert.strictEqual(looksLikeAppUrl(""), true);
+        assert.strictEqual(looksLikeAppUrl("   "), true);
+        assert.strictEqual(looksLikeAppUrl(null), true);
+        assert.strictEqual(looksLikeAppUrl(undefined), true);
+        assert.strictEqual(looksLikeAppUrl("https://api.fynix.digital"), true);
+        assert.strictEqual(looksLikeAppUrl("https://example.com/@profile/app"), true);
+        assert.strictEqual(looksLikeAppUrl("http://api.fynix.digital"), false);
+        assert.strictEqual(looksLikeAppUrl("javascript:alert(1)"), false);
+        assert.strictEqual(looksLikeAppUrl("https://user:pass@example.com"), false);
+        assert.strictEqual(looksLikeAppUrl("https://user@example.com"), false);
+        assert.strictEqual(looksLikeAppUrl("https://:pass@example.com"), false);
+        assert.strictEqual(looksLikeAppUrl("not a url"), false);
+        assert.strictEqual(looksLikeAppUrl(123), false);
+        const exact200 = `https://example.com/${"a".repeat(200 - "https://example.com/".length)}`;
+        assert.strictEqual(exact200.length, 200);
+        assert.strictEqual(looksLikeAppUrl(exact200), true);
+        assert.strictEqual(looksLikeAppUrl(`${exact200}b`), false);
+    });
+
+    test("moveItem returns a new clamped array without mutating the input", () => {
+        const input = [ "a", "b", "c" ];
+        const movedDown = moveItem(input, 0, 1);
+        assert.deepStrictEqual(movedDown, [ "b", "a", "c" ]);
+        assert.notStrictEqual(movedDown, input);
+        assert.deepStrictEqual(input, [ "a", "b", "c" ]);
+
+        const movedUp = moveItem(input, 2, -1);
+        assert.deepStrictEqual(movedUp, [ "a", "c", "b" ]);
+        assert.notStrictEqual(movedUp, input);
+
+        const clampedStart = moveItem(input, 0, -1);
+        assert.deepStrictEqual(clampedStart, [ "a", "b", "c" ]);
+        assert.notStrictEqual(clampedStart, input);
+
+        const clampedEnd = moveItem(input, 2, 5);
+        assert.deepStrictEqual(clampedEnd, [ "a", "b", "c" ]);
+        assert.notStrictEqual(clampedEnd, input);
+
+        const movedFar = moveItem(input, 0, 10);
+        assert.deepStrictEqual(movedFar, [ "b", "c", "a" ]);
+        assert.deepStrictEqual(moveItem(input, 2, -10), [ "c", "a", "b" ]);
+        assert.deepStrictEqual(moveItem(null, 0, 1), []);
     });
 });
