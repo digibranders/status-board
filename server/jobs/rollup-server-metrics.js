@@ -51,7 +51,18 @@ async function rollupResolution(trx, fromRes, toRes, bucketSec, startTs, cutoffT
         FROM server_metric
         WHERE res = ? AND ts >= ? AND ts < ?
         GROUP BY server_id, scope, ts - (ts % ?)
-        ON CONFLICT(server_id, scope, res, ts) DO NOTHING`,
+        ON CONFLICT(server_id, scope, res, ts) DO UPDATE SET
+            cpu = excluded.cpu,
+            mem = excluded.mem,
+            io_read = excluded.io_read,
+            io_write = excluded.io_write,
+            net_rx = excluded.net_rx,
+            net_tx = excluded.net_tx,
+            load1 = excluded.load1,
+            mem_total = excluded.mem_total,
+            swap_used = excluded.swap_used,
+            disk_used = excluded.disk_used,
+            disk_total = excluded.disk_total`,
         [toRes, bucketSec, fromRes, startTs, cutoffTs, bucketSec]
     );
 

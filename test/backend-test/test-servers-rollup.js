@@ -203,4 +203,55 @@ describe("server metric rollups", () => {
         assert.strictEqual(second.rolled1h, 0);
         assert.strictEqual(second.deleted, 0);
     });
+
+    test("recomputes an already rolled bucket when a late raw sample arrives within lookback", async () => {
+        await R.knex("server_metric").where({ server_id: serverId }).del();
+        const nowMs = (base + 3600) * 1000;
+        await R.knex("server_metric").insert({
+            server_id: serverId,
+            scope: 0,
+            res: 0,
+            ts: base,
+            cpu: 100,
+            mem: 1000,
+            io_read: 10,
+            io_write: 20,
+            net_rx: null,
+            net_tx: null,
+            load1: 0.2,
+        });
+
+        await rollupServerMetrics(nowMs);
+        let rolled = await R.knex("server_metric")
+            .where({ server_id: serverId, scope: 0, res: 1, ts: base })
+            .first();
+        assert.strictEqual(rolled.cpu, 100);
+        assert.strictEqual(rolled.mem, 1000);
+        assert.strictEqual(rolled.net_rx, null);
+
+        // A late raw sample arrives inside the same 5-minute bucket [base, base + 300)
+        await R.knex("server_metric").insert({
+            server_id: serverId,
+            scope: 0,
+            res: 0,
+            ts: base + 120,
+            cpu: 300,
+            mem: 3000,
+            io_read: 30,
+            io_write: 40,
+            net_rx: 500,
+            net_tx: 600,
+            load1: 0.6,
+        });
+
+        await rollupServerMetrics(nowMs);
+        rolled = await R.knex("server_metric")
+            .where({ server_id: serverId, scope: 0, res: 1, ts: base })
+            .first();
+        assert.strictEqual(rolled.cpu, 200);
+        assert.strictEqual(rolled.mem, 2000);
+        assert.strictEqual(rolled.net_rx, 500);
+        assert.strictEqual(rolled.net_tx, 600);
+        assert.ok(Math.abs(rolled.load1 - 0.4) < 1e-6);
+    });
 });
