@@ -228,7 +228,7 @@ export function serverTone(percent) {
  * Servers down come first, then projects down, then projects degraded.
  * Projects belonging to a server that is itself down are omitted.
  * @param {{servers?: Array<object>, totals?: object}|null|undefined} fleet Fleet reply from getFleet
- * @returns {Array<{type: "server"|"project", severity: "down"|"degraded", serverId: number|string, serverName: string, projectId?: number|string, projectName?: string, reason?: string}>} Ordered attention items
+ * @returns {Array<{type: "server"|"project", severity: "down"|"degraded", serverId: number|string, serverName: string, projectId?: number|string, projectName?: string, iconUrl?: string, reason?: string}>} Ordered attention items
  */
 export function fleetAttention(fleet) {
     const servers = Array.isArray(fleet?.servers) ? fleet.servers : [];
@@ -269,6 +269,9 @@ export function fleetAttention(fleet) {
             };
             if (project.reason) {
                 item.reason = project.reason;
+            }
+            if (project.iconUrl) {
+                item.iconUrl = project.iconUrl;
             }
             if (project.status === "down") {
                 projectsDown.push(item);

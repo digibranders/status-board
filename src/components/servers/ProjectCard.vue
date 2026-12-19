@@ -2,9 +2,33 @@
     <article class="ui-project-card">
         <header class="ui-project-card__header">
             <router-link :to="projectUrl" class="ui-project-card__name">
-                {{ project.name }}
+                <ProjectIcon
+                    :url="project.iconUrl || null"
+                    :name="project.name"
+                    size="md"
+                />
+                <span class="ui-project-card__name-text">{{ project.name }}</span>
             </router-link>
-            <StatusPill :status="project.status || 'unknown'" />
+            <div class="ui-project-card__header-actions">
+                <StatusPill :status="project.status || 'unknown'" />
+                <AppButton
+                    variant="secondary"
+                    size="sm"
+                    icon-only
+                    :to="projectUrl"
+                    :aria-label="openProjectAriaLabel"
+                    :title="$t('serverOpenProjectLabel')"
+                    class="ui-project-card__open-btn"
+                >
+                    <template #icon>
+                        <font-awesome-icon
+                            class="ui-project-card__open-chevron"
+                            icon="chevron-right"
+                            aria-hidden="true"
+                        />
+                    </template>
+                </AppButton>
+            </div>
         </header>
 
         <p v-if="showReason" class="ui-project-card__reason">
@@ -64,27 +88,11 @@
                 <span>{{ $t("OOM (24h)") }}</span>
             </AppBadge>
         </div>
-
-        <footer class="ui-project-card__footer">
-            <AppButton
-                variant="secondary"
-                size="sm"
-                :to="projectUrl"
-                :aria-label="openProjectAriaLabel"
-                class="ui-project-card__footer-btn"
-            >
-                <span>{{ $t("serverOpenProjectLabel") }}</span>
-                <font-awesome-icon
-                    class="ui-project-card__footer-chevron"
-                    icon="chevron-right"
-                    aria-hidden="true"
-                />
-            </AppButton>
-        </footer>
     </article>
 </template>
 
 <script>
+import ProjectIcon from "./ProjectIcon.vue";
 import Sparkline from "./Sparkline.vue";
 import StatusPill from "./StatusPill.vue";
 import {
@@ -96,7 +104,7 @@ import {
 
 export default {
     name: "ProjectCard",
-    components: { Sparkline, StatusPill },
+    components: { ProjectIcon, Sparkline, StatusPill },
     props: {
         project: {
             type: Object,
@@ -248,18 +256,51 @@ export default {
 
 .ui-project-card__header {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
-    gap: var(--space-3);
+    gap: var(--space-2);
+}
+
+.ui-project-card__header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    flex-shrink: 0;
+}
+
+.ui-project-card__open-btn {
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+}
+
+.ui-project-card__open-chevron {
+    flex-shrink: 0;
+    font-size: 0.65rem;
+    color: var(--text-tertiary);
+    transition: color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+
+.ui-project-card__open-btn:hover .ui-project-card__open-chevron,
+.ui-project-card__open-btn:focus-visible .ui-project-card__open-chevron {
+    color: var(--color-accent-400);
+    transform: translateX(1px);
 }
 
 .ui-project-card__name {
-    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
     font-size: var(--text-size-section);
     font-weight: 600;
     line-height: 1.3;
     color: var(--text-primary);
     text-decoration: none;
+}
+
+.ui-project-card__name-text {
+    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -373,52 +414,14 @@ export default {
     border-top: 1px solid var(--border-subtle);
 }
 
-.ui-project-card__footer {
-    display: flex;
-    align-items: center;
-    margin-top: auto;
-    padding-top: var(--space-2);
-    border-top: 1px solid var(--border-subtle);
-}
-
-.ui-project-card__footer-btn {
-    justify-content: center;
-}
-
-.ui-project-card__footer-btn :deep(.ui-btn__label) {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2);
-}
-
-.ui-project-card__footer-chevron {
-    flex-shrink: 0;
-    font-size: 0.7rem;
-    color: var(--text-tertiary);
-    transition: color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
-}
-
-.ui-project-card__footer-btn:hover .ui-project-card__footer-chevron,
-.ui-project-card__footer-btn:focus-visible .ui-project-card__footer-chevron {
-    color: var(--color-accent-400);
-    transform: translateX(2px);
-}
-
-@media (max-width: 480px) {
-    .ui-project-card__footer-btn {
-        width: 100%;
-    }
-}
-
 @media (prefers-reduced-motion: reduce) {
     .ui-project-card__fill,
-    .ui-project-card__footer-chevron {
+    .ui-project-card__open-chevron {
         transition: none;
     }
 
-    .ui-project-card__footer-btn:hover .ui-project-card__footer-chevron,
-    .ui-project-card__footer-btn:focus-visible .ui-project-card__footer-chevron {
+    .ui-project-card__open-btn:hover .ui-project-card__open-chevron,
+    .ui-project-card__open-btn:focus-visible .ui-project-card__open-chevron {
         transform: none;
     }
 }

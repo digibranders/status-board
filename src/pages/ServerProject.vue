@@ -31,6 +31,14 @@
 
             <template v-else-if="project">
                 <PageHeader :title="project.name">
+                    <template #leading>
+                        <ProjectIcon
+                            :url="project.iconUrl || null"
+                            :name="project.name"
+                            size="lg"
+                        />
+                    </template>
+
                     <template #breadcrumb>
                         <router-link to="/servers">{{ $t("Servers") }}</router-link>
                         <span aria-hidden="true">/</span>
@@ -201,6 +209,7 @@
 
 <script>
 import EventTimeline from "../components/servers/EventTimeline.vue";
+import ProjectIcon from "../components/servers/ProjectIcon.vue";
 import RangePicker from "../components/servers/RangePicker.vue";
 import RulesEditor from "../components/servers/RulesEditor.vue";
 import StatusPill from "../components/servers/StatusPill.vue";
@@ -253,6 +262,7 @@ export default {
     name: "ServerProject",
     components: {
         EventTimeline,
+        ProjectIcon,
         RangePicker,
         RulesEditor,
         StatusPill,

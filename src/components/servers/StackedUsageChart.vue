@@ -48,6 +48,13 @@
                             :style="{ backgroundColor: item.color }"
                             aria-hidden="true"
                         />
+                        <ProjectIcon
+                            v-if="item.showIcon"
+                            :url="item.iconUrl"
+                            :name="item.name"
+                            :color="item.color"
+                            size="sm"
+                        />
                         <span class="ui-stacked-chart__legend-name">{{ item.name }}</span>
                         <span class="ui-stacked-chart__legend-value">{{ item.latestLabel }}</span>
                     </button>
@@ -86,6 +93,7 @@ import {
 } from "chart.js";
 import "chartjs-adapter-dayjs-4";
 import { Line } from "vue-chartjs";
+import ProjectIcon from "./ProjectIcon.vue";
 import { formatBytes, summarise, toChartData } from "../../util-servers";
 
 Chart.register(
@@ -183,7 +191,7 @@ function formatLocalTime(ms) {
 
 export default {
     name: "StackedUsageChart",
-    components: { Line },
+    components: { Line, ProjectIcon },
     props: {
         title: {
             type: String,
@@ -225,26 +233,38 @@ export default {
     computed: {
         /**
          * Series list with timestamps converted to milliseconds and colors resolved.
-         * @returns {Array<{key: string, name: string, color: string, points: Array<{ts: number, value: number|null}>}>} Normalized series
+         * @returns {Array<{key: string, scope: number|null, name: string, color: string, iconUrl: string|null, showIcon: boolean, points: Array<{ts: number, value: number|null}>}>} Normalized series
          */
         normalizedSeries() {
             void this.themeKey;
             if (!Array.isArray(this.series)) {
                 return [];
             }
-            return this.series.map((entry, index) => ({
-                key: `s-${index}-${entry?.name ?? ""}`,
-                name: entry?.name ?? "",
-                color: resolveColor(entry?.color || `var(--series-${(index % 8) + 1})`),
-                points: Array.isArray(entry?.points)
-                    ? entry.points
-                        .filter((p) => p && Number.isFinite(p.ts))
-                        .map((p) => ({
-                            ts: toMs(p.ts),
-                            value: Number.isFinite(p.value) ? p.value : null,
-                        }))
-                    : [],
-            }));
+            return this.series.map((entry, index) => {
+                const name = entry?.name ?? "";
+                const scope = Number(entry?.scope);
+                const iconUrl = typeof entry?.iconUrl === "string" && entry.iconUrl.trim()
+                    ? entry.iconUrl.trim()
+                    : null;
+                const isSpecial = name === "Other" || name === "Unassigned";
+                const showIcon = !isSpecial && (Boolean(iconUrl) || (Number.isFinite(scope) && scope > 0));
+                return {
+                    key: `s-${index}-${name}`,
+                    scope: Number.isFinite(scope) ? scope : null,
+                    name,
+                    color: resolveColor(entry?.color || `var(--series-${(index % 8) + 1})`),
+                    iconUrl,
+                    showIcon,
+                    points: Array.isArray(entry?.points)
+                        ? entry.points
+                            .filter((p) => p && Number.isFinite(p.ts))
+                            .map((p) => ({
+                                ts: toMs(p.ts),
+                                value: Number.isFinite(p.value) ? p.value : null,
+                            }))
+                        : [],
+                };
+            });
         },
 
         /**
@@ -321,7 +341,7 @@ export default {
 
         /**
          * Items rendered in the custom HTML legend.
-         * @returns {Array<{key: string, name: string, color: string, latestLabel: string, isHost: boolean}>} Legend items
+         * @returns {Array<{key: string, name: string, color: string, latestLabel: string, isHost: boolean, iconUrl: string|null, showIcon: boolean}>} Legend items
          */
         legendItems() {
             const items = [];
@@ -332,6 +352,8 @@ export default {
                     color: this.palette.hostLine,
                     latestLabel: this.formatValue(this.hostSummary.latest),
                     isHost: true,
+                    iconUrl: null,
+                    showIcon: false,
                 });
             }
             for (const entry of this.normalizedSeries) {
@@ -342,6 +364,8 @@ export default {
                     color: entry.color,
                     latestLabel: stats ? this.formatValue(stats.latest) : "",
                     isHost: false,
+                    iconUrl: entry.iconUrl,
+                    showIcon: entry.showIcon,
                 });
             }
             return items;

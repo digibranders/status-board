@@ -93,8 +93,15 @@
                                 <template #project>
                                     <router-link
                                         :to="attentionLink(item)"
-                                        class="ui-servers__attention-name-link"
-                                    >{{ item.projectName }}</router-link>
+                                        class="ui-servers__attention-name-link ui-servers__attention-project"
+                                    >
+                                        <ProjectIcon
+                                            :url="item.iconUrl || null"
+                                            :name="item.projectName"
+                                            size="sm"
+                                        />
+                                        <span class="ui-servers__attention-project-name">{{ item.projectName }}</span>
+                                    </router-link>
                                 </template>
                                 <template #server>
                                     <router-link
@@ -185,6 +192,7 @@
 </template>
 
 <script>
+import ProjectIcon from "../components/servers/ProjectIcon.vue";
 import ServerCard from "../components/servers/ServerCard.vue";
 import StatusPill from "../components/servers/StatusPill.vue";
 import servers from "../mixins/servers";
@@ -203,7 +211,7 @@ const STATUS_RANK = {
 
 export default {
     name: "Servers",
-    components: { ServerCard, StatusPill },
+    components: { ProjectIcon, ServerCard, StatusPill },
     mixins: [ servers ],
     data() {
         return {
@@ -600,9 +608,25 @@ export default {
     font-weight: 500;
 }
 
+.ui-servers__attention-project {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    vertical-align: middle;
+}
+
 .ui-servers__attention-name-link:hover,
 .ui-servers__attention-server-link:hover {
     color: var(--color-accent-400);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.ui-servers__attention-project:hover {
+    text-decoration: none;
+}
+
+.ui-servers__attention-project:hover .ui-servers__attention-project-name {
     text-decoration: underline;
     text-underline-offset: 2px;
 }

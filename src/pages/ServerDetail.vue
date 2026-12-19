@@ -1015,6 +1015,7 @@ export default {
                     target.series = rawSeries.map((entry, index) => ({
                         scope: entry?.scope,
                         name: entry?.name || "",
+                        iconUrl: entry?.iconUrl || null,
                         color: entry?.name === "Other" ? seriesColor(-1) : seriesColor(index),
                         points: Array.isArray(entry?.points) ? entry.points : [],
                     }));

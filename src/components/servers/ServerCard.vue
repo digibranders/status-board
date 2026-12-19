@@ -10,7 +10,26 @@
                     {{ $t("serverLastSeen", { time: ago(server.lastSeen) }) }}
                 </span>
             </div>
-            <StatusPill :status="server.status || 'unknown'" />
+            <div class="ui-server-card__header-actions">
+                <StatusPill :status="server.status || 'unknown'" />
+                <AppButton
+                    variant="secondary"
+                    size="sm"
+                    icon-only
+                    :to="serverUrl"
+                    :aria-label="openServerAriaLabel"
+                    :title="$t('serverOpenServer')"
+                    class="ui-server-card__open-btn"
+                >
+                    <template #icon>
+                        <font-awesome-icon
+                            class="ui-server-card__open-chevron"
+                            icon="chevron-right"
+                            aria-hidden="true"
+                        />
+                    </template>
+                </AppButton>
+            </div>
         </header>
 
         <div v-if="hasReport" class="ui-server-card__metrics">
@@ -80,6 +99,11 @@
                     :icon="projectStatusIcon(project.status)"
                     aria-hidden="true"
                 />
+                <ProjectIcon
+                    :url="project.iconUrl || null"
+                    :name="project.name"
+                    size="sm"
+                />
                 <span class="ui-server-card__chip-name">{{ project.name }}</span>
                 <font-awesome-icon
                     class="ui-server-card__chip-chevron"
@@ -100,27 +124,11 @@
                 />
             </router-link>
         </div>
-
-        <footer class="ui-server-card__footer">
-            <AppButton
-                variant="secondary"
-                size="sm"
-                :to="serverUrl"
-                :aria-label="openServerAriaLabel"
-                class="ui-server-card__footer-btn"
-            >
-                <span>{{ $t("serverOpenServer") }}</span>
-                <font-awesome-icon
-                    class="ui-server-card__footer-chevron"
-                    icon="chevron-right"
-                    aria-hidden="true"
-                />
-            </AppButton>
-        </footer>
     </article>
 </template>
 
 <script>
+import ProjectIcon from "./ProjectIcon.vue";
 import Sparkline from "./Sparkline.vue";
 import StatusPill from "./StatusPill.vue";
 import servers from "../../mixins/servers";
@@ -153,7 +161,7 @@ const PROJECT_STATUS = {
 
 export default {
     name: "ServerCard",
-    components: { Sparkline, StatusPill },
+    components: { ProjectIcon, Sparkline, StatusPill },
     mixins: [ servers ],
     props: {
         server: {
@@ -341,7 +349,33 @@ export default {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: var(--space-3);
+    gap: var(--space-2);
+}
+
+.ui-server-card__header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    flex-shrink: 0;
+}
+
+.ui-server-card__open-btn {
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+}
+
+.ui-server-card__open-chevron {
+    flex-shrink: 0;
+    font-size: 0.65rem;
+    color: var(--text-tertiary);
+    transition: color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+
+.ui-server-card__open-btn:hover .ui-server-card__open-chevron,
+.ui-server-card__open-btn:focus-visible .ui-server-card__open-chevron {
+    color: var(--color-accent-400);
+    transform: translateX(1px);
 }
 
 .ui-server-card__heading {
@@ -559,56 +593,18 @@ export default {
     color: var(--text-primary);
 }
 
-.ui-server-card__footer {
-    display: flex;
-    align-items: center;
-    margin-top: auto;
-    padding-top: var(--space-2);
-    border-top: 1px solid var(--border-subtle);
-}
-
-.ui-server-card__footer-btn {
-    justify-content: center;
-}
-
-.ui-server-card__footer-btn :deep(.ui-btn__label) {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2);
-}
-
-.ui-server-card__footer-chevron {
-    flex-shrink: 0;
-    font-size: 0.7rem;
-    color: var(--text-tertiary);
-    transition: color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
-}
-
-.ui-server-card__footer-btn:hover .ui-server-card__footer-chevron,
-.ui-server-card__footer-btn:focus-visible .ui-server-card__footer-chevron {
-    color: var(--color-accent-400);
-    transform: translateX(2px);
-}
-
-@media (max-width: 480px) {
-    .ui-server-card__footer-btn {
-        width: 100%;
-    }
-}
-
 @media (prefers-reduced-motion: reduce) {
     .ui-server-card__fill,
     .ui-server-card__chip,
     .ui-server-card__chip-chevron,
-    .ui-server-card__footer-chevron {
+    .ui-server-card__open-chevron {
         transition: none;
     }
 
     .ui-server-card__chip:hover .ui-server-card__chip-chevron,
     .ui-server-card__chip:focus-visible .ui-server-card__chip-chevron,
-    .ui-server-card__footer-btn:hover .ui-server-card__footer-chevron,
-    .ui-server-card__footer-btn:focus-visible .ui-server-card__footer-chevron {
+    .ui-server-card__open-btn:hover .ui-server-card__open-chevron,
+    .ui-server-card__open-btn:focus-visible .ui-server-card__open-chevron {
         transform: none;
     }
 }

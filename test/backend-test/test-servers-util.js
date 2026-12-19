@@ -172,6 +172,57 @@ describe("servers utilities", () => {
         ]);
     });
 
+    test("fleetAttention carries iconUrl through for project items", () => {
+        const fleet = {
+            servers: [
+                {
+                    id: 1,
+                    name: "web-1",
+                    status: "up",
+                    projects: [
+                        {
+                            id: 11,
+                            name: "api",
+                            status: "down",
+                            reason: "unit failed",
+                            iconUrl: "https://cdn.oyechats.com/status-board/icons/api.png",
+                        },
+                        {
+                            id: 12,
+                            name: "worker",
+                            status: "degraded",
+                            reason: "4 restarts in 10m",
+                            iconUrl: null,
+                        },
+                    ],
+                },
+            ],
+            totals: { online: 1, total: 1, projectsDown: 1, hottest: null },
+        };
+
+        assert.deepStrictEqual(fleetAttention(fleet), [
+            {
+                type: "project",
+                severity: "down",
+                serverId: 1,
+                serverName: "web-1",
+                projectId: 11,
+                projectName: "api",
+                reason: "unit failed",
+                iconUrl: "https://cdn.oyechats.com/status-board/icons/api.png",
+            },
+            {
+                type: "project",
+                severity: "degraded",
+                serverId: 1,
+                serverName: "web-1",
+                projectId: 12,
+                projectName: "worker",
+                reason: "4 restarts in 10m",
+            },
+        ]);
+    });
+
     test("fleetAttention returns empty array when everything is up or input is missing", () => {
         assert.deepStrictEqual(fleetAttention({
             servers: [
