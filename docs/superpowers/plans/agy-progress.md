@@ -28,3 +28,9 @@
 - Fix A8 | 06b5c3b | `test/backend-test/test-servers-install.js` and eslint passed
 - Fix A9 | 8c9424f | added `docs/status-board-agent.md`
 - Task 27 (backend) | e5b148d | `test/backend-test/test-servers-icon.js` and eslint passed
+- Task 28 | f106d52 | `test/backend-test/test-servers-shares.js`, `test-servers-metrics.js` and eslint passed
+- Review fix (failed-auth order + proxy IP) | bbdc9fc | `test/backend-test/test-servers-ingest.js` and eslint passed
+- Review fix (scope -2 reserved, app scope <= -3 docs) | e5bbd43 | updated plan definitions and contract notes
+- Task 29 + project metric cleanup | 572f0c0 | `test/backend-test/test-servers-apps.js`, `test-servers-ingest.js`, `test-servers-matching.js`, `test-servers-status.js`, `test-servers-crud.js`, `test-servers-rollup.js`, `test-servers-metrics.js` and eslint passed
+- Task 30 | 52b4a3a | `test/backend-test/test-servers-apps.js`, `test-servers-metrics.js`, `test-servers-matching.js` and eslint passed
+- Task 30b | 2e83994 | `extra/seed/server-projects.json`, `extra/seed/apply-server-projects.js`, `test/backend-test/test-servers-apps.js` and eslint passed
