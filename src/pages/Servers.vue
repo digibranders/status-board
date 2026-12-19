@@ -64,9 +64,37 @@
                             class="ui-servers__attention-row"
                         >
                             <StatusPill :status="item.severity" />
-                            <span class="ui-servers__attention-name">{{ attentionName(item) }}</span>
+                            <i18n-t
+                                v-if="item.type === 'project'"
+                                tag="span"
+                                keypath="serverProjectOn"
+                                class="ui-servers__attention-name"
+                            >
+                                <template #project>
+                                    <router-link
+                                        :to="attentionLink(item)"
+                                        class="ui-servers__attention-name-link"
+                                    >{{ item.projectName }}</router-link>
+                                </template>
+                                <template #server>
+                                    <router-link
+                                        :to="attentionServerLink(item)"
+                                        class="ui-servers__attention-server-link"
+                                        :aria-label="$t('serverOpenServerAria', { name: item.serverName })"
+                                    >{{ item.serverName }}</router-link>
+                                </template>
+                            </i18n-t>
+                            <router-link
+                                v-else
+                                :to="attentionServerLink(item)"
+                                class="ui-servers__attention-name ui-servers__attention-name-link"
+                            >{{ item.serverName }}</router-link>
                             <span v-if="item.reason" class="ui-servers__attention-reason">{{ item.reason }}</span>
-                            <router-link :to="attentionLink(item)" class="ui-servers__attention-link">
+                            <router-link
+                                :to="attentionLink(item)"
+                                class="ui-servers__attention-link"
+                                :aria-label="attentionViewLabel(item)"
+                            >
                                 {{ $t("View") }}
                                 <font-awesome-icon icon="chevron-right" aria-hidden="true" />
                             </router-link>
@@ -432,6 +460,26 @@ export default {
         },
 
         /**
+         * Route path target for the server referenced in an attention row.
+         * @param {object} item Attention entry
+         * @returns {string} Server detail route
+         */
+        attentionServerLink(item) {
+            return `/servers/${item.serverId}`;
+        },
+
+        /**
+         * Accessible label for an attention row's View link.
+         * @param {object} item Attention entry
+         * @returns {string} Localized aria-label string
+         */
+        attentionViewLabel(item) {
+            return this.$t("serverAttentionViewAria", {
+                name: this.attentionName(item),
+            });
+        },
+
+        /**
          * Reset search text and status filter to show all servers.
          * @returns {void}
          */
@@ -513,6 +561,11 @@ export default {
     padding: var(--space-3) var(--space-4);
     border-bottom: 1px solid var(--border-subtle);
     font-size: var(--text-size-body-sm);
+    transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.ui-servers__attention-row:hover {
+    background-color: var(--surface-hover);
 }
 
 .ui-servers__attention-row:last-child {
@@ -520,9 +573,30 @@ export default {
 }
 
 .ui-servers__attention-name {
-    font-weight: 600;
-    color: var(--text-primary);
+    color: var(--text-secondary);
     overflow-wrap: anywhere;
+}
+
+.ui-servers__attention-name-link,
+.ui-servers__attention-server-link {
+    color: var(--text-primary);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.ui-servers__attention-name-link {
+    font-weight: 600;
+}
+
+.ui-servers__attention-server-link {
+    font-weight: 500;
+}
+
+.ui-servers__attention-name-link:hover,
+.ui-servers__attention-server-link:hover {
+    color: var(--color-accent-400);
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
 
 .ui-servers__attention-reason {
@@ -545,8 +619,11 @@ export default {
 
 .ui-servers__attention-link:hover {
     text-decoration: underline;
+    text-underline-offset: 2px;
 }
 
+.ui-servers__attention-name-link:focus-visible,
+.ui-servers__attention-server-link:focus-visible,
 .ui-servers__attention-link:focus-visible,
 .ui-servers__tile-link:focus-visible {
     outline: 2px solid var(--color-accent-500);
@@ -646,6 +723,12 @@ export default {
 
     .ui-servers__attention-link {
         margin-left: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ui-servers__attention-row {
+        transition: none;
     }
 }
 </style>

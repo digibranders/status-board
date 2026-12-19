@@ -1965,6 +1965,7 @@
     "Failed to load servers": "Failed to load servers",
     "Everything is running": "Everything is running",
     "serverProjectOn": "{project} on {server}",
+    "serverAttentionViewAria": "View {name}",
     "View": "View",
     "serverShowMore": "Show {count} more",
     "Show less": "Show less",
