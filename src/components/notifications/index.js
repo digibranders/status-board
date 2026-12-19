@@ -108,6 +108,7 @@ import VK from "./VK.vue";
 import VKTeams from "./VKTeams.vue";
 import Milky from "./Milky.vue";
 import MobilePush from "./MobilePush.vue";
+import AIAgentAutofix from "./AIAgentAutofix.vue";
 
 /**
  * Manage all notification form.
@@ -224,6 +225,7 @@ const NotificationFormList = {
     VKTeams: VKTeams,
     Milky: Milky,
     MobilePush: MobilePush,
+    aiAgentAutofix: AIAgentAutofix,
 };
 
 export default NotificationFormList;

@@ -460,5 +460,7 @@ module.exports = {
     getIssue,
     updateIssues,
     addNote,
+    logActivity,
+    requireIssue,
     clearOldErrors,
 };
