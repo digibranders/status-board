@@ -1,6 +1,7 @@
 const { StatusBoardServer } = require("./status-board-server");
 const { clearOldData } = require("./jobs/clear-old-data");
 const { incrementalVacuum } = require("./jobs/incremental-vacuum");
+const { rollupServerMetrics } = require("./jobs/rollup-server-metrics");
 const Cron = require("croner");
 
 const jobs = [
@@ -14,6 +15,12 @@ const jobs = [
         name: "incremental-vacuum",
         interval: "*/5 * * * *",
         jobFunc: incrementalVacuum,
+        croner: null,
+    },
+    {
+        name: "rollup-server-metrics",
+        interval: "*/5 * * * *",
+        jobFunc: rollupServerMetrics,
         croner: null,
     },
 ];

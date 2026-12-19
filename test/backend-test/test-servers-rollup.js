@@ -1,0 +1,144 @@
+const { describe, test, before, after } = require("node:test");
+const assert = require("node:assert");
+const { R } = require("redbean-node");
+
+require("../../server/better-auth");
+const TestDB = require("../mock-testdb");
+const servers = require("../../server/servers/servers");
+const { rollupServerMetrics } = require("../../server/jobs/rollup-server-metrics");
+
+const testDb = new TestDB("./data/test-servers-rollup");
+
+describe("server metric rollups", () => {
+    let serverId;
+    const base = 1700000100; // Multiple of 300: 1700000100 % 300 === 0
+
+    before(async () => {
+        await testDb.create();
+        await R.knex("better_auth_user").insert({
+            id: "alice",
+            name: "alice",
+            email: "alice@example.com",
+            emailVerified: false,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        });
+        const { server } = await servers.createServer("alice", { name: "rollup-box" });
+        serverId = server.id;
+    });
+
+    after(async () => {
+        await testDb.destroy();
+    });
+
+    test("averages ten raw rows into two five-minute rows", async () => {
+        await R.knex("server_metric").where({ server_id: serverId }).del();
+        const rows = [];
+        for (let i = 0; i < 10; i++) {
+            rows.push({
+                server_id: serverId,
+                scope: 0,
+                res: 0,
+                ts: base + i * 60,
+                cpu: i < 5 ? 100 : 300,
+                mem: i < 5 ? 1000 : 2000,
+                io_read: 10,
+                io_write: 20,
+                net_rx: null,
+                net_tx: null,
+            });
+        }
+        await R.knex("server_metric").insert(rows);
+
+        // Run rollup 1 hour after base
+        const res = await rollupServerMetrics((base + 3600) * 1000);
+        assert.strictEqual(res.rolled5m, 2);
+
+        const rolled = await R.knex("server_metric")
+            .where({ server_id: serverId, scope: 0, res: 1 })
+            .orderBy("ts", "asc");
+        assert.strictEqual(rolled.length, 2);
+        assert.strictEqual(rolled[0].ts, base);
+        assert.strictEqual(rolled[0].cpu, 100);
+        assert.strictEqual(rolled[0].mem, 1000);
+        assert.strictEqual(rolled[0].net_rx, null);
+        assert.strictEqual(rolled[1].ts, base + 300);
+        assert.strictEqual(rolled[1].cpu, 300);
+        assert.strictEqual(rolled[1].mem, 2000);
+    });
+
+    test("running twice is a no-op", async () => {
+        const res = await rollupServerMetrics((base + 3600) * 1000);
+        assert.strictEqual(res.rolled5m, 0);
+        assert.strictEqual(res.rolled1h, 0);
+        assert.strictEqual(res.deleted, 0);
+    });
+
+    test("deletes raw rows older than 48 hours but keeps their rollups", async () => {
+        await R.knex("server_metric").where({ server_id: serverId }).del();
+        const oldRawTs = base;
+        const freshRawTs = base + 49 * 3600;
+        await R.knex("server_metric").insert([
+            { server_id: serverId, scope: 0, res: 0, ts: oldRawTs, cpu: 200, mem: 4000, io_read: 0, io_write: 0 },
+            { server_id: serverId, scope: 0, res: 0, ts: freshRawTs, cpu: 400, mem: 8000, io_read: 0, io_write: 0 },
+        ]);
+
+        const nowMs = (base + 50 * 3600) * 1000;
+        const res = await rollupServerMetrics(nowMs);
+        assert.ok(res.rolled5m >= 1);
+        assert.strictEqual(res.deleted, 1);
+
+        const rawRemaining = await R.knex("server_metric").where({ server_id: serverId, res: 0 });
+        assert.strictEqual(rawRemaining.length, 1);
+        assert.strictEqual(rawRemaining[0].ts, freshRawTs);
+
+        const rolledKept = await R.knex("server_metric").where({ server_id: serverId, res: 1, ts: oldRawTs }).first();
+        assert.ok(rolledKept);
+        assert.strictEqual(rolledKept.cpu, 200);
+    });
+
+    test("keeps hourly rows for a year", async () => {
+        await R.knex("server_metric").where({ server_id: serverId }).del();
+        const nowSec = base + 400 * 86400;
+        const hourTs = Math.floor((nowSec - 300 * 86400) / 3600) * 3600;
+        const expiredHourTs = Math.floor((nowSec - 370 * 86400) / 3600) * 3600;
+
+        await R.knex("server_metric").insert([
+            { server_id: serverId, scope: 0, res: 1, ts: hourTs, cpu: 500, mem: 1000, io_read: 0, io_write: 0 },
+            { server_id: serverId, scope: 0, res: 2, ts: expiredHourTs, cpu: 100, mem: 1000, io_read: 0, io_write: 0 },
+        ]);
+
+        const res = await rollupServerMetrics(nowSec * 1000);
+        assert.strictEqual(res.rolled1h, 1);
+        // Both the 300d-old 5m row (older than 30d) and 370d-old hourly row (older than 365d) are deleted
+        assert.strictEqual(res.deleted, 2);
+
+        const hourlyKept = await R.knex("server_metric").where({ server_id: serverId, res: 2 }).select();
+        assert.strictEqual(hourlyKept.length, 1);
+        assert.strictEqual(hourlyKept[0].ts, hourTs);
+    });
+
+    test("does not roll the current incomplete bucket", async () => {
+        await R.knex("server_metric").where({ server_id: serverId }).del();
+        const nowSec = base + 3600;
+        const currentBucket = Math.floor(nowSec / 300) * 300;
+        await R.knex("server_metric").insert([
+            { server_id: serverId, scope: 0, res: 0, ts: currentBucket, cpu: 250, mem: 1024, io_read: 0, io_write: 0 },
+            {
+                server_id: serverId,
+                scope: 0,
+                res: 0,
+                ts: currentBucket - 300,
+                cpu: 150,
+                mem: 1024,
+                io_read: 0,
+                io_write: 0,
+            },
+        ]);
+
+        const res = await rollupServerMetrics(nowSec * 1000);
+        assert.strictEqual(res.rolled5m, 0);
+        const rolled = await R.knex("server_metric").where({ server_id: serverId, res: 1 });
+        assert.strictEqual(rolled.length, 0);
+    });
+});
