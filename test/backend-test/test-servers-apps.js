@@ -9,6 +9,8 @@ const projects = require("../../server/servers/projects");
 const apps = require("../../server/servers/apps");
 const matching = require("../../server/servers/matching");
 const metrics = require("../../server/servers/metrics");
+const { applyServerProjects } = require("../../extra/seed/apply-server-projects");
+const seedLayout = require("../../extra/seed/server-projects.json");
 const { createServerIngest } = require("../../server/servers/ingest");
 const { serverSocketHandler } = require("../../server/socket-handlers/server-socket-handler");
 const { appScope, isAppScope } = require("../../server/servers/scope");
@@ -677,5 +679,52 @@ describe("apps inside server projects", () => {
 
         const del = await aliceSock.call("deleteServerApp", server.id, proj.id, s1.app.id);
         assert.strictEqual(del.ok, true);
+    });
+
+    test("applyServerProjects applies server-projects.json idempotently without deleting existing items", async () => {
+        const { server: ff } = await servers.createServer("alice", { name: "firstfold-vps" });
+        const { server: oye } = await servers.createServer("alice", { name: "oyechats-vps" });
+        await projects.createProject("alice", ff.id, {
+            name: "CustomExisting",
+            rules: [{ type: "unit", pattern: "custom-*" }],
+        });
+
+        const dry = await applyServerProjects({
+            userId: "alice",
+            layout: seedLayout,
+            icons: {},
+            dryRun: true,
+        });
+        assert.strictEqual(dry.serversMatched, 2);
+        assert.strictEqual(dry.projectsCreated, 15);
+        assert.strictEqual((await projects.listProjects("alice", ff.id)).length, 1);
+
+        const first = await applyServerProjects({
+            userId: "alice",
+            layout: seedLayout,
+            icons: { Fynix: "https://cdn.oyechats.com/status-board/icons/fynix.png" },
+            dryRun: false,
+        });
+        assert.strictEqual(first.serversMatched, 2);
+        assert.strictEqual(first.projectsCreated, 15);
+        assert.ok(first.appsCreated > 20);
+
+        const ffProjs = await projects.listProjects("alice", ff.id);
+        assert.ok(ffProjs.some((p) => p.name === "CustomExisting"));
+        const fynix = ffProjs.find((p) => p.name === "Fynix");
+        assert.strictEqual(fynix.iconUrl, "https://cdn.oyechats.com/status-board/icons/fynix.png");
+        assert.strictEqual((await apps.listApps("alice", ff.id, fynix.id)).length, 6);
+
+        const oyeProjs = await projects.listProjects("alice", oye.id);
+        assert.strictEqual(oyeProjs.length, 8);
+
+        const second = await applyServerProjects({
+            userId: "alice",
+            layout: seedLayout,
+            icons: {},
+            dryRun: false,
+        });
+        assert.strictEqual(second.projectsCreated, 0);
+        assert.strictEqual(second.appsCreated, 0);
     });
 });
