@@ -67,40 +67,84 @@ function matchRule(rule, workload) {
 }
 
 /**
- * Assign workloads to the first matching project in ascending priority order.
- * @param {object[]} workloads Workloads list
- * @param {{id: number, priority: number, rules: object[]}[]} projects Projects list
- * @returns {Map<string, ?number>} Map from workloadKey to project id or null when unassigned
+ * Sort projects or apps by ascending priority then id.
+ * @param {object[]} items Items to sort
+ * @returns {object[]} Sorted shallow copy
  */
-function assign(workloads, projects) {
-    const ordered = [...(projects || [])].sort((a, b) => {
+function sortByPriority(items) {
+    return [...(items || [])].sort((a, b) => {
         const diff = Number(a.priority ?? 0) - Number(b.priority ?? 0);
         return diff !== 0 ? diff : Number(a.id ?? 0) - Number(b.id ?? 0);
     });
+}
+
+/**
+ * Assign workloads to projects and optional apps inside the winning project.
+ * A workload belongs to a project if the project's rules or any of its apps' rules match.
+ * @param {object[]} workloads Workloads list
+ * @param {{id: number, priority: number, rules: object[], apps?: object[]}[]} projects Projects with optional apps
+ * @returns {Map<string, {projectId: ?number, appId: ?number}>} Map from workloadKey to { projectId, appId }
+ */
+function assignApps(workloads, projects) {
+    const ordered = sortByPriority(projects).map((proj) => ({
+        id: proj.id,
+        rules: Array.isArray(proj.rules) ? proj.rules : [],
+        apps: sortByPriority(proj.apps).map((app) => ({
+            id: app.id,
+            rules: Array.isArray(app.rules) ? app.rules : [],
+        })),
+    }));
+
     const out = new Map();
     for (const w of workloads || []) {
         const key = workloadKey(w);
-        let matchedId = null;
+        let projectId = null;
+        let appId = null;
         for (const proj of ordered) {
-            const rules = Array.isArray(proj.rules) ? proj.rules : [];
-            if (rules.some((rule) => matchRule(rule, w))) {
-                matchedId = proj.id;
+            let matchedAppId = null;
+            for (const app of proj.apps) {
+                if (app.rules.some((rule) => matchRule(rule, w))) {
+                    matchedAppId = app.id;
+                    break;
+                }
+            }
+            const matchedProject = proj.rules.some((rule) => matchRule(rule, w));
+            if (matchedProject || matchedAppId !== null) {
+                projectId = proj.id;
+                appId = matchedAppId;
                 break;
             }
         }
-        out.set(key, matchedId);
+        out.set(key, { projectId, appId });
     }
     return out;
 }
 
 /**
- * Validate and normalize project matching rules.
+ * Assign workloads to the first matching project in ascending priority order.
+ * @param {object[]} workloads Workloads list
+ * @param {{id: number, priority: number, rules: object[], apps?: object[]}[]} projects Projects list
+ * @returns {Map<string, ?number>} Map from workloadKey to project id or null when unassigned
+ */
+function assign(workloads, projects) {
+    const mapped = assignApps(workloads, projects);
+    const out = new Map();
+    for (const [key, entry] of mapped.entries()) {
+        out.set(key, entry.projectId);
+    }
+    return out;
+}
+
+/**
+ * Validate and normalize project or app matching rules.
  * @param {unknown} rules Raw rules array
+ * @param {object} options Validation options
+ * @param {boolean} options.allowEmpty Whether an empty rules array is permitted
  * @returns {{type: string, pattern: string}[]} Normalized rules
  * @throws {Error} When rules fail validation
  */
-function validateRules(rules) {
-    if (!Array.isArray(rules) || rules.length === 0) {
+function validateRules(rules, { allowEmpty = false } = {}) {
+    if (!Array.isArray(rules) || (!allowEmpty && rules.length === 0)) {
         throw new Error("Rules must not be empty");
     }
     if (rules.length > MAX_RULES) {
@@ -244,6 +288,7 @@ module.exports = {
     workloadKey,
     matchRule,
     assign,
+    assignApps,
     validateRules,
     suggest,
 };

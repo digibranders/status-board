@@ -1,5 +1,12 @@
 const MAX_REASON_LEN = 200;
 
+const STATUS_SEVERITY = {
+    down: 3,
+    degraded: 2,
+    up: 1,
+    unknown: 0,
+};
+
 /**
  * Strip the `kind:` prefix for display inside a status reason.
  * @param {string} key Workload key
@@ -82,6 +89,65 @@ function deriveProjectStatus({ matched, registered, restartsLast10m, newOom, ser
     return { status: "up", reason: "All workloads running" };
 }
 
+/**
+ * Combine a project's own derived status with the derived statuses of its apps.
+ * @param {object} projectDerived Project's own { status, reason }
+ * @param {{name: string, status: string, reason: string}[]} appDerivedList Ordered derived app statuses
+ * @param {boolean} serverSilent Whether the agent is silent
+ * @returns {{status: "up"|"degraded"|"down"|"unknown", reason: string}} Combined project status
+ */
+function combineProjectWithAppsStatus(projectDerived, appDerivedList, serverSilent = false) {
+    if (serverSilent) {
+        return { status: "unknown", reason: "Agent is silent" };
+    }
+    const apps = Array.isArray(appDerivedList) ? appDerivedList : [];
+    if (apps.length === 0) {
+        return projectDerived;
+    }
+
+    let worstStatus = projectDerived.status;
+    let worstSeverity = STATUS_SEVERITY[worstStatus] ?? 0;
+
+    const attentionApps = [];
+    for (const app of apps) {
+        const sev = STATUS_SEVERITY[app.status] ?? 0;
+        if (sev > worstSeverity) {
+            worstSeverity = sev;
+            worstStatus = app.status;
+        }
+        if (app.status === "down" || app.status === "degraded") {
+            attentionApps.push(app);
+        }
+    }
+
+    if (attentionApps.length === 1) {
+        const only = attentionApps[0];
+        const appSev = STATUS_SEVERITY[only.status] ?? 0;
+        const ownSev = STATUS_SEVERITY[projectDerived.status] ?? 0;
+        if (ownSev > appSev) {
+            return { status: worstStatus, reason: projectDerived.reason };
+        }
+        return {
+            status: worstStatus,
+            reason: truncateReason(`${only.name}: ${only.reason}`),
+        };
+    }
+
+    if (attentionApps.length > 1) {
+        const names = attentionApps.map((a) => a.name).join(", ");
+        return {
+            status: worstStatus,
+            reason: truncateReason(`${attentionApps.length} apps need attention: ${names}`),
+        };
+    }
+
+    return {
+        status: worstStatus,
+        reason: projectDerived.reason,
+    };
+}
+
 module.exports = {
     deriveProjectStatus,
+    combineProjectWithAppsStatus,
 };

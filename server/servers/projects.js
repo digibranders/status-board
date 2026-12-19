@@ -3,6 +3,7 @@ const Monitor = require("../model/monitor");
 const { requireServer } = require("./servers");
 const { validateRules } = require("./matching");
 const { validateIconUrl } = require("./icon");
+const { appScope } = require("./scope");
 
 /**
  * Parse JSON rules column safely.
@@ -178,7 +179,8 @@ async function saveProject(userId, serverId, input, hooks = {}) {
     }
 
     const name = normalizeProjectName(input.name);
-    const rules = validateRules(input.rules);
+    const appCountRow = await R.knex("server_app").where({ project_id: existing.id }).count({ total: "*" }).first();
+    const rules = validateRules(input.rules, { allowEmpty: Number(appCountRow?.total || 0) > 0 });
     const errorProjectId = await validateErrorProjectId(userId, input.errorProjectId);
     const iconUrl = input.iconUrl === undefined
         ? (existing.icon_url ?? null)
@@ -219,7 +221,17 @@ async function deleteProject(userId, serverId, projectId) {
     if (!proj) {
         throw new Error("Project not found");
     }
-    await R.knex("server_project").where({ id: proj.id, server_id: server.id }).del();
+    await R.knex.transaction(async (trx) => {
+        const appRows = await trx("server_app")
+            .where({ project_id: proj.id, server_id: server.id })
+            .select("id");
+        const scopes = [proj.id, ...appRows.map((a) => appScope(a.id))];
+        await trx("server_metric")
+            .where({ server_id: server.id })
+            .whereIn("scope", scopes)
+            .del();
+        await trx("server_project").where({ id: proj.id, server_id: server.id }).del();
+    });
     if (proj.monitor_id) {
         await Monitor.deleteMonitor(proj.monitor_id, userId);
     }

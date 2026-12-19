@@ -1,7 +1,7 @@
 const { R } = require("redbean-node");
 const { requireServer } = require("./servers");
-const { assign, matchRule, suggest, validateRules, workloadKey } = require("./matching");
-const { deriveProjectStatus } = require("./status");
+const { assignApps, matchRule, suggest, validateRules, workloadKey } = require("./matching");
+const { deriveProjectStatus, combineProjectWithAppsStatus } = require("./status");
 const { isServerSilent, parseSqlDateTime } = require("./time");
 const { LATEST_AGENT_VERSION } = require("./agent-version");
 const { iconConfig } = require("./icon");
@@ -122,62 +122,122 @@ async function loadServerProjectsState(serverRow, nowSec) {
         .orderBy("sp.id", "asc")
         .select("sp.*", "ep.name as error_project_name");
 
+    const rawApps = await R.knex("server_app")
+        .where({ server_id: serverRow.id })
+        .orderBy("priority", "asc")
+        .orderBy("id", "asc");
+    const appsByProject = new Map();
+    for (const a of rawApps) {
+        const appObj = {
+            ...a,
+            rules: parseJson(a.rules, []),
+        };
+        if (!appsByProject.has(a.project_id)) {
+            appsByProject.set(a.project_id, []);
+        }
+        appsByProject.get(a.project_id).push(appObj);
+    }
+
     const allProjects = rawProjects.map((p) => ({
         ...p,
         rules: parseJson(p.rules, []),
+        apps: appsByProject.get(p.id) || [],
     }));
 
     const snapshot = parseJson(serverRow.snapshot, []);
-    const snapAssign = assign(snapshot, allProjects);
+    const snapAssign = assignApps(snapshot, allProjects);
 
     const registry = await R.knex("server_workload")
         .where({ server_id: serverRow.id })
         .select("kind", "name", "retired");
-    const regAssign = assign(registry, allProjects);
+    const regAssign = assignApps(registry, allProjects);
 
     const recentEvents = await R.knex("server_event")
         .where({ server_id: serverRow.id })
         .andWhere("ts", ">=", nowSec - 600)
         .whereNotNull("project_id")
-        .select("project_id", "kind", "ts");
+        .select("project_id", "app_id", "kind", "ts");
 
     const silent = isServerSilent(serverRow.last_seen, nowSec);
     const oomCutoff = Math.max(nowSec - 90, Number(serverRow.last_seq ?? 0) - 60);
 
     const derivedMap = new Map();
     for (const p of allProjects) {
-        const matchedWorkloads = snapshot.filter((w) => snapAssign.get(workloadKey(w)) === p.id);
+        const matchedWorkloads = snapshot.filter((w) => snapAssign.get(workloadKey(w))?.projectId === p.id);
         const matched = matchedWorkloads.map((w) => ({ key: workloadKey(w), state: w.state }));
 
         const registered = [];
         let hasMatchedEver = matched.length > 0;
         const retiredSet = new Set();
+        const regKeysByApp = new Map();
+        const retiredByApp = new Set();
         for (const r of registry) {
             const k = workloadKey(r);
-            if (regAssign.get(k) === p.id) {
-                hasMatchedEver = true;
-                if (r.retired) {
-                    retiredSet.add(k);
-                } else {
-                    registered.push(k);
+            const assigned = regAssign.get(k);
+            if (!assigned || assigned.projectId !== p.id) {
+                continue;
+            }
+            hasMatchedEver = true;
+            if (r.retired) {
+                retiredSet.add(k);
+                if (assigned.appId !== null) {
+                    retiredByApp.add(assigned.appId);
+                }
+            } else {
+                registered.push(k);
+                if (assigned.appId !== null) {
+                    if (!regKeysByApp.has(assigned.appId)) {
+                        regKeysByApp.set(assigned.appId, []);
+                    }
+                    regKeysByApp.get(assigned.appId).push(k);
                 }
             }
         }
 
         let restartsLast10m = 0;
         let newOom = false;
+        const appRestarts10m = new Map();
+        const appNewOom = new Set();
         for (const ev of recentEvents) {
             if (ev.project_id !== p.id) {
                 continue;
             }
             if (ev.kind === "restart") {
                 restartsLast10m++;
+                if (ev.app_id !== null && ev.app_id !== undefined) {
+                    appRestarts10m.set(ev.app_id, (appRestarts10m.get(ev.app_id) ?? 0) + 1);
+                }
             } else if (ev.kind === "oom" && ev.ts >= oomCutoff) {
                 newOom = true;
+                if (ev.app_id !== null && ev.app_id !== undefined) {
+                    appNewOom.add(ev.app_id);
+                }
             }
         }
 
-        const derived = deriveProjectStatus({
+        const appStates = [];
+        for (const app of p.apps) {
+            const appMatchedWorkloads = matchedWorkloads.filter(
+                (w) => snapAssign.get(workloadKey(w))?.appId === app.id
+            );
+            const appMatched = appMatchedWorkloads.map((w) => ({ key: workloadKey(w), state: w.state }));
+            const appReg = regKeysByApp.get(app.id) || [];
+            const appDerived = deriveProjectStatus({
+                matched: appMatched,
+                registered: appReg,
+                restartsLast10m: appRestarts10m.get(app.id) ?? 0,
+                newOom: appNewOom.has(app.id),
+                serverSilent: silent,
+                hasMatchedEver: appMatched.length > 0 || appReg.length > 0 || retiredByApp.has(app.id),
+            });
+            appStates.push({
+                app,
+                derived: appDerived,
+                matchedWorkloads: appMatchedWorkloads,
+            });
+        }
+
+        const ownDerived = deriveProjectStatus({
             matched,
             registered,
             restartsLast10m,
@@ -185,12 +245,19 @@ async function loadServerProjectsState(serverRow, nowSec) {
             serverSilent: silent,
             hasMatchedEver,
         });
+        const derived = combineProjectWithAppsStatus(
+            ownDerived,
+            appStates.map((s) => ({ id: s.app.id, name: s.app.name, ...s.derived })),
+            silent
+        );
 
         derivedMap.set(p.id, {
             derived,
+            ownDerived,
             matchedWorkloads,
             registered,
             retiredSet,
+            apps: appStates,
         });
     }
 
@@ -553,7 +620,7 @@ async function getServerProjects(userId, serverId, nowSec = Math.floor(Date.now(
     };
 
     const unassignedLatest = await latestOf(-1);
-    const unassignedCount = snapshot.filter((w) => snapAssign.get(workloadKey(w)) === null).length;
+    const unassignedCount = snapshot.filter((w) => (snapAssign.get(workloadKey(w))?.projectId ?? null) === null).length;
     const hostLatest = await latestOf(0);
     const hostCpu = Number(hostLatest?.cpu ?? 0);
     const hostMem = Number(hostLatest?.mem ?? 0);
@@ -680,10 +747,10 @@ async function getServerProjectEvents(userId, serverId, projectId, nowSec = Math
     });
 
     // Include missing required registry workloads so the user can see or retire them
-    const regAssign = assign(registry, allProjects);
+    const regAssign = assignApps(registry, allProjects);
     for (const r of registry) {
         const key = workloadKey(r);
-        if (regAssign.get(key) === project.id && !liveByKey.has(key) && !r.retired) {
+        if (regAssign.get(key)?.projectId === project.id && !liveByKey.has(key) && !r.retired) {
             workloads.push({
                 key,
                 kind: r.kind,

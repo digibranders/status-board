@@ -1,8 +1,9 @@
 const { R } = require("redbean-node");
 const { log } = require("../../src/util");
 const { toSqlDateTime } = require("../mobile/time");
-const { assign, workloadKey } = require("./matching");
-const { deriveProjectStatus } = require("./status");
+const { assignApps, workloadKey } = require("./matching");
+const { deriveProjectStatus, combineProjectWithAppsStatus } = require("./status");
+const { appScope } = require("./scope");
 
 const MAX_QUEUED = 200;
 const MAX_QUEUED_PER_SERVER = 100;
@@ -110,9 +111,26 @@ function createServerIngest({ onChange = () => undefined } = {}) {
             .where({ server_id: serverId })
             .orderBy("priority", "asc")
             .orderBy("id", "asc");
+        const rawApps = await R.knex("server_app")
+            .where({ server_id: serverId })
+            .orderBy("priority", "asc")
+            .orderBy("id", "asc");
+        const appsByProject = new Map();
+        for (const a of rawApps) {
+            const appObj = {
+                ...a,
+                rules: parseJson(a.rules, []),
+            };
+            if (!appsByProject.has(a.project_id)) {
+                appsByProject.set(a.project_id, []);
+            }
+            appsByProject.get(a.project_id).push(appObj);
+        }
+
         const projects = rawProjects.map((p) => ({
             ...p,
             rules: parseJson(p.rules, []),
+            apps: appsByProject.get(p.id) || [],
         }));
 
         const prevSnapshot = parseJson(server.snapshot, []);
@@ -125,18 +143,35 @@ function createServerIngest({ onChange = () => undefined } = {}) {
         const effectiveFacts = parsed.facts ?? prevFacts;
         const memTotal = effectiveFacts?.mem_total ?? null;
 
-        const latestIds = R.knex("server_event")
+        const latestProjIds = R.knex("server_event")
             .where({ server_id: serverId, kind: "status" })
             .whereNotNull("project_id")
+            .whereNull("app_id")
             .groupBy("project_id")
             .max("id");
-        const latestStatusRows = await R.knex("server_event")
-            .whereIn("id", latestIds)
+        const latestProjStatusRows = await R.knex("server_event")
+            .whereIn("id", latestProjIds)
             .select("project_id", "detail");
         const prevStatusByProject = new Map();
-        for (const ev of latestStatusRows) {
+        for (const ev of latestProjStatusRows) {
             const statusWord = String(ev.detail || "").split(":")[0];
             prevStatusByProject.set(ev.project_id, statusWord);
+        }
+
+        const prevStatusByApp = new Map();
+        if (rawApps.length > 0) {
+            const latestAppIds = R.knex("server_event")
+                .where({ server_id: serverId, kind: "status" })
+                .whereNotNull("app_id")
+                .groupBy("app_id")
+                .max("id");
+            const latestAppStatusRows = await R.knex("server_event")
+                .whereIn("id", latestAppIds)
+                .select("app_id", "detail");
+            for (const ev of latestAppStatusRows) {
+                const statusWord = String(ev.detail || "").split(":")[0];
+                prevStatusByApp.set(ev.app_id, statusWord);
+            }
         }
 
         let currentLastSeq = Number(server.last_seq ?? 0);
@@ -203,22 +238,31 @@ function createServerIngest({ onChange = () => undefined } = {}) {
             await R.knex.transaction(async (trx) => {
                 const bucketTs = Math.floor(sample.ts / 30) * 30;
                 const seenAt = toSqlDateTime(new Date(sample.ts * 1000));
-                const assignments = assign(sample.workloads, projects);
+                const assignments = assignApps(sample.workloads, projects);
 
                 const byProject = new Map();
+                const byApp = new Map();
                 for (const p of projects) {
                     byProject.set(p.id, []);
+                    for (const app of p.apps) {
+                        byApp.set(app.id, []);
+                    }
                 }
                 const unassigned = [];
                 const eventsToInsert = [];
                 const oomProjects = new Set();
+                const oomApps = new Set();
 
                 for (const w of sample.workloads) {
                     const key = workloadKey(w);
-                    const projectId = assignments.get(key) ?? null;
+                    const assigned = assignments.get(key) || { projectId: null, appId: null };
+                    const { projectId, appId } = assigned;
 
                     if (projectId !== null && byProject.has(projectId)) {
                         byProject.get(projectId).push(w);
+                        if (appId !== null && byApp.has(appId)) {
+                            byApp.get(appId).push(w);
+                        }
                     } else {
                         unassigned.push(w);
                     }
@@ -229,6 +273,7 @@ function createServerIngest({ onChange = () => undefined } = {}) {
                             eventsToInsert.push({
                                 server_id: serverId,
                                 project_id: projectId,
+                                app_id: appId,
                                 ts: sample.ts,
                                 kind: "restart",
                                 detail: `${w.name} restarted (${w.restarts - prev.restarts}x)`.slice(0, 300),
@@ -238,9 +283,13 @@ function createServerIngest({ onChange = () => undefined } = {}) {
                             if (projectId !== null) {
                                 oomProjects.add(projectId);
                             }
+                            if (appId !== null) {
+                                oomApps.add(appId);
+                            }
                             eventsToInsert.push({
                                 server_id: serverId,
                                 project_id: projectId,
+                                app_id: appId,
                                 ts: sample.ts,
                                 kind: "oom",
                                 detail: `${w.name} OOM killed (${w.oom_kills - prev.oom_kills}x)`.slice(0, 300),
@@ -297,6 +346,21 @@ function createServerIngest({ onChange = () => undefined } = {}) {
                         disk_used: null,
                         disk_total: null,
                     });
+                    for (const app of p.apps) {
+                        const appList = byApp.get(app.id) || [];
+                        metricRows.push({
+                            server_id: serverId,
+                            scope: appScope(app.id),
+                            res: 0,
+                            ts: bucketTs,
+                            ...sumWorkloads(appList),
+                            load1: null,
+                            mem_total: null,
+                            swap_used: null,
+                            disk_used: null,
+                            disk_total: null,
+                        });
+                    }
                 }
 
                 await trx("server_metric")
@@ -313,33 +377,82 @@ function createServerIngest({ onChange = () => undefined } = {}) {
                         .where({ server_id: serverId, retired: false })
                         .andWhere("first_seen", "<=", seenAt)
                         .select("kind", "name");
-                    const registryAssign = assign(registry, projects);
+                    const registryAssign = assignApps(registry, projects);
                     const recentRestarts = await trx("server_event")
                         .where({ server_id: serverId, kind: "restart" })
                         .andWhere("ts", ">=", sample.ts - 600)
                         .whereNotNull("project_id")
-                        .groupBy("project_id")
-                        .select("project_id")
-                        .count({ total: "*" });
+                        .select("project_id", "app_id");
                     const restartsByProj = new Map();
+                    const restartsByApp = new Map();
                     for (const row of recentRestarts) {
-                        restartsByProj.set(row.project_id, Number(row.total));
+                        restartsByProj.set(row.project_id, (restartsByProj.get(row.project_id) ?? 0) + 1);
+                        if (row.app_id !== null && row.app_id !== undefined) {
+                            restartsByApp.set(row.app_id, (restartsByApp.get(row.app_id) ?? 0) + 1);
+                        }
+                    }
+
+                    const regByProj = new Map();
+                    const regByApp = new Map();
+                    for (const r of registry) {
+                        const k = workloadKey(r);
+                        const regAssigned = registryAssign.get(k);
+                        if (!regAssigned || regAssigned.projectId === null) {
+                            continue;
+                        }
+                        if (!regByProj.has(regAssigned.projectId)) {
+                            regByProj.set(regAssigned.projectId, []);
+                        }
+                        regByProj.get(regAssigned.projectId).push(k);
+                        if (regAssigned.appId !== null) {
+                            if (!regByApp.has(regAssigned.appId)) {
+                                regByApp.set(regAssigned.appId, []);
+                            }
+                            regByApp.get(regAssigned.appId).push(k);
+                        }
                     }
 
                     const statusEvents = [];
                     for (const p of projects) {
+                        const appDerivedList = [];
+                        for (const app of p.apps) {
+                            const appMatched = (byApp.get(app.id) || []).map((w) => ({
+                                key: workloadKey(w),
+                                state: w.state,
+                            }));
+                            const appReg = regByApp.get(app.id) || [];
+                            const appDerived = deriveProjectStatus({
+                                matched: appMatched,
+                                registered: appReg,
+                                restartsLast10m: restartsByApp.get(app.id) ?? 0,
+                                newOom: oomApps.has(app.id),
+                                serverSilent: false,
+                                hasMatchedEver: appMatched.length > 0 || appReg.length > 0,
+                            });
+                            appDerivedList.push({
+                                id: app.id,
+                                name: app.name,
+                                ...appDerived,
+                            });
+                            if (prevStatusByApp.get(app.id) !== appDerived.status) {
+                                prevStatusByApp.set(app.id, appDerived.status);
+                                statusEvents.push({
+                                    server_id: serverId,
+                                    project_id: p.id,
+                                    app_id: app.id,
+                                    ts: sample.ts,
+                                    kind: "status",
+                                    detail: `${appDerived.status}: ${appDerived.reason}`.slice(0, 300),
+                                });
+                            }
+                        }
+
                         const matched = (byProject.get(p.id) || []).map((w) => ({
                             key: workloadKey(w),
                             state: w.state,
                         }));
-                        const registered = [];
-                        for (const r of registry) {
-                            const k = workloadKey(r);
-                            if (registryAssign.get(k) === p.id) {
-                                registered.push(k);
-                            }
-                        }
-                        const derived = deriveProjectStatus({
+                        const registered = regByProj.get(p.id) || [];
+                        const ownDerived = deriveProjectStatus({
                             matched,
                             registered,
                             restartsLast10m: restartsByProj.get(p.id) ?? 0,
@@ -347,12 +460,14 @@ function createServerIngest({ onChange = () => undefined } = {}) {
                             serverSilent: false,
                             hasMatchedEver: matched.length > 0 || registered.length > 0,
                         });
+                        const derived = combineProjectWithAppsStatus(ownDerived, appDerivedList, false);
                         const prevStatus = prevStatusByProject.get(p.id);
                         if (prevStatus !== derived.status) {
                             prevStatusByProject.set(p.id, derived.status);
                             statusEvents.push({
                                 server_id: serverId,
                                 project_id: p.id,
+                                app_id: null,
                                 ts: sample.ts,
                                 kind: "status",
                                 detail: `${derived.status}: ${derived.reason}`.slice(0, 300),
