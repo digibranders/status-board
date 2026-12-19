@@ -28,7 +28,8 @@ points: [{ ts, cpu, mem, memTotal, ioRead, ioWrite, netRx, netTx, load1, diskUse
 
 `getServerStacked(serverId, { range, metric })` (metric `cpu` or `mem`) replies:
 ```
-resolution, series: [{ scope, name, iconUrl, points: [{ ts, value }] }], host: [{ ts, value }]
+resolution, series: [{ scope, name, iconUrl, points: [{ ts, value }] }], host: [{ ts, value }],
+capacity: { cpuMillicores, memBytes }  // null when unknown
 ```
 `name` is `Other` for the folded series and `Unassigned` for scope -1 (`iconUrl` is null for both). Values are millicores or bytes.
 
@@ -36,18 +37,20 @@ resolution, series: [{ scope, name, iconUrl, points: [{ ts, value }] }], host: [
 ```
 projects: [{ id, name, iconUrl, priority, status, reason, rules, monitorId, errorProjectId, errorProjectName,
              cpu, mem,                // latest millicores and bytes
+             cpuServerPct, memServerPct, cpuUsedPct, memUsedPct,
              spark: number[48],       // last 24h cpu millicores
              restarts24h, oom24h }]
 iconBaseUrl,
-unassigned: { cpu, mem, spark: number[48], workloadCount }
-hostCpu, hostCpuCount                 // latest host millicores and cpu count, for share bars
+unassigned: { cpu, mem, cpuServerPct, memServerPct, cpuUsedPct, memUsedPct, spark: number[48], workloadCount }
+hostCpu, hostMem, hostCpuCount, hostMemTotal  // latest host millicores, bytes in use, cpu count, and capacity bytes
 ```
 
 `getServerProjectEvents(serverId, projectId)` replies:
 ```
-project: { id, name, iconUrl, status, reason, since, monitorId, errorProjectId, errorProjectName, rules }
+project: { id, name, iconUrl, status, reason, since, monitorId, errorProjectId, errorProjectName, rules,
+           cpuServerPct, memServerPct, cpuUsedPct, memUsedPct }
 events: [{ id, ts, kind, detail }]    // kind: restart, oom, status, agent_up, agent_down; newest first
-workloads: [{ key, kind, name, user, state, cpu, mem, required }]   // required false once retired
+workloads: [{ key, kind, name, user, state, cpu, mem, cpuServerPct, memServerPct, required }]   // required false once retired
 ```
 
 `suggestServerProjects(serverId)` replies `suggestions: [{ name, rules, workloadKeys }]`.

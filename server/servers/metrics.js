@@ -5,6 +5,7 @@ const { deriveProjectStatus } = require("./status");
 const { isServerSilent, parseSqlDateTime } = require("./time");
 const { LATEST_AGENT_VERSION } = require("./agent-version");
 const { iconConfig } = require("./icon");
+const { serverShares } = require("./shares");
 
 const RANGES = {
     "1h": 3600,
@@ -471,7 +472,23 @@ async function getStacked(userId, serverId, { range = "24h", metric = "cpu" } = 
         points: timestamps.map((ts) => ({ ts, value: unassignedMap.get(ts) ?? 0 })),
     });
 
-    return { resolution, series, host };
+    const facts = parseJson(server.facts, null);
+    const latestHost = await R.knex("server_metric")
+        .where({ server_id: server.id, scope: 0, res: 0 })
+        .orderBy("ts", "desc")
+        .first("mem_total");
+    const cpuCount = Number(facts?.cpu_count ?? 0);
+    const memTotal = Number(facts?.mem_total ?? latestHost?.mem_total ?? 0);
+
+    return {
+        resolution,
+        series,
+        host,
+        capacity: {
+            cpuMillicores: cpuCount > 0 ? cpuCount * 1000 : null,
+            memBytes: memTotal > 0 ? memTotal : null,
+        },
+    };
 }
 
 /**
@@ -531,15 +548,25 @@ async function getServerProjects(userId, serverId, nowSec = Math.floor(Date.now(
             (await R.knex("server_metric")
                 .where({ server_id: serverRow.id, scope, res: 0 })
                 .orderBy("ts", "desc")
-                .first("cpu", "mem")) ?? null
+                .first("cpu", "mem", "mem_total")) ?? null
         );
     };
+
+    const unassignedLatest = await latestOf(-1);
+    const unassignedCount = snapshot.filter((w) => snapAssign.get(workloadKey(w)) === null).length;
+    const hostLatest = await latestOf(0);
+    const hostCpu = Number(hostLatest?.cpu ?? 0);
+    const hostMem = Number(hostLatest?.mem ?? 0);
+    const hostCpuCount = Number(facts?.cpu_count ?? 0);
+    const hostMemTotal = Number(facts?.mem_total ?? hostLatest?.mem_total ?? 0);
 
     const projectSummaries = [];
     for (const p of allProjects) {
         const { derived } = derivedMap.get(p.id);
         const latest = await latestOf(p.id);
         const evCounts = counts24h.get(p.id) ?? { restarts: 0, oom: 0 };
+        const cpu = Number(latest?.cpu ?? 0);
+        const mem = Number(latest?.mem ?? 0);
         projectSummaries.push({
             id: p.id,
             name: p.name,
@@ -551,29 +578,39 @@ async function getServerProjects(userId, serverId, nowSec = Math.floor(Date.now(
             monitorId: p.monitor_id ?? null,
             errorProjectId: p.error_project_id ?? null,
             errorProjectName: p.error_project_name ?? null,
-            cpu: Number(latest?.cpu ?? 0),
-            mem: Number(latest?.mem ?? 0),
+            cpu,
+            mem,
+            ...serverShares({ cpu, mem, cpuCount: hostCpuCount, memTotal: hostMemTotal, hostCpu, hostMem }),
             spark: buildSpark48(byScopeRows.get(p.id) || [], start24h, (r) => r.cpu),
             restarts24h: evCounts.restarts,
             oom24h: evCounts.oom,
         });
     }
 
-    const unassignedLatest = await latestOf(-1);
-    const unassignedCount = snapshot.filter((w) => snapAssign.get(workloadKey(w)) === null).length;
-    const hostLatest = await latestOf(0);
+    const unassignedCpu = Number(unassignedLatest?.cpu ?? 0);
+    const unassignedMem = Number(unassignedLatest?.mem ?? 0);
 
     return {
         projects: projectSummaries,
         iconBaseUrl: iconConfig().baseUrl,
         unassigned: {
-            cpu: Number(unassignedLatest?.cpu ?? 0),
-            mem: Number(unassignedLatest?.mem ?? 0),
+            cpu: unassignedCpu,
+            mem: unassignedMem,
+            ...serverShares({
+                cpu: unassignedCpu,
+                mem: unassignedMem,
+                cpuCount: hostCpuCount,
+                memTotal: hostMemTotal,
+                hostCpu,
+                hostMem,
+            }),
             spark: buildSpark48(byScopeRows.get(-1) || [], start24h, (r) => r.cpu),
             workloadCount: unassignedCount,
         },
-        hostCpu: Number(hostLatest?.cpu ?? 0),
-        hostCpuCount: Number(facts?.cpu_count ?? 0),
+        hostCpu,
+        hostMem,
+        hostCpuCount,
+        hostMemTotal,
     };
 }
 
@@ -607,18 +644,37 @@ async function getServerProjectEvents(userId, serverId, projectId, nowSec = Math
     const latestStatusEvent = events.find((e) => e.kind === "status");
     const since = latestStatusEvent ? latestStatusEvent.ts : parseSqlDateTime(project.created_date) ?? nowSec;
 
+    const facts = parseJson(serverRow.facts, null);
+    const hostLatest = await R.knex("server_metric")
+        .where({ server_id: serverRow.id, scope: 0, res: 0 })
+        .orderBy("ts", "desc")
+        .first("cpu", "mem", "mem_total");
+    const projLatest = await R.knex("server_metric")
+        .where({ server_id: serverRow.id, scope: project.id, res: 0 })
+        .orderBy("ts", "desc")
+        .first("cpu", "mem");
+    const cpuCount = Number(facts?.cpu_count ?? 0);
+    const memTotal = Number(facts?.mem_total ?? hostLatest?.mem_total ?? 0);
+    const hostCpu = Number(hostLatest?.cpu ?? 0);
+    const hostMem = Number(hostLatest?.mem ?? 0);
+
     const liveByKey = new Map();
     const workloads = matchedWorkloads.map((w) => {
         const key = workloadKey(w);
         liveByKey.set(key, true);
+        const cpu = Number(w.cpu_millicores ?? 0);
+        const mem = Number(w.mem_bytes ?? 0);
+        const pct = serverShares({ cpu, mem, cpuCount, memTotal, hostCpu, hostMem });
         return {
             key,
             kind: w.kind,
             name: w.name,
             user: w.user || "",
             state: w.state,
-            cpu: Number(w.cpu_millicores ?? 0),
-            mem: Number(w.mem_bytes ?? 0),
+            cpu,
+            mem,
+            cpuServerPct: pct.cpuServerPct,
+            memServerPct: pct.memServerPct,
             required: !retiredSet.has(key),
         };
     });
@@ -636,6 +692,8 @@ async function getServerProjectEvents(userId, serverId, projectId, nowSec = Math
                 state: "stopped",
                 cpu: 0,
                 mem: 0,
+                cpuServerPct: cpuCount > 0 ? 0 : null,
+                memServerPct: memTotal > 0 ? 0 : null,
                 required: true,
             });
         }
@@ -653,6 +711,14 @@ async function getServerProjectEvents(userId, serverId, projectId, nowSec = Math
             errorProjectId: project.error_project_id ?? null,
             errorProjectName: project.error_project_name ?? null,
             rules: project.rules,
+            ...serverShares({
+                cpu: Number(projLatest?.cpu ?? 0),
+                mem: Number(projLatest?.mem ?? 0),
+                cpuCount,
+                memTotal,
+                hostCpu,
+                hostMem,
+            }),
         },
         events,
         workloads,
