@@ -202,6 +202,9 @@ const { createIngest } = require("./errors/ingest");
 const { createErrorIngestRouter } = require("./routers/error-ingest-router");
 const { createErrorUploadRouter } = require("./routers/error-upload-router");
 const { errorSocketHandler } = require("./socket-handlers/error-socket-handler");
+const { createMcpOAuthRouter } = require("./mcp/oauth");
+const { createMcpRouter } = require("./routers/mcp-router");
+const { createV1ApiRouter } = require("./routers/v1-api-router");
 
 // Before the JSON parser: SDK envelopes are not JSON and are read as raw bytes
 const errorIngest = createIngest({
@@ -367,6 +370,7 @@ app.use(function (req, res, next) {
 
     // Before the static files: they rewrite every URL ending in "/" to its index.html, and sentry-cli posts to such URLs
     app.use(createErrorUploadRouter());
+    app.use(createMcpOAuthRouter());
 
     app.use(
         "/",
@@ -395,6 +399,8 @@ app.use(function (req, res, next) {
     app.use(betterAuthRouter);
 
     app.use(createMobileRouter({ onChannelsChanged: (userId) => sendNotificationList({ userID: userId }) }));
+    app.use(createV1ApiRouter());
+    app.use(createMcpRouter());
 
     // Tell the signed-in apps and browsers when an alarm starts, changes or stops, and keep the ring ladder running
     setAlarmEmitter((userId, state) => io.to(userId).emit("alarmState", state));

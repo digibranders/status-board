@@ -1928,5 +1928,20 @@
     "Hide": "Hide",
     "Clear all notifications": "Clear all notifications",
     "Upload logo": "Upload logo",
-    "Reset to default": "Reset to default"
+    "Reset to default": "Reset to default",
+    "autofixDispatchMode": "Dispatch Mode",
+    "autofixModeGithub": "GitHub Actions repository_dispatch (Claude Code / Codex PR)",
+    "autofixModeClaudeRoutine": "Claude Code Cloud Routine Trigger (API Webhook)",
+    "autofixModeWebhook": "Custom Cloud Agent Webhook (HMAC-SHA256 Signed)",
+    "autofixModeHelp": "Automatically wakes a cloud coding agent on new errors or monitor downtime so it can fetch context via MCP, fix the bug, and raise a Pull Request.",
+    "autofixPreferredAgent": "Preferred Coding Agent",
+    "autofixGithubRepo": "GitHub Repository (owner/repo)",
+    "autofixGithubToken": "GitHub Token (actions:write or repo scope)",
+    "autofixGithubTokenHelp": "Used only to send repository_dispatch events to your repository workflow.",
+    "autofixEventType": "Dispatch Event Type",
+    "autofixEndpointUrl": "Cloud Trigger / Webhook URL",
+    "autofixBearerToken": "Bearer Token (Optional)",
+    "autofixWebhookSecret": "HMAC Signing Secret (Optional)",
+    "autofixCooldownMinutes": "Deduplication Cooldown (Minutes)",
+    "autofixInstructions": "Agent Instructions (Optional)"
 }

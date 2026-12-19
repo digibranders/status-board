@@ -1,0 +1,17 @@
+{
+  "name": "status-board",
+  "displayName": "Status Board",
+  "version": "1.0.0",
+  "description": "Connect Claude Code to Status Board for live uptime monitoring, outage triage, Sentry-compatible error stack traces, and automated fix PRs.",
+  "author": {
+    "name": "Digibranders",
+    "url": "https://github.com/digibranders/status-board"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/digibranders/status-board",
+  "repository": "https://github.com/digibranders/status-board",
+  "commands": "./commands",
+  "agents": "./agents",
+  "skills": "./skills",
+  "mcpServers": "./.mcp.json"
+}

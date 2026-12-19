@@ -111,6 +111,7 @@ const VK = require("./notification-providers/vk");
 const VKTeams = require("./notification-providers/vkteams");
 const Milky = require("./notification-providers/milky");
 const MobilePush = require("./notification-providers/mobile-push");
+const AIAgentAutofix = require("./notification-providers/ai-agent-autofix");
 const { dispatchAll } = require("./notification-dispatch");
 const { recordDelivery } = require("./mobile/delivery");
 const { incidentKeyOf, resolveKind } = require("./mobile/push-payload");
@@ -240,6 +241,7 @@ class Notification {
             new VKTeams(),
             new Milky(),
             new MobilePush(),
+            new AIAgentAutofix(),
         ];
         for (let item of list) {
             if (!item.name) {
