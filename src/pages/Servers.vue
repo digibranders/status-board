@@ -156,7 +156,12 @@
                         class="ui-servers__tile-hottest"
                     >
                         <router-link :to="hottestLink" class="ui-servers__tile-link">
-                            {{ fleet.totals.hottest.projectName }}
+                            <ProjectIcon
+                                :url="hottestIconUrl"
+                                :name="fleet.totals.hottest.projectName"
+                                size="md"
+                            />
+                            <span class="ui-servers__tile-link-text">{{ fleet.totals.hottest.projectName }}</span>
                         </router-link>
                     </StatTile>
                     <StatTile
@@ -284,6 +289,23 @@ export default {
         hottestLink() {
             const h = this.fleet.totals.hottest;
             return h ? `/servers/${h.serverId}/projects/${h.projectId}` : "/servers";
+        },
+
+        /**
+         * Icon URL for the hottest project tile, falling back to fleet.servers lookup.
+         * @returns {string|null} Icon URL or null
+         */
+        hottestIconUrl() {
+            const h = this.fleet.totals.hottest;
+            if (!h) {
+                return null;
+            }
+            if (h.iconUrl) {
+                return h.iconUrl;
+            }
+            const srv = this.fleet.servers.find((s) => s && s.id === h.serverId);
+            const proj = srv?.projects?.find((p) => p && p.id === h.projectId);
+            return proj?.iconUrl || null;
         },
 
         /**
@@ -682,9 +704,19 @@ export default {
 }
 
 .ui-servers__tile-link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    max-width: 100%;
     font-family: var(--font-sans);
     color: var(--text-primary);
     text-decoration: none;
+}
+
+.ui-servers__tile-link-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .ui-servers__tile-link:hover {

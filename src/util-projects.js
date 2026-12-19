@@ -125,6 +125,7 @@ export function buildAllProjects({
                     serverName: server.name,
                     projectId: p.id,
                     projectName: p.name,
+                    iconUrl: p.iconUrl || null,
                 });
             }
 
@@ -133,6 +134,7 @@ export function buildAllProjects({
                 kind: "server",
                 id: p.id,
                 name: p.name,
+                iconUrl: p.iconUrl || null,
                 status: p.status || "unknown",
                 reason: p.reason || "",
                 serverId: server.id,
@@ -297,6 +299,7 @@ export function buildAllProjects({
             id: page.id ?? page.slug,
             name: page.title || page.slug,
             slug: page.slug,
+            icon: page.icon || null,
             description: page.description || "",
             published,
             status: published ? "up" : "unknown",

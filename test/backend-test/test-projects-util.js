@@ -40,6 +40,7 @@ describe("All Projects aggregation and filtering", () => {
                         {
                             id: 10,
                             name: "api",
+                            iconUrl: "https://example.com/api.png",
                             status: "up",
                             reason: "All workloads running",
                             cpu: 400,
@@ -113,6 +114,7 @@ describe("All Projects aggregation and filtering", () => {
         const apiServer1 = projects.find((p) => p.key === "server:1:10");
         const apiServer2 = projects.find((p) => p.key === "server:2:10");
         assert.strictEqual(apiServer1.serverName, "oyechats-vps");
+        assert.strictEqual(apiServer1.iconUrl, "https://example.com/api.png");
         assert.strictEqual(apiServer1.metricsAvailable, true);
         assert.strictEqual(apiServer1.cpu, 400);
         assert.strictEqual(apiServer1.errorProjectId, 5);
@@ -126,7 +128,12 @@ describe("All Projects aggregation and filtering", () => {
         const errProj = projects.find((p) => p.key === "errors:5");
         assert.strictEqual(errProj.linkedServers.length, 1);
         assert.strictEqual(errProj.linkedServers[0].serverId, 1);
+        assert.strictEqual(errProj.linkedServers[0].iconUrl, "https://example.com/api.png");
         assert.strictEqual(errProj.status, "down"); // because linked monitor 201 is DOWN
+
+        // Status page preserves its icon path
+        const statusPage = projects.find((p) => p.key === "status-page:1");
+        assert.strictEqual(statusPage.icon, "/icon.svg");
 
         // Group monitor summarizes children
         const group = projects.find((p) => p.key === "uptime:200");

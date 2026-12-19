@@ -193,6 +193,12 @@
                                     class="ui-pcard__name"
                                 >
                                     <PlatformIcon v-if="item.kind === 'errors'" :id="item.platform" />
+                                    <ProjectIcon
+                                        v-else
+                                        :url="cardIconUrl(item)"
+                                        :name="item.name"
+                                        size="md"
+                                    />
                                     <span>{{ item.name }}</span>
                                 </a>
                                 <router-link
@@ -201,6 +207,12 @@
                                     class="ui-pcard__name"
                                 >
                                     <PlatformIcon v-if="item.kind === 'errors'" :id="item.platform" />
+                                    <ProjectIcon
+                                        v-else
+                                        :url="cardIconUrl(item)"
+                                        :name="item.name"
+                                        size="md"
+                                    />
                                     <span>{{ item.name }}</span>
                                 </router-link>
                             </div>
@@ -408,7 +420,11 @@
                                 :to="`/servers/${srv.serverId}/projects/${srv.projectId}`"
                                 class="ui-pcard__link"
                             >
-                                <font-awesome-icon icon="server" aria-hidden="true" />
+                                <ProjectIcon
+                                    :url="srv.iconUrl || null"
+                                    :name="srv.projectName"
+                                    size="sm"
+                                />
                                 <span>{{ srv.serverName }} / {{ srv.projectName }}</span>
                             </router-link>
                             <router-link
@@ -439,8 +455,10 @@
 <script>
 import PlatformIcon from "../components/errors/PlatformIcon.vue";
 import ErrorSparkline from "../components/errors/Sparkline.vue";
+import ProjectIcon from "../components/servers/ProjectIcon.vue";
 import Sparkline from "../components/servers/Sparkline.vue";
 import StatusPill from "../components/servers/StatusPill.vue";
+import { getResBaseURL } from "../util-frontend";
 import { buildAllProjects, filterAllProjects, sortAllProjects } from "../util-projects";
 import { formatBytes, formatPercent, serverTone, shareOfHost } from "../util-servers";
 
@@ -452,6 +470,7 @@ export default {
     components: {
         ErrorSparkline,
         PlatformIcon,
+        ProjectIcon,
         Sparkline,
         StatusPill,
     },
@@ -850,6 +869,31 @@ export default {
                 (item.linkedServers && item.linkedServers.length > 0) ||
                 (item.linkedErrorProjects && item.linkedErrorProjects.length > 0)
             );
+        },
+
+        /**
+         * Resolve the icon URL passed to ProjectIcon for a unified project card.
+         * @param {object} item Unified project entry
+         * @returns {string|null} Resolved icon URL or null for fallback badge
+         */
+        cardIconUrl(item) {
+            if (!item) {
+                return null;
+            }
+            if (item.kind === "server") {
+                return item.iconUrl || null;
+            }
+            if (item.kind === "status-page" && item.icon) {
+                const raw = String(item.icon).trim();
+                if (!raw) {
+                    return null;
+                }
+                if (raw === "/icon.svg" || /^https?:\/\/|^data:/i.test(raw)) {
+                    return raw;
+                }
+                return getResBaseURL() + raw;
+            }
+            return null;
         },
     },
 };
