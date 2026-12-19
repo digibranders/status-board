@@ -275,7 +275,8 @@ function presentationFor(spec) {
         }
         return { channel: CHANNELS.emergencyRepeat, level: "emergency", soundFile: "emergency_full.wav", volume: 1.0 };
     }
-    if (spec.type === "alert") {
+    // An error alert is a notice to the app (it opens the issue) but must be heard, so it uses the alerts channel
+    if (spec.type === "alert" || (spec.type === "notice" && spec.payload?.issueId)) {
         return { channel: CHANNELS.alerts, level: "active", soundFile: "alert.wav", volume: null };
     }
     if (spec.type === "recovery") {
