@@ -595,15 +595,16 @@ export default {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-    padding: 0.75rem;
+    padding: 0.625rem;
     border-bottom: 1px solid var(--border-subtle);
     flex-shrink: 0;
 }
 
 .ui-mlist__filter-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.375rem;
     width: 100%;
 }
 
@@ -615,8 +616,8 @@ export default {
     position: relative;
     display: flex;
     align-items: center;
-    flex: 1 1 auto;
-    min-width: 0;
+    flex: 1 1 5.25rem;
+    min-width: 5.25rem;
 }
 
 .ui-mlist__search form {
@@ -625,7 +626,7 @@ export default {
 
 .ui-mlist__search-icon {
     position: absolute;
-    left: 0.625rem;
+    left: 0.5625rem;
     font-size: 0.75rem;
     color: var(--text-tertiary);
     pointer-events: none;
@@ -638,7 +639,7 @@ export default {
     border-radius: var(--radius-control);
     color: var(--text-primary);
     font-size: 0.8125rem;
-    padding: 0.4375rem 1.75rem;
+    padding: 0.4375rem 1.625rem;
 }
 
 .ui-mlist__search-input:focus {

@@ -259,3 +259,52 @@ class TimeDurationFormatter {
 }
 
 export const timeDurationFormatter = new TimeDurationFormatter();
+
+/**
+ * Clamp a sidebar width in pixels to the inclusive [minWidth, maxWidth] range.
+ * @param {number} width Candidate width in pixels
+ * @param {number} minWidth Minimum allowed width in pixels
+ * @param {number} maxWidth Maximum allowed width in pixels
+ * @returns {number} Clamped integer width in pixels
+ */
+export function clampSidebarWidth(width, minWidth, maxWidth) {
+    const upper = Math.max(minWidth, maxWidth);
+    return Math.round(Math.min(upper, Math.max(minWidth, width)));
+}
+
+/**
+ * Read a persisted sidebar width from localStorage, falling back to defaultWidth.
+ * @param {string} storageKey localStorage key
+ * @param {number} defaultWidth Default width in pixels
+ * @param {number} minWidth Minimum allowed width in pixels
+ * @param {number} maxWidth Maximum allowed width in pixels
+ * @returns {number} Clamped width in pixels
+ */
+export function readStoredSidebarWidth(storageKey, defaultWidth, minWidth, maxWidth) {
+    try {
+        const raw = localStorage.getItem(storageKey);
+        if (raw !== null) {
+            const parsed = Number(raw);
+            if (Number.isFinite(parsed) && parsed > 0) {
+                return clampSidebarWidth(parsed, minWidth, maxWidth);
+            }
+        }
+    } catch (error) {
+        // localStorage may be unavailable (private browsing, blocked storage); fall back to default.
+    }
+    return clampSidebarWidth(defaultWidth, minWidth, maxWidth);
+}
+
+/**
+ * Persist a sidebar width in pixels to localStorage when available.
+ * @param {string} storageKey localStorage key
+ * @param {number} width Width in pixels
+ * @returns {void}
+ */
+export function writeStoredSidebarWidth(storageKey, width) {
+    try {
+        localStorage.setItem(storageKey, String(Math.round(width)));
+    } catch (error) {
+        // localStorage may be unavailable; resizing still applies for the current session.
+    }
+}

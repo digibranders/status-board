@@ -1945,5 +1945,8 @@
     "autofixRoutineTokenHelp": "Required in this mode. Use the token from the routine's API trigger.",
     "autofixWebhookSecret": "HMAC Signing Secret (Optional)",
     "autofixCooldownMinutes": "Deduplication Cooldown (Minutes)",
-    "autofixInstructions": "Agent Instructions (Optional)"
+    "autofixInstructions": "Agent Instructions (Optional)",
+    "Resize navigation sidebar": "Resize navigation sidebar",
+    "Resize monitor sidebar": "Resize monitor sidebar",
+    "Drag to resize (double-click to reset)": "Drag to resize (double-click to reset)"
 }

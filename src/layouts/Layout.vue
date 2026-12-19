@@ -14,7 +14,8 @@
         <aside
             v-if="!$root.isMobile && $root.loggedIn"
             class="ui-sidebar"
-            :class="{ 'ui-sidebar--collapsed': sidebarCollapsed }"
+            :class="{ 'ui-sidebar--collapsed': sidebarCollapsed, 'ui-sidebar--resizing': sidebarResizing }"
+            :style="sidebarStyle"
         >
             <div class="ui-sidebar__brand-row">
                 <router-link to="/dashboard" class="ui-sidebar__brand">
@@ -127,6 +128,20 @@
                     </AppMenuItem>
                 </AppDropdownMenu>
             </div>
+
+            <ResizeHandle
+                v-if="!sidebarCollapsed"
+                v-model="sidebarWidth"
+                :default-width="sidebarBounds.defaultWidth"
+                :min-width="sidebarBounds.minWidth"
+                :max-width="sidebarBounds.maxWidth"
+                :get-max-width="getMaxSidebarWidth"
+                variant="border"
+                :aria-label="$t('Resize navigation sidebar')"
+                :title="$t('Drag to resize (double-click to reset)')"
+                @update:resizing="sidebarResizing = $event"
+                @commit="saveSidebarWidth"
+            />
         </aside>
 
         <!-- Mobile header -->
@@ -195,7 +210,14 @@ import Login from "../components/Login.vue";
 import CommandPalette from "../components/CommandPalette.vue";
 import compareVersions from "compare-versions";
 import { useToast } from "vue-toastification";
+import { readStoredSidebarWidth, writeStoredSidebarWidth } from "../util-frontend";
 const toast = useToast();
+
+const SIDEBAR_WIDTH_STORAGE_KEY = "sidebarWidth";
+const DEFAULT_SIDEBAR_WIDTH = 200;
+const MIN_SIDEBAR_WIDTH = 176;
+const MAX_SIDEBAR_WIDTH = 320;
+const MIN_MAIN_WIDTH = 360;
 
 export default {
     components: {
@@ -209,11 +231,35 @@ export default {
             numActiveToasts: 0,
             toastContainerObserver: null,
             sidebarCollapsed: false,
+            sidebarWidth: readStoredSidebarWidth(
+                SIDEBAR_WIDTH_STORAGE_KEY,
+                DEFAULT_SIDEBAR_WIDTH,
+                MIN_SIDEBAR_WIDTH,
+                MAX_SIDEBAR_WIDTH
+            ),
+            sidebarResizing: false,
             paletteOpen: false,
         };
     },
 
     computed: {
+        sidebarBounds() {
+            return {
+                defaultWidth: DEFAULT_SIDEBAR_WIDTH,
+                minWidth: MIN_SIDEBAR_WIDTH,
+                maxWidth: MAX_SIDEBAR_WIDTH,
+            };
+        },
+
+        sidebarStyle() {
+            if (this.sidebarCollapsed) {
+                return {};
+            }
+            return {
+                width: `${this.sidebarWidth}px`,
+            };
+        },
+
         shortcutHint() {
             return /Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318K" : "Ctrl K";
         },
@@ -292,6 +338,23 @@ export default {
         },
 
         /**
+         * Compute the maximum allowed navigation sidebar width for the current viewport.
+         * @returns {number} Maximum width in pixels
+         */
+        getMaxSidebarWidth() {
+            return Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, window.innerWidth - MIN_MAIN_WIDTH));
+        },
+
+        /**
+         * Persist the navigation sidebar width in localStorage.
+         * @param {number} width Width in pixels
+         * @returns {void}
+         */
+        saveSidebarWidth(width) {
+            writeStoredSidebarWidth(SIDEBAR_WIDTH_STORAGE_KEY, width);
+        },
+
+        /**
          * Clear all toast notifications.
          * @returns {void}
          */
@@ -342,7 +405,7 @@ export default {
 .ui-sidebar {
     display: flex;
     flex-direction: column;
-    width: 15.5rem;
+    width: 12.5rem;
     flex-shrink: 0;
     background-color: var(--surface-raised);
     border-right: 1px solid var(--border-subtle);
@@ -350,6 +413,14 @@ export default {
     position: sticky;
     top: 0;
     transition: width 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ui-sidebar:not(.ui-sidebar--collapsed) {
+    max-width: calc(100vw - 22.5rem);
+}
+
+.ui-sidebar--resizing {
+    transition: none;
 }
 
 .ui-sidebar--collapsed {
@@ -360,7 +431,7 @@ export default {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 1.25rem 0.75rem 1rem 1.25rem;
+    padding: 1.125rem 0.625rem 0.875rem 1rem;
 }
 
 .ui-sidebar--collapsed .ui-sidebar__brand-row {
@@ -387,6 +458,7 @@ export default {
 
 .ui-sidebar__brand-text {
     overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
@@ -426,7 +498,7 @@ export default {
     display: flex;
     flex-direction: column;
     gap: 0.125rem;
-    padding: 0.5rem 0.75rem;
+    padding: 0.5rem 0.625rem;
 }
 
 .ui-sidebar__link {
@@ -510,7 +582,7 @@ export default {
 
 .ui-sidebar__footer {
     margin-top: auto;
-    padding: 0.75rem;
+    padding: 0.625rem;
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
@@ -591,7 +663,7 @@ export default {
 .ui-main {
     flex: 1;
     min-width: 0;
-    padding: 1.75rem 2rem;
+    padding: 1.5rem;
 }
 
 .ui-shell--mobile .ui-main {

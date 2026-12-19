@@ -19,6 +19,7 @@ import PageHeader from "./PageHeader.vue";
 import EmptyState from "./EmptyState.vue";
 import Skeleton from "./Skeleton.vue";
 import Kbd from "./Kbd.vue";
+import ResizeHandle from "./ResizeHandle.vue";
 import SegmentedControl from "./SegmentedControl.vue";
 import FormSection from "./FormSection.vue";
 
@@ -44,6 +45,7 @@ export const uiComponents = {
     EmptyState,
     Skeleton,
     Kbd,
+    ResizeHandle,
     SegmentedControl,
     FormSection,
 };
@@ -56,7 +58,7 @@ export const uiComponents = {
  * @returns {void}
  */
 export function registerUiComponents(app) {
-    for (const [ name, component ] of Object.entries(uiComponents)) {
+    for (const [name, component] of Object.entries(uiComponents)) {
         app.component(name, component);
     }
 }
