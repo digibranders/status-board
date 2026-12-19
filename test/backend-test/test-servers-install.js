@@ -103,7 +103,8 @@ describe("agent distribution and installer", () => {
         assert.strictEqual(bad.status, 400);
     });
 
-    test("install.sh adds SupplementaryGroups only when SB_DOCKER_SOCKET is set", async () => {
+    // The installer is a Linux sh script that systemd runs, so Windows runners cannot execute it
+    test("install.sh adds SupplementaryGroups only when SB_DOCKER_SOCKET is set", { skip: process.platform === "win32" }, async () => {
         const token = "sbs_AbCdEfGhIjKlMnOpQrStUvWxYz012345";
         const res = await fetch(`${base}/agent/install.sh?token=${encodeURIComponent(token)}`);
         assert.strictEqual(res.status, 200);
