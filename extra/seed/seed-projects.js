@@ -37,6 +37,8 @@ const MONITORS = [
     ["CleanStart", "CMS health", "https://cms.cleanstart.com/api/health", "normal", "cms", false],
     ["CleanStart", "Events site", "https://events.cleanstart.com/", "normal", "website", true],
     ["CleanStart", "Community API", "https://community-api.cleanstart.com/", "normal", "api", true, ["200-299", "404"]],
+    ["CleanStart", "Partner portal", "https://partners.cleanstart.com/api/health", "critical", "api", true],
+    ["CleanStart", "Image registry site", "https://images.cleanstart.com/", "normal", "website", true],
     ["CleanStart", "Portal demo", "https://portal-demo.cleanstart.com/", "low", "app", false],
 
     ["Brandbasket", "Website", "https://www.brandbasket.in/", "critical", "website", true],
@@ -76,6 +78,7 @@ const MONITORS = [
     ["Eventus", "Partner portal", "https://eventus-partner-portal.vercel.app/", "critical", "app", true],
 
     ["Digibranders", "Website", "https://www.digibranders.com/", "critical", "website", true],
+    ["Digibranders", "Social dashboard", "https://social.digibranders.com/", "normal", "app", false],
     ["Photonmatters", "Website", "https://www.photonmatters.com/", "normal", "website", true],
     ["GKR Hospitality", "Website", "https://www.gkrhospitality.com/", "normal", "website", true],
     ["Alfeco Foundation", "Website", "https://alfecofoundation.vercel.app/", "normal", "website", true],
@@ -102,6 +105,10 @@ const PRODUCT_PAGES = [
     ["alsonotify", "Alsonotify", "Alsonotify"],
     ["currycook", "Currycook", "Currycook"],
     ["eventus", "Eventus", "Eventus"],
+    ["photonmatters", "Photonmatters", "Photonmatters"],
+    ["gkrhospitality", "GKR Hospitality", "GKR Hospitality"],
+    ["alfecofoundation", "Alfeco Foundation", "Alfeco Foundation"],
+    ["statusboard", "Status Board", "Status Board"],
 ];
 const KIND_GROUPS = [
     ["website", "Websites"],
