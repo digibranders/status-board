@@ -10,6 +10,7 @@ const { getIncidentFeed } = require("../mobile/incidents");
 const { acknowledge, snooze } = require("../mobile/ack");
 const errorProjects = require("../errors/projects");
 const errorStore = require("../errors/store");
+const { reportAutofix } = require("../errors/autofix-state");
 const { Notification } = require("../notification");
 
 const STATUS_LABELS = {
@@ -408,6 +409,18 @@ async function addErrorNote(userId, issueId, note) {
 }
 
 /**
+ * Record what an auto-fix session found and notify the owner.
+ * @param {string} userId Owner user ID
+ * @param {number} issueId Issue ID
+ * @param {{outcome: string, prUrl: ?string, summary: string}} input Result
+ * @returns {Promise<{ok: boolean, issueId: number, notified: boolean}>} Result
+ */
+async function reportAutofixResult(userId, issueId, input) {
+    const { notified } = await reportAutofix(userId, Number(issueId), input);
+    return { ok: true, issueId: Number(issueId), notified };
+}
+
+/**
  * List status pages and their active pinned incidents.
  * @returns {Promise<object[]>} Status pages
  */
@@ -671,6 +684,7 @@ module.exports = {
     getErrorIssueDetails,
     updateErrorIssues,
     addErrorNote,
+    reportAutofixResult,
     listStatusPages,
     postStatusPageIncident,
     getActiveAlertsTriageBundle,

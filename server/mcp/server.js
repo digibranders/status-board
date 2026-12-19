@@ -379,6 +379,26 @@ function createStatusBoardMcpServer(authContext) {
     );
 
     server.registerTool(
+        "report_autofix_result",
+        {
+            title: "Report Auto-Fix Result",
+            description:
+                "Call this once, when you have opened a pull request for an error issue or decided it needs no code fix. Status Board records the result and tells the owner. Only one report is accepted per auto-fix.",
+            inputSchema: {
+                issueId: z.number().int().positive(),
+                outcome: z.enum(["pr_opened", "no_fix"]),
+                prUrl: z.string().max(300).optional(),
+                summary: z.string().min(1).max(1500),
+            },
+        },
+        async ({ issueId, outcome, prUrl, summary }) => {
+            assertScope(authContext, "mcp:write");
+            const result = await service.reportAutofixResult(userId, issueId, { outcome, prUrl, summary });
+            return okToolResult(`Recorded the auto-fix result for issue #${issueId}.`, result);
+        }
+    );
+
+    server.registerTool(
         "acknowledge_incident",
         {
             title: "Acknowledge Outage Incident",
