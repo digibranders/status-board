@@ -5,3 +5,4 @@
 - Task 3 | b55beb4 | `cd agent && go test ./internal/cgroups -count=1 && go vet ./internal/cgroups` passed
 - Task 4 | ecf963c | `cd agent && go test ./internal/systemdstate -count=1 && go vet ./internal/systemdstate` passed
 - Task 5 | 08d01bb | `cd agent && go test ./internal/docker -count=1 && go vet ./internal/docker` passed
+- Task 6 | 440c963 | `cd agent && go test ./internal/software -count=1 && go vet ./internal/software` passed
