@@ -3,7 +3,7 @@
  * product-wide All Projects screen.
  */
 
-const STATUS_RANK = {
+export const STATUS_RANK = {
     down: 0,
     degraded: 1,
     up: 2,
@@ -265,6 +265,7 @@ export function buildAllProjects({
             id: m.id,
             name: m.name,
             monitorType: m.type || "",
+            url: m.url || "",
             isGroup: m.type === "group",
             status,
             reason: status === "down" || status === "degraded" ? latestMonitorMessage(m, heartbeatList) : "",
