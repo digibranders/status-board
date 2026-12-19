@@ -203,3 +203,80 @@ export function summarise(points) {
         latest,
     };
 }
+
+/**
+ * Map a resource usage percentage to a visual status tone.
+ * Returns "down" at 95 or above, "warn" at 80 or above, else "ok".
+ * @param {number|null|undefined} percent Usage percentage (0 to 100)
+ * @returns {"ok"|"warn"|"down"} Tone name
+ */
+export function serverTone(percent) {
+    if (!Number.isFinite(percent)) {
+        return "ok";
+    }
+    if (percent >= 95) {
+        return "down";
+    }
+    if (percent >= 80) {
+        return "warn";
+    }
+    return "ok";
+}
+
+/**
+ * Build the ordered attention list for the Fleet overview page.
+ * Servers down come first, then projects down, then projects degraded.
+ * Projects belonging to a server that is itself down are omitted.
+ * @param {{servers?: Array<object>, totals?: object}|null|undefined} fleet Fleet reply from getFleet
+ * @returns {Array<{type: "server"|"project", severity: "down"|"degraded", serverId: number|string, serverName: string, projectId?: number|string, projectName?: string, reason?: string}>} Ordered attention items
+ */
+export function fleetAttention(fleet) {
+    const servers = Array.isArray(fleet?.servers) ? fleet.servers : [];
+    const serversDown = [];
+    const projectsDown = [];
+    const projectsDegraded = [];
+
+    for (const server of servers) {
+        if (!server) {
+            continue;
+        }
+        if (server.status === "down") {
+            const item = {
+                type: "server",
+                severity: "down",
+                serverId: server.id,
+                serverName: server.name,
+            };
+            if (server.reason) {
+                item.reason = server.reason;
+            }
+            serversDown.push(item);
+            continue;
+        }
+
+        const projects = Array.isArray(server.projects) ? server.projects : [];
+        for (const project of projects) {
+            if (!project || (project.status !== "down" && project.status !== "degraded")) {
+                continue;
+            }
+            const item = {
+                type: "project",
+                severity: project.status,
+                serverId: server.id,
+                serverName: server.name,
+                projectId: project.id,
+                projectName: project.name,
+            };
+            if (project.reason) {
+                item.reason = project.reason;
+            }
+            if (project.status === "down") {
+                projectsDown.push(item);
+            } else {
+                projectsDegraded.push(item);
+            }
+        }
+    }
+
+    return [ ...serversDown, ...projectsDown, ...projectsDegraded ];
+}

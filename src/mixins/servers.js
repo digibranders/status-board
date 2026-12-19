@@ -24,11 +24,18 @@ export default {
 
         /**
          * Format a stored timestamp as a relative time string.
+         * Numeric values are treated as Unix seconds.
          * @param {string|number} time Stored timestamp
          * @returns {string} Relative time label
          */
         ago(time) {
-            return time ? this.$root.toDayjs(time).fromNow() : "";
+            if (!time) {
+                return "";
+            }
+            if (typeof time === "number") {
+                return this.$root.unixToDayjs(time).fromNow();
+            }
+            return this.$root.toDayjs(time).fromNow();
         },
     },
 };

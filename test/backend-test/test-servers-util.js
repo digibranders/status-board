@@ -10,6 +10,8 @@ const {
     seriesColor,
     toChartData,
     summarise,
+    fleetAttention,
+    serverTone,
 } = require("../../src/util-servers");
 
 describe("servers utilities", () => {
@@ -114,5 +116,68 @@ describe("servers utilities", () => {
         assert.strictEqual(summarise([]), null);
         assert.strictEqual(summarise(null), null);
         assert.strictEqual(summarise([ { ts: 1000, value: null }, { ts: 2000, value: NaN } ]), null);
+    });
+
+    test("fleetAttention orders servers down, then projects down, then projects degraded", () => {
+        const fleet = {
+            servers: [
+                {
+                    id: 1,
+                    name: "web-1",
+                    status: "up",
+                    projects: [
+                        { id: 10, name: "worker", status: "degraded", reason: "4 restarts in 10m" },
+                        { id: 11, name: "api", status: "down", reason: "unit failed" },
+                        { id: 12, name: "cron", status: "up", reason: "" },
+                    ],
+                },
+                {
+                    id: 2,
+                    name: "db-1",
+                    status: "down",
+                    projects: [
+                        { id: 20, name: "postgres", status: "down", reason: "missing" },
+                        { id: 21, name: "backup", status: "degraded", reason: "oom" },
+                    ],
+                },
+                {
+                    id: 3,
+                    name: "edge-1",
+                    status: "degraded",
+                    projects: [
+                        { id: 30, name: "proxy", status: "degraded", reason: "high restarts" },
+                    ],
+                },
+            ],
+            totals: { online: 2, total: 3, projectsDown: 1, hottest: null },
+        };
+
+        assert.deepStrictEqual(fleetAttention(fleet), [
+            { type: "server", severity: "down", serverId: 2, serverName: "db-1" },
+            { type: "project", severity: "down", serverId: 1, serverName: "web-1", projectId: 11, projectName: "api", reason: "unit failed" },
+            { type: "project", severity: "degraded", serverId: 1, serverName: "web-1", projectId: 10, projectName: "worker", reason: "4 restarts in 10m" },
+            { type: "project", severity: "degraded", serverId: 3, serverName: "edge-1", projectId: 30, projectName: "proxy", reason: "high restarts" },
+        ]);
+    });
+
+    test("fleetAttention returns empty array when everything is up or input is missing", () => {
+        assert.deepStrictEqual(fleetAttention({
+            servers: [
+                { id: 1, name: "web-1", status: "up", projects: [ { id: 10, name: "site", status: "up" } ] },
+            ],
+            totals: { online: 1, total: 1, projectsDown: 0, hottest: null },
+        }), []);
+        assert.deepStrictEqual(fleetAttention(null), []);
+        assert.deepStrictEqual(fleetAttention({}), []);
+    });
+
+    test("serverTone maps thresholds inclusively at 80 and 95", () => {
+        assert.strictEqual(serverTone(0), "ok");
+        assert.strictEqual(serverTone(79.9), "ok");
+        assert.strictEqual(serverTone(80), "warn");
+        assert.strictEqual(serverTone(94.9), "warn");
+        assert.strictEqual(serverTone(95), "down");
+        assert.strictEqual(serverTone(100), "down");
+        assert.strictEqual(serverTone(null), "ok");
     });
 });
