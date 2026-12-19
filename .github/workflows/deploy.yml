@@ -1,0 +1,106 @@
+name: Deploy
+
+# Deploys the Status Board image to the production VPS.
+#   Docker Publish succeeds on main -> deploys ghcr.io/digibranders/status-board:sha-<commit> (automatic)
+#   Run workflow by hand            -> deploys any published sha tag, which is also how you roll back to an older build
+#
+# The server runs deploy/deploy.sh through a forced SSH command (docs/deploy.md). It pulls the image, backs up the data,
+# starts the new version and restores the old one if it does not become healthy.
+#
+# Setup, once (docs/deploy.md): add the secrets DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS, DEPLOY_HOST and DEPLOY_USER
+# to the "production" environment. Add required reviewers to that environment to turn this into a one-click approval.
+
+on:
+  workflow_run:
+    workflows: ["Docker Publish"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Full commit sha of a published image to deploy (40 hex characters)"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Only from the original repository, and only after a successful push build on main
+    if: >-
+      github.repository == 'digibranders/status-board' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    permissions:
+      contents: read
+      packages: read # short-lived token the server uses to pull the private image
+
+    steps:
+      - name: Work out the image tag
+        id: tag
+        env:
+          INPUT_SHA: ${{ inputs.sha }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          sha="${INPUT_SHA:-$RUN_SHA}"
+          if [[ ! "${sha}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::expected a full 40 character commit sha, got '${sha}'"
+            exit 1
+          fi
+          echo "tag=sha-${sha}" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy over SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          SSH_USER: ${{ secrets.DEPLOY_USER }}
+          REGISTRY_TOKEN: ${{ github.token }}
+          IMAGE_TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          for name in SSH_KEY KNOWN_HOSTS HOST SSH_USER; do
+            if [ -z "${!name}" ]; then
+              echo "::error::the ${name} deploy secret is not set (see docs/deploy.md)"
+              exit 1
+            fi
+          done
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${SSH_KEY}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "${KNOWN_HOSTS}" > ~/.ssh/known_hosts
+          # The token goes over stdin so it never appears in a command line or the job log.
+          # The forced command on the server takes the tag as its only argument.
+          printf '%s' "${REGISTRY_TOKEN}" | ssh \
+            -i ~/.ssh/deploy_key \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=15 \
+            "${SSH_USER}@${HOST}" "${IMAGE_TAG}"
+
+      - name: Check the public site
+        env:
+          URL: ${{ vars.DEPLOY_HEALTH_URL }}
+        run: |
+          if [ -z "${URL}" ]; then
+            echo "DEPLOY_HEALTH_URL is not set, skipping the public check"
+            exit 0
+          fi
+          for _ in 1 2 3 4 5 6; do
+            if curl -fsS -o /dev/null --max-time 10 "${URL}"; then
+              echo "public check ok"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::${URL} did not answer after the deploy"
+          exit 1

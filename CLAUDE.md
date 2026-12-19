@@ -6,10 +6,12 @@
 - Live at https://statusboard.fynix.digital: nginx (443, websocket upgrade, certbot Let's Encrypt) proxies to `127.0.0.1:3001`. DNS is the `statusboard` A record in the Cloudflare account of admin@digibranders.com, zone `fynix.digital`, DNS only, pointing at 201.18.204.36.
 - Compose project in `/opt/status-board`: `compose.yml`, `status-board.env` (Brevo key and addresses, mode 600), `seed-projects.js`, `src/` (rsynced repo), `data/` (SQLite `status-board.db`), `data.bak-*` (backups). The container is capped at 1 GB of RAM and uses about 250 MB.
 - nginx files: `/etc/nginx/sites-available/status-board` and `/etc/nginx/conf.d/connection-upgrade.conf`.
-- Image `status-board:local` is built on the box from `/opt/status-board/src`. The `ghcr.io` images are private, so do not try to pull them. Check with the owner before deploying.
+- Image `status-board:local` is built on the box from `/opt/status-board/src`. The `ghcr.io` images are private: only the deploy workflow pulls them, with a short-lived token (see `docs/deploy.md`). Do not pull them by hand. Check with the owner before a manual deploy.
 - Maintenance: a weekly cron (user `portaldeploy`, Sunday 03:30) prunes Docker build cache older than 7 days and untagged images, logging to `/opt/cleanstart/docker-prune.log`.
 
 ### Rebuild and deploy
+
+Once the pipeline in `docs/deploy.md` is set up, a merge to `main` deploys by itself (Docker Publish, then Deploy, with a data backup and automatic rollback). The steps below are the manual route and the fallback.
 
 1. `rsync -az` the repo to `/opt/status-board/src/`, leaving out `node_modules`, `.git`, `data`, `dist`, `tmp`, `private` and the top level `mobile` app. Keep `server/mobile`: the server needs it at runtime, so never exclude `mobile` by bare name.
 2. On the box, with `nice -n 15` (needs `docker-buildx`): build the base once with `docker build -f docker/debian-base.dockerfile --target base3 -t status-board-base:base3 .`, then `docker build -f docker/dockerfile --target release --build-arg BASE_IMAGE=status-board-base:base3 -t status-board:local .`.

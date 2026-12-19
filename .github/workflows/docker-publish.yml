@@ -74,7 +74,8 @@ jobs:
               TAGS="${TAGS} -t ${IMAGE}:latest"
             fi
           else
-            TAGS="-t ${IMAGE}:edge"
+            # The sha tag is immutable and is what the deploy workflow ships and rolls back to
+            TAGS="-t ${IMAGE}:edge -t ${IMAGE}:sha-${GITHUB_SHA}"
           fi
           echo "args=${TAGS}" >> "$GITHUB_OUTPUT"
 
