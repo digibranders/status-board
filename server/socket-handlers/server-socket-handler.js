@@ -3,6 +3,7 @@ const { log } = require("../../src/util");
 const { StatusBoardServer } = require("../status-board-server");
 const servers = require("../servers/servers");
 const projects = require("../servers/projects");
+const apps = require("../servers/apps");
 const metrics = require("../servers/metrics");
 
 /**
@@ -106,6 +107,23 @@ function serverSocketHandler(socket, hooks = {}) {
 
     handle("retireServerWorkload", async (serverId, key) => {
         await projects.retireWorkload(socket.userID, serverId, key);
+        return {};
+    });
+
+    handle("saveServerApp", async (serverId, projectId, input) => {
+        const app = await apps.saveApp(socket.userID, serverId, projectId, input);
+        return {
+            app: { id: app.id },
+        };
+    });
+
+    handle("deleteServerApp", async (serverId, projectId, appId) => {
+        await apps.deleteApp(socket.userID, serverId, projectId, appId);
+        return {};
+    });
+
+    handle("reorderServerApps", async (serverId, projectId, ids) => {
+        await apps.reorderApps(socket.userID, serverId, projectId, ids);
         return {};
     });
 }

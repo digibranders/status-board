@@ -188,15 +188,266 @@ function unitPrefix(name) {
     return { prefix: base.slice(0, idx), sep };
 }
 
+const SHARED_DB_PATTERNS = ["postgresql@*", "redis-server*", "mysql*", "mariadb*", "mongod*"];
+const SYSTEM_PATTERNS = [
+    "nginx.service",
+    "ssh.service",
+    "sshd.service",
+    "auditd.service",
+    "fail2ban.service",
+    "clamav-*",
+    "monarx-agent.service",
+    "cron.service",
+    "containerd.service",
+    "docker.service",
+];
+
 /**
- * Suggest candidate projects from unassigned workloads.
+ * Convert a hyphen/underscore-delimited segment into Title Case words.
+ * @param {string} raw Input slug
+ * @returns {string} Title-cased label
+ */
+function titleCase(raw) {
+    return String(raw || "")
+        .split(/[-_\s]+/)
+        .filter(Boolean)
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+        .join(" ");
+}
+
+/**
+ * Strip `.service` suffix from a systemd unit name.
+ * @param {string} name Systemd unit name
+ * @returns {string} Base unit name
+ */
+function stripServiceSuffix(name) {
+    return String(name || "").replace(/\.service$/, "");
+}
+
+/**
+ * Extract optional working directory from a workload or its labels.
+ * @param {object} w Workload object
+ * @returns {?string} Working directory or null
+ */
+function workingFolder(w) {
+    const val = w.cwd ?? w.workingDir ?? w.working_dir ?? w.labels?.cwd ?? w.labels?.working_dir ?? w.labels?.WorkingDirectory;
+    return typeof val === "string" && val.trim() ? val.trim() : null;
+}
+
+/**
+ * Extract optional program executable name from a workload or its labels.
+ * @param {object} w Workload object
+ * @returns {?string} Program name or null
+ */
+function programName(w) {
+    const val = w.program ?? w.exe ?? w.comm ?? w.labels?.program ?? w.labels?.exe ?? w.labels?.comm;
+    return typeof val === "string" && val.trim() ? val.trim() : null;
+}
+
+/**
+ * Extract optional listening port specification from a workload or its labels.
+ * @param {object} w Workload object
+ * @returns {?string} Port string or null
+ */
+function listenPorts(w) {
+    const val = w.listen ?? w.ports ?? w.labels?.listen ?? w.labels?.ports;
+    if (val === null || val === undefined) {
+        return null;
+    }
+    const str = Array.isArray(val) ? val.join(",") : String(val).trim();
+    return str || null;
+}
+
+/**
+ * Check whether two numbered sibling units (`X` and `X2`/`X-2`) belong in one merged app.
+ * @param {object} baseW Base workload (`X`)
+ * @param {object} cloneW Numbered sibling workload (`X2` or `X-2`)
+ * @returns {boolean} True when sharing working directory or listening on different ports of one program
+ */
+function shouldMergeNumberedPair(baseW, cloneW) {
+    const wdA = workingFolder(baseW);
+    const wdB = workingFolder(cloneW);
+    if (wdA && wdB && wdA === wdB) {
+        return true;
+    }
+    const progA = programName(baseW);
+    const progB = programName(cloneW);
+    const portsA = listenPorts(baseW);
+    const portsB = listenPorts(cloneW);
+    return Boolean(progA && progB && progA === progB && portsA && portsB && portsA !== portsB);
+}
+
+/**
+ * Build app suggestions inside a Docker Compose project when 2+ services are present.
+ * @param {string} composeName Compose project label value
+ * @param {object[]} members Container workloads in the project
+ * @returns {object[]} App suggestions (empty for single-service compose projects)
+ */
+function buildComposeApps(composeName, members) {
+    const byService = new Map();
+    for (const w of members) {
+        const svc = w.labels?.["com.docker.compose.service"] || "";
+        if (!svc) {
+            continue;
+        }
+        if (!byService.has(svc)) {
+            byService.set(svc, []);
+        }
+        byService.get(svc).push(w);
+    }
+    if (byService.size < 2) {
+        return [];
+    }
+
+    const apps = [];
+    for (const [svc, svcMembers] of byService.entries()) {
+        const dashPrefix = `${composeName}-${svc}-`;
+        let pattern;
+        if (svcMembers.every((w) => w.name.startsWith(dashPrefix))) {
+            pattern = `${dashPrefix}*`;
+        } else if (svcMembers.length === 1) {
+            pattern = svcMembers[0].name;
+        } else {
+            pattern = `*${svc}*`;
+        }
+        apps.push({
+            name: titleCase(svc),
+            rules: [{ type: "container", pattern }],
+            workloadKeys: svcMembers.map(workloadKey),
+            instanceCount: svcMembers.length,
+        });
+    }
+    return apps;
+}
+
+/**
+ * Build app suggestions for a multi-unit systemd project prefix group.
+ * @param {string} prefix Shared project prefix
+ * @param {object[]} members Systemd workloads in the group
+ * @returns {object[]} App suggestions
+ */
+function buildSystemdApps(prefix, members) {
+    const apps = [];
+    const templates = new Map();
+    const regularByStem = new Map();
+    const regularList = [];
+
+    for (const w of members) {
+        const stem = stripServiceSuffix(w.name);
+        const atIdx = stem.indexOf("@");
+        if (atIdx > 0) {
+            const tplBase = stem.slice(0, atIdx);
+            if (!templates.has(tplBase)) {
+                templates.set(tplBase, []);
+            }
+            templates.get(tplBase).push(w);
+        } else {
+            regularByStem.set(stem, w);
+            regularList.push({ w, stem });
+        }
+    }
+
+    const appSuffixName = (stem) => {
+        if (stem.startsWith(`${prefix}-`) || stem.startsWith(`${prefix}@`)) {
+            return titleCase(stem.slice(prefix.length + 1));
+        }
+        return titleCase(stem);
+    };
+
+    for (const [tplBase, tplMembers] of templates.entries()) {
+        apps.push({
+            name: appSuffixName(tplBase),
+            rules: [{ type: "unit", pattern: `${tplBase}@*` }],
+            workloadKeys: tplMembers.map(workloadKey),
+            instanceCount: tplMembers.length,
+        });
+    }
+
+    const groupedRegular = new Map();
+    const mergedBases = new Set();
+    const absorbed = new Set();
+
+    for (const { w, stem } of regularList) {
+        const match = /^(.+?)-?(\d+)$/.exec(stem);
+        if (match) {
+            const baseStem = match[1];
+            const baseW = regularByStem.get(baseStem);
+            if (baseW && shouldMergeNumberedPair(baseW, w)) {
+                mergedBases.add(baseStem);
+                if (!groupedRegular.has(baseStem)) {
+                    groupedRegular.set(baseStem, [baseW]);
+                }
+                groupedRegular.get(baseStem).push(w);
+                absorbed.add(stem);
+            }
+        }
+    }
+
+    for (const { w, stem } of regularList) {
+        if (absorbed.has(stem)) {
+            continue;
+        }
+        const groupMembers = groupedRegular.get(stem) || [w];
+        const isMerged = mergedBases.has(stem);
+        apps.push({
+            name: appSuffixName(stem),
+            rules: [{ type: "unit", pattern: isMerged ? `${stem}*` : w.name }],
+            workloadKeys: groupMembers.map(workloadKey),
+            instanceCount: groupMembers.length,
+        });
+    }
+
+    return apps;
+}
+
+/**
+ * Collect unassigned workloads matching a fixed pattern list.
+ * @param {object[]} ungrouped Unassigned workloads
+ * @param {Set<string>} usedKeys Already assigned workload keys
+ * @param {string[]} patterns Fixed unit patterns
+ * @returns {{rules: object[], workloadKeys: string[]}|null} Fixed group match or null when absent
+ */
+function matchFixedUnitGroup(ungrouped, usedKeys, patterns) {
+    const matchedRules = [];
+    const matchedKeys = [];
+    for (const pattern of patterns) {
+        const rule = { type: "unit", pattern };
+        const hits = [];
+        for (const w of ungrouped) {
+            const key = workloadKey(w);
+            if (usedKeys.has(key) || (w.state !== undefined && w.state !== "running")) {
+                continue;
+            }
+            if (matchRule(rule, w)) {
+                hits.push(key);
+            }
+        }
+        if (hits.length > 0) {
+            matchedRules.push(rule);
+            for (const key of hits) {
+                usedKeys.add(key);
+                matchedKeys.push(key);
+            }
+        }
+    }
+    if (matchedKeys.length === 0) {
+        return null;
+    }
+    return {
+        rules: matchedRules,
+        workloadKeys: matchedKeys,
+    };
+}
+
+/**
+ * Suggest candidate projects and optional apps from unassigned workloads.
  * @param {object[]} workloads Current workloads snapshot
  * @param {object[]} existingProjects Existing projects on the server
- * @returns {{name: string, rules: object[], workloadKeys: string[]}[]} Suggested groups
+ * @returns {{name: string, rules: object[], workloadKeys: string[], apps: object[]}[]} Suggested groups
  */
 function suggest(workloads, existingProjects = []) {
-    const assigned = assign(workloads, existingProjects);
-    const ungrouped = (workloads || []).filter((w) => assigned.get(workloadKey(w)) === null);
+    const assigned = assignApps(workloads, existingProjects);
+    const ungrouped = (workloads || []).filter((w) => (assigned.get(workloadKey(w))?.projectId ?? null) === null);
     const usedKeys = new Set();
     const suggestions = [];
 
@@ -221,17 +472,28 @@ function suggest(workloads, existingProjects = []) {
             name,
             rules: [{ type: "compose", pattern: name }],
             workloadKeys: keys,
+            apps: buildComposeApps(name, members),
         });
     }
 
-    // 2. Group remaining systemd units sharing a prefix before first '-' or '@'
+    // Reserve Shared databases and System units before prefix grouping so they do not form bogus prefix groups,
+    // and append them at the end so they sit lowest in priority.
+    const sharedDbMatch = matchFixedUnitGroup(ungrouped, usedKeys, SHARED_DB_PATTERNS);
+    const systemMatch = matchFixedUnitGroup(ungrouped, usedKeys, SYSTEM_PATTERNS);
+
+    // 2. Group remaining running systemd units sharing a prefix before first '-' or '@'
     const unitGroups = new Map();
+    const soloUnits = [];
     for (const w of ungrouped) {
         if (usedKeys.has(workloadKey(w)) || w.kind !== "systemd") {
             continue;
         }
+        if (w.state !== undefined && w.state !== "running") {
+            continue;
+        }
         const parsed = unitPrefix(w.name);
         if (!parsed) {
+            soloUnits.push(w);
             continue;
         }
         if (!unitGroups.has(parsed.prefix)) {
@@ -241,8 +503,10 @@ function suggest(workloads, existingProjects = []) {
         group.seps.add(parsed.sep);
         group.members.push(w);
     }
+
     for (const [prefix, group] of unitGroups.entries()) {
         if (group.members.length < 2) {
+            soloUnits.push(...group.members);
             continue;
         }
         const keys = group.members.map(workloadKey);
@@ -256,13 +520,25 @@ function suggest(workloads, existingProjects = []) {
             name: prefix,
             rules,
             workloadKeys: keys,
+            apps: buildSystemdApps(prefix, group.members),
         });
     }
 
-    // 3. Group remaining workloads by Linux user when owning at least 2
+    for (const w of soloUnits) {
+        const key = workloadKey(w);
+        usedKeys.add(key);
+        suggestions.push({
+            name: stripServiceSuffix(w.name),
+            rules: [{ type: "unit", pattern: w.name }],
+            workloadKeys: [key],
+            apps: [],
+        });
+    }
+
+    // 3. Group remaining non-systemd workloads by Linux user when owning at least 2
     const userGroups = new Map();
     for (const w of ungrouped) {
-        if (usedKeys.has(workloadKey(w)) || !w.user) {
+        if (usedKeys.has(workloadKey(w)) || !w.user || w.kind === "systemd") {
             continue;
         }
         if (!userGroups.has(w.user)) {
@@ -278,6 +554,24 @@ function suggest(workloads, existingProjects = []) {
             name: user,
             rules: [{ type: "user", pattern: user }],
             workloadKeys: members.map(workloadKey),
+            apps: [],
+        });
+    }
+
+    if (sharedDbMatch) {
+        suggestions.push({
+            name: "Shared databases",
+            rules: sharedDbMatch.rules,
+            workloadKeys: sharedDbMatch.workloadKeys,
+            apps: [],
+        });
+    }
+    if (systemMatch) {
+        suggestions.push({
+            name: "System",
+            rules: systemMatch.rules,
+            workloadKeys: systemMatch.workloadKeys,
+            apps: [],
         });
     }
 

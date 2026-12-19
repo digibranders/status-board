@@ -6,6 +6,7 @@ const { isServerSilent, parseSqlDateTime } = require("./time");
 const { LATEST_AGENT_VERSION } = require("./agent-version");
 const { iconConfig } = require("./icon");
 const { serverShares } = require("./shares");
+const { appScope, appIdFromScope, isAppScope } = require("./scope");
 
 const RANGES = {
     "1h": 3600,
@@ -315,7 +316,7 @@ async function getFleet(userId, nowSec = Math.floor(Date.now() / 1000)) {
         const { allProjects, derivedMap } = await loadServerProjectsState(s, nowSec);
         const projChips = [];
         for (const p of allProjects) {
-            const { derived } = derivedMap.get(p.id);
+            const { derived, apps: appStates } = derivedMap.get(p.id);
             if (derived.status === "down") {
                 projectsDown++;
             }
@@ -325,6 +326,8 @@ async function getFleet(userId, nowSec = Math.floor(Date.now() / 1000)) {
                 iconUrl: p.icon_url ?? null,
                 status: derived.status,
                 reason: derived.reason,
+                appCount: appStates.length,
+                appsNeedingAttention: appStates.filter((a) => a.derived.status !== "up").length,
             });
 
             if (cpuCount > 0) {
@@ -408,13 +411,23 @@ async function getSeries(userId, serverId, { scope = 0, range = "24h" } = {}, no
     const server = await requireServer(userId, serverId);
     const resolution = pickResolution(range);
     const numScope = Number(scope);
-    if (!Number.isInteger(numScope) || numScope < -1) {
+    if (!Number.isInteger(numScope)) {
+        throw new Error("Invalid scope");
+    }
+    if (numScope !== 0 && numScope !== -1 && numScope <= 0 && !isAppScope(numScope)) {
         throw new Error("Invalid scope");
     }
     if (numScope > 0) {
         const proj = await R.knex("server_project").where({ id: numScope, server_id: server.id }).first("id");
         if (!proj) {
             throw new Error("Project not found");
+        }
+    } else if (isAppScope(numScope)) {
+        const appRow = await R.knex("server_app")
+            .where({ id: appIdFromScope(numScope), server_id: server.id })
+            .first("id");
+        if (!appRow) {
+            throw new Error("App not found");
         }
     }
 
@@ -443,32 +456,12 @@ async function getSeries(userId, serverId, { scope = 0, range = "24h" } = {}, no
 }
 
 /**
- * Fetch stacked per-project series (top 7 + Other + Unassigned) and host total line.
- * @param {string} userId Owner user ID
- * @param {number} serverId Server ID
- * @param {{range: string, metric: "cpu"|"mem"}} opts Query options
- * @param {number} nowSec Current unix seconds
- * @returns {Promise<{resolution: 0|1|2, series: object[], host: object[]}>} Stacked series response
- * @throws {Error} When metric is invalid
+ * Index metric rows into per-scope timestamp->value maps and return sorted unique timestamps.
+ * @param {object[]} rows Metric rows
+ * @param {"cpu"|"mem"} metric Metric column
+ * @returns {{timestamps: number[], byScope: Map<number, Map<number, number>>}} Indexed metric series
  */
-async function getStacked(userId, serverId, { range = "24h", metric = "cpu" } = {}, nowSec = Math.floor(Date.now() / 1000)) {
-    if (metric !== "cpu" && metric !== "mem") {
-        throw new Error("Invalid metric");
-    }
-    const server = await requireServer(userId, serverId);
-    const resolution = pickResolution(range);
-    const cutoff = nowSec - RANGES[range];
-
-    const projectRows = await R.knex("server_project").where({ server_id: server.id }).select("id", "name", "icon_url");
-    const nameById = new Map(projectRows.map((p) => [p.id, p.name]));
-    const iconById = new Map(projectRows.map((p) => [p.id, p.icon_url ?? null]));
-
-    const rows = await R.knex("server_metric")
-        .where({ server_id: server.id, res: resolution })
-        .andWhere("ts", ">=", cutoff)
-        .orderBy("ts", "asc")
-        .select("scope", "ts", metric);
-
+function indexStackedRows(rows, metric) {
     const tsSet = new Set();
     const byScope = new Map();
     for (const r of rows) {
@@ -478,8 +471,143 @@ async function getStacked(userId, serverId, { range = "24h", metric = "cpu" } = 
         }
         byScope.get(r.scope).set(r.ts, Number(r[metric] ?? 0));
     }
+    return {
+        timestamps: Array.from(tsSet).sort((a, b) => a - b),
+        byScope,
+    };
+}
 
-    const timestamps = Array.from(tsSet).sort((a, b) => a - b);
+/**
+ * Resolve server capacity totals for stacked chart replies.
+ * @param {object} server Server database row
+ * @returns {Promise<{cpuMillicores: ?number, memBytes: ?number}>} Capacity totals
+ */
+async function readServerCapacity(server) {
+    const facts = parseJson(server.facts, null);
+    const latestHost = await R.knex("server_metric")
+        .where({ server_id: server.id, scope: 0, res: 0 })
+        .orderBy("ts", "desc")
+        .first("mem_total");
+    const cpuCount = Number(facts?.cpu_count ?? 0);
+    const memTotal = Number(facts?.mem_total ?? latestHost?.mem_total ?? 0);
+    return {
+        cpuMillicores: cpuCount > 0 ? cpuCount * 1000 : null,
+        memBytes: memTotal > 0 ? memTotal : null,
+    };
+}
+
+/**
+ * Fetch stacked per-project or per-app series (top 7 + Other + optional Unassigned) and host/project total line.
+ * @param {string} userId Owner user ID
+ * @param {number} serverId Server ID
+ * @param {{range?: string, metric?: "cpu"|"mem", by?: "project"|"app", projectId?: number}} opts Query options
+ * @param {number} nowSec Current unix seconds
+ * @returns {Promise<{resolution: 0|1|2, series: object[], host: object[], capacity: object}>} Stacked series response
+ * @throws {Error} When metric, mode, or project is invalid
+ */
+async function getStacked(
+    userId,
+    serverId,
+    { range = "24h", metric = "cpu", by = "project", projectId = null } = {},
+    nowSec = Math.floor(Date.now() / 1000)
+) {
+    if (metric !== "cpu" && metric !== "mem") {
+        throw new Error("Invalid metric");
+    }
+    if (by !== "project" && by !== "app") {
+        throw new Error("Invalid stacked mode");
+    }
+    const server = await requireServer(userId, serverId);
+    const resolution = pickResolution(range);
+    const cutoff = nowSec - RANGES[range];
+    const capacity = await readServerCapacity(server);
+
+    if (by === "app") {
+        const pid = Number(projectId) || 0;
+        const project = await R.knex("server_project")
+            .where({ id: pid, server_id: server.id })
+            .first("id", "name");
+        if (!project) {
+            throw new Error("Project not found");
+        }
+        const appRows = await R.knex("server_app")
+            .where({ server_id: server.id, project_id: project.id })
+            .select("id", "name");
+        const appNameById = new Map(appRows.map((a) => [a.id, a.name]));
+        const allowedScopes = [project.id, ...appRows.map((a) => appScope(a.id))];
+
+        const rows = await R.knex("server_metric")
+            .where({ server_id: server.id, res: resolution })
+            .whereIn("scope", allowedScopes)
+            .andWhere("ts", ">=", cutoff)
+            .orderBy("ts", "asc")
+            .select("scope", "ts", metric);
+
+        const { timestamps, byScope } = indexStackedRows(rows, metric);
+        const projMap = byScope.get(project.id) ?? new Map();
+        const host = timestamps.map((ts) => ({ ts, value: projMap.get(ts) ?? 0 }));
+
+        const appEntries = [];
+        for (const [scopeId, pointsMap] of byScope.entries()) {
+            if (!isAppScope(scopeId)) {
+                continue;
+            }
+            const id = appIdFromScope(scopeId);
+            let area = 0;
+            for (const val of pointsMap.values()) {
+                area += val;
+            }
+            appEntries.push({
+                scope: scopeId,
+                appId: id,
+                name: appNameById.get(id) || `App #${id}`,
+                area,
+                pointsMap,
+            });
+        }
+        appEntries.sort((a, b) => (b.area !== a.area ? b.area - a.area : a.appId - b.appId));
+
+        const top7 = appEntries.slice(0, 7);
+        const rest = appEntries.slice(7);
+        const series = top7.map((entry) => ({
+            scope: entry.scope,
+            name: entry.name,
+            iconUrl: null,
+            points: timestamps.map((ts) => ({ ts, value: entry.pointsMap.get(ts) ?? 0 })),
+        }));
+
+        const otherPoints = timestamps.map((ts) => {
+            const projVal = projMap.get(ts) ?? 0;
+            let shown = 0;
+            for (const entry of top7) {
+                shown += entry.pointsMap.get(ts) ?? 0;
+            }
+            return { ts, value: Math.max(0, projVal - shown) };
+        });
+        if (rest.length > 0 || otherPoints.some((p) => p.value > 0)) {
+            series.push({
+                scope: -2,
+                name: "Other",
+                iconUrl: null,
+                points: otherPoints,
+            });
+        }
+
+        return { resolution, series, host, capacity };
+    }
+
+    const projectRows = await R.knex("server_project").where({ server_id: server.id }).select("id", "name", "icon_url");
+    const nameById = new Map(projectRows.map((p) => [p.id, p.name]));
+    const iconById = new Map(projectRows.map((p) => [p.id, p.icon_url ?? null]));
+
+    const rows = await R.knex("server_metric")
+        .where({ server_id: server.id, res: resolution })
+        .andWhere("ts", ">=", cutoff)
+        .andWhere((qb) => qb.where("scope", ">=", 0).orWhere("scope", -1))
+        .orderBy("ts", "asc")
+        .select("scope", "ts", metric);
+
+    const { timestamps, byScope } = indexStackedRows(rows, metric);
     const hostMap = byScope.get(0) ?? new Map();
     const host = timestamps.map((ts) => ({ ts, value: hostMap.get(ts) ?? 0 }));
 
@@ -499,12 +627,7 @@ async function getStacked(userId, serverId, { range = "24h", metric = "cpu" } = 
             pointsMap,
         });
     }
-    projectEntries.sort((a, b) => {
-        if (b.area !== a.area) {
-            return b.area - a.area;
-        }
-        return a.scope - b.scope;
-    });
+    projectEntries.sort((a, b) => (b.area !== a.area ? b.area - a.area : a.scope - b.scope));
 
     const top7 = projectEntries.slice(0, 7);
     const rest = projectEntries.slice(7);
@@ -539,23 +662,96 @@ async function getStacked(userId, serverId, { range = "24h", metric = "cpu" } = 
         points: timestamps.map((ts) => ({ ts, value: unassignedMap.get(ts) ?? 0 })),
     });
 
-    const facts = parseJson(server.facts, null);
-    const latestHost = await R.knex("server_metric")
-        .where({ server_id: server.id, scope: 0, res: 0 })
-        .orderBy("ts", "desc")
-        .first("mem_total");
-    const cpuCount = Number(facts?.cpu_count ?? 0);
-    const memTotal = Number(facts?.mem_total ?? latestHost?.mem_total ?? 0);
-
     return {
         resolution,
         series,
         host,
-        capacity: {
-            cpuMillicores: cpuCount > 0 ? cpuCount * 1000 : null,
-            memBytes: memTotal > 0 ? memTotal : null,
-        },
+        capacity,
     };
+}
+
+/**
+ * Format app summaries and computed Other remainder for a project.
+ * @param {object} params Summary inputs
+ * @param {object[]} params.appStates Derived app states for this project
+ * @param {object[]} params.matchedWorkloads Snapshot workloads matched to this project
+ * @param {number} params.projCpu Project latest CPU in millicores
+ * @param {number} params.projMem Project latest memory in bytes
+ * @param {number} params.start24h 24h window start unix seconds
+ * @param {Map<number, object[]>} params.byScopeRows 24h metric rows keyed by scope
+ * @param {(scope: number) => Promise<?object>} params.latestOf Latest raw metric row lookup
+ * @param {Map<number, {restarts: number, oom: number}>} params.appCounts24h 24h event counts keyed by app ID
+ * @param {number} params.cpuCount Host CPU count
+ * @param {number} params.memTotal Host total memory bytes
+ * @param {number} params.hostCpu Latest host CPU millicores
+ * @param {number} params.hostMem Latest host memory bytes in use
+ * @returns {Promise<{apps: object[], other: ?object}>} Apps array and nullable Other object
+ */
+async function buildProjectAppsAndOther({
+    appStates,
+    matchedWorkloads,
+    projCpu,
+    projMem,
+    start24h,
+    byScopeRows,
+    latestOf,
+    appCounts24h,
+    cpuCount,
+    memTotal,
+    hostCpu,
+    hostMem,
+}) {
+    if (!appStates || appStates.length === 0) {
+        return { apps: [], other: null };
+    }
+
+    const apps = [];
+    let sumAppsCpu = 0;
+    let sumAppsMem = 0;
+    let sumAppsWorkloads = 0;
+
+    for (const state of appStates) {
+        const { app, derived, matchedWorkloads: appMatched } = state;
+        const scope = appScope(app.id);
+        const latest = await latestOf(scope);
+        const cpu = Number(latest?.cpu ?? 0);
+        const mem = Number(latest?.mem ?? 0);
+        sumAppsCpu += cpu;
+        sumAppsMem += mem;
+        sumAppsWorkloads += appMatched.length;
+        const evCounts = appCounts24h.get(app.id) ?? { restarts: 0, oom: 0 };
+
+        apps.push({
+            id: app.id,
+            name: app.name,
+            url: app.url ?? null,
+            priority: Number(app.priority ?? 0),
+            status: derived.status,
+            reason: derived.reason,
+            rules: app.rules,
+            cpu,
+            mem,
+            ...serverShares({ cpu, mem, cpuCount, memTotal, hostCpu, hostMem }),
+            spark: buildSpark48(byScopeRows.get(scope) || [], start24h, (r) => r.cpu),
+            restarts24h: evCounts.restarts,
+            oom24h: evCounts.oom,
+            workloadCount: appMatched.length,
+            instanceCount: appMatched.length,
+        });
+    }
+
+    const otherCpu = Math.max(0, projCpu - sumAppsCpu);
+    const otherMem = Math.max(0, projMem - sumAppsMem);
+    const otherShares = serverShares({ cpu: otherCpu, mem: otherMem, cpuCount, memTotal, hostCpu, hostMem });
+    const other = {
+        cpu: otherCpu,
+        mem: otherMem,
+        cpuServerPct: otherShares.cpuServerPct,
+        memServerPct: otherShares.memServerPct,
+        workloadCount: Math.max(0, matchedWorkloads.length - sumAppsWorkloads),
+    };
+
+    return { apps, other };
 }
 
 /**
@@ -591,9 +787,10 @@ async function getServerProjects(userId, serverId, nowSec = Math.floor(Date.now(
         .andWhere("ts", ">=", start24h)
         .whereIn("kind", ["restart", "oom"])
         .whereNotNull("project_id")
-        .select("project_id", "kind");
+        .select("project_id", "app_id", "kind");
 
     const counts24h = new Map();
+    const appCounts24h = new Map();
     for (const ev of eventRows24h) {
         if (!counts24h.has(ev.project_id)) {
             counts24h.set(ev.project_id, { restarts: 0, oom: 0 });
@@ -603,6 +800,17 @@ async function getServerProjects(userId, serverId, nowSec = Math.floor(Date.now(
             entry.restarts++;
         } else {
             entry.oom++;
+        }
+        if (ev.app_id !== null && ev.app_id !== undefined) {
+            if (!appCounts24h.has(ev.app_id)) {
+                appCounts24h.set(ev.app_id, { restarts: 0, oom: 0 });
+            }
+            const appEntry = appCounts24h.get(ev.app_id);
+            if (ev.kind === "restart") {
+                appEntry.restarts++;
+            } else {
+                appEntry.oom++;
+            }
         }
     }
 
@@ -629,11 +837,25 @@ async function getServerProjects(userId, serverId, nowSec = Math.floor(Date.now(
 
     const projectSummaries = [];
     for (const p of allProjects) {
-        const { derived } = derivedMap.get(p.id);
+        const { derived, matchedWorkloads, apps: appStates } = derivedMap.get(p.id);
         const latest = await latestOf(p.id);
         const evCounts = counts24h.get(p.id) ?? { restarts: 0, oom: 0 };
         const cpu = Number(latest?.cpu ?? 0);
         const mem = Number(latest?.mem ?? 0);
+        const { apps, other } = await buildProjectAppsAndOther({
+            appStates,
+            matchedWorkloads,
+            projCpu: cpu,
+            projMem: mem,
+            start24h,
+            byScopeRows,
+            latestOf,
+            appCounts24h,
+            cpuCount: hostCpuCount,
+            memTotal: hostMemTotal,
+            hostCpu,
+            hostMem,
+        });
         projectSummaries.push({
             id: p.id,
             name: p.name,
@@ -648,6 +870,9 @@ async function getServerProjects(userId, serverId, nowSec = Math.floor(Date.now(
             cpu,
             mem,
             ...serverShares({ cpu, mem, cpuCount: hostCpuCount, memTotal: hostMemTotal, hostCpu, hostMem }),
+            appCount: apps.length,
+            apps,
+            other,
             spark: buildSpark48(byScopeRows.get(p.id) || [], start24h, (r) => r.cpu),
             restarts24h: evCounts.restarts,
             oom24h: evCounts.oom,
@@ -693,23 +918,31 @@ async function getServerProjects(userId, serverId, nowSec = Math.floor(Date.now(
 async function getServerProjectEvents(userId, serverId, projectId, nowSec = Math.floor(Date.now() / 1000)) {
     const serverRow = await requireServer(userId, serverId);
     const pid = Number(projectId) || 0;
-    const { allProjects, registry, derivedMap } = await loadServerProjectsState(serverRow, nowSec);
+    const { allProjects, registry, snapAssign, derivedMap } = await loadServerProjectsState(serverRow, nowSec);
     const project = allProjects.find((p) => p.id === pid);
     if (!project) {
         throw new Error("Project not found");
     }
 
-    const { derived, matchedWorkloads, retiredSet } = derivedMap.get(project.id);
+    const { derived, matchedWorkloads, retiredSet, apps: appStates } = derivedMap.get(project.id);
 
-    const events = await R.knex("server_event")
+    const eventRows = await R.knex("server_event")
         .where({ server_id: serverRow.id, project_id: project.id })
         .orderBy("ts", "desc")
         .orderBy("id", "desc")
         .limit(200)
-        .select("id", "ts", "kind", "detail");
+        .select("id", "ts", "kind", "detail", "app_id");
 
-    const latestStatusEvent = events.find((e) => e.kind === "status");
+    const latestStatusEvent = eventRows.find((e) => e.kind === "status" && (e.app_id === null || e.app_id === undefined))
+        || eventRows.find((e) => e.kind === "status");
     const since = latestStatusEvent ? latestStatusEvent.ts : parseSqlDateTime(project.created_date) ?? nowSec;
+    const events = eventRows.map((e) => ({
+        id: e.id,
+        ts: e.ts,
+        kind: e.kind,
+        detail: e.detail,
+        appId: e.app_id ?? null,
+    }));
 
     const facts = parseJson(serverRow.facts, null);
     const hostLatest = await R.knex("server_metric")
@@ -724,6 +957,71 @@ async function getServerProjectEvents(userId, serverId, projectId, nowSec = Math
     const memTotal = Number(facts?.mem_total ?? hostLatest?.mem_total ?? 0);
     const hostCpu = Number(hostLatest?.cpu ?? 0);
     const hostMem = Number(hostLatest?.mem ?? 0);
+    const projCpu = Number(projLatest?.cpu ?? 0);
+    const projMem = Number(projLatest?.mem ?? 0);
+
+    const start24h = nowSec - RANGES["24h"];
+    const scopesToLoad = [project.id, ...project.apps.map((a) => appScope(a.id))];
+    const projMetricRows24h = await R.knex("server_metric")
+        .where({ server_id: serverRow.id, res: 0 })
+        .whereIn("scope", scopesToLoad)
+        .andWhere("ts", ">=", start24h)
+        .orderBy("ts", "asc")
+        .select("scope", "ts", "cpu", "mem");
+    const byScopeRows = new Map();
+    for (const row of projMetricRows24h) {
+        if (!byScopeRows.has(row.scope)) {
+            byScopeRows.set(row.scope, []);
+        }
+        byScopeRows.get(row.scope).push(row);
+    }
+
+    const appEventRows24h = await R.knex("server_event")
+        .where({ server_id: serverRow.id, project_id: project.id })
+        .andWhere("ts", ">=", start24h)
+        .whereIn("kind", ["restart", "oom"])
+        .whereNotNull("app_id")
+        .select("app_id", "kind");
+    const appCounts24h = new Map();
+    for (const ev of appEventRows24h) {
+        if (!appCounts24h.has(ev.app_id)) {
+            appCounts24h.set(ev.app_id, { restarts: 0, oom: 0 });
+        }
+        const entry = appCounts24h.get(ev.app_id);
+        if (ev.kind === "restart") {
+            entry.restarts++;
+        } else {
+            entry.oom++;
+        }
+    }
+
+    const latestOf = async (scope) => {
+        const list = byScopeRows.get(scope);
+        if (list && list.length > 0) {
+            return list[list.length - 1];
+        }
+        return (
+            (await R.knex("server_metric")
+                .where({ server_id: serverRow.id, scope, res: 0 })
+                .orderBy("ts", "desc")
+                .first("cpu", "mem")) ?? null
+        );
+    };
+
+    const { apps, other } = await buildProjectAppsAndOther({
+        appStates,
+        matchedWorkloads,
+        projCpu,
+        projMem,
+        start24h,
+        byScopeRows,
+        latestOf,
+        appCounts24h,
+        cpuCount,
+        memTotal,
+        hostCpu,
+        hostMem,
+    });
 
     const liveByKey = new Map();
     const workloads = matchedWorkloads.map((w) => {
@@ -743,6 +1041,7 @@ async function getServerProjectEvents(userId, serverId, projectId, nowSec = Math
             cpuServerPct: pct.cpuServerPct,
             memServerPct: pct.memServerPct,
             required: !retiredSet.has(key),
+            appId: snapAssign.get(key)?.appId ?? null,
         };
     });
 
@@ -750,7 +1049,8 @@ async function getServerProjectEvents(userId, serverId, projectId, nowSec = Math
     const regAssign = assignApps(registry, allProjects);
     for (const r of registry) {
         const key = workloadKey(r);
-        if (regAssign.get(key)?.projectId === project.id && !liveByKey.has(key) && !r.retired) {
+        const regAssigned = regAssign.get(key);
+        if (regAssigned?.projectId === project.id && !liveByKey.has(key) && !r.retired) {
             workloads.push({
                 key,
                 kind: r.kind,
@@ -762,6 +1062,7 @@ async function getServerProjectEvents(userId, serverId, projectId, nowSec = Math
                 cpuServerPct: cpuCount > 0 ? 0 : null,
                 memServerPct: memTotal > 0 ? 0 : null,
                 required: true,
+                appId: regAssigned.appId ?? null,
             });
         }
     }
@@ -779,14 +1080,16 @@ async function getServerProjectEvents(userId, serverId, projectId, nowSec = Math
             errorProjectName: project.error_project_name ?? null,
             rules: project.rules,
             ...serverShares({
-                cpu: Number(projLatest?.cpu ?? 0),
-                mem: Number(projLatest?.mem ?? 0),
+                cpu: projCpu,
+                mem: projMem,
                 cpuCount,
                 memTotal,
                 hostCpu,
                 hostMem,
             }),
         },
+        apps,
+        other,
         events,
         workloads,
     };
@@ -805,9 +1108,24 @@ async function suggestServerProjects(userId, serverId) {
         .where({ server_id: serverRow.id })
         .orderBy("priority", "asc")
         .orderBy("id", "asc");
+    const rawApps = await R.knex("server_app")
+        .where({ server_id: serverRow.id })
+        .orderBy("priority", "asc")
+        .orderBy("id", "asc");
+    const appsByProject = new Map();
+    for (const a of rawApps) {
+        if (!appsByProject.has(a.project_id)) {
+            appsByProject.set(a.project_id, []);
+        }
+        appsByProject.get(a.project_id).push({
+            ...a,
+            rules: parseJson(a.rules, []),
+        });
+    }
     const existing = rawProjects.map((p) => ({
         ...p,
         rules: parseJson(p.rules, []),
+        apps: appsByProject.get(p.id) || [],
     }));
     return {
         suggestions: suggest(snapshot, existing),
