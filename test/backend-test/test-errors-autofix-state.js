@@ -287,6 +287,33 @@ describe("auto-fix report", () => {
         assert.strictEqual((await activity(id)).length, 1);
     });
 
+    test("with a project repository, only that repository is accepted", async () => {
+        const repoProject = (await projects.createProject("alice", { name: "Repo Shop", githubRepo: "mine/shop" })).id;
+        const issueIn = async (n) => {
+            const [id] = await R.knex("error_issue").insert({
+                project_id: repoProject,
+                fingerprint: `own-${n}`,
+                title: "own",
+                first_seen: "2026-12-18 10:00:00",
+                last_seen: "2026-12-18 10:00:00",
+                event_count: 1,
+            });
+            await store.logActivity(R.knex, id, "autofix");
+            return id;
+        };
+        // acme/web is on an owner channel but is not this project's repository
+        const rejected = await issueIn(1);
+        await assert.rejects(
+            reportAutofix("alice", rejected, { outcome: "pr_opened", prUrl: "https://github.com/acme/web/pull/3", summary: "x" }),
+            /repository set on this project/
+        );
+        assert.strictEqual((await activity(rejected)).length, 1);
+        // The project's repository needs no channel with that repository
+        const accepted = await issueIn(2);
+        await reportAutofix("alice", accepted, { outcome: "pr_opened", prUrl: "https://github.com/Mine/Shop/pull/3", summary: "x" });
+        assert.strictEqual((await activity(accepted)).pop().kind, "autofix_pr");
+    });
+
     test("rejects dot segments in the repository path", async () => {
         const id = await issueWith(["autofix"]);
         for (const prUrl of ["https://github.com/../web/pull/7", "https://github.com/acme/../pull/7", "https://github.com/./web/pull/7"]) {

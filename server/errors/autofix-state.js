@@ -95,15 +95,26 @@ async function reportAutofix(userId, issueId, { outcome, prUrl, summary }) {
     if (opened && !repo) {
         throw new Error("prUrl must be a GitHub pull request URL");
     }
-    // A prompt-injected session could name any repository, so the link must be one the owner set up
+    // A prompt-injected session could name any repository, so the link must be one the owner set up.
+    // A repository on the project wins; without one, the repositories of the owner's auto-fix channels count.
     if (opened) {
-        const rows = await R.knex("notification").where({ user_id: userId, active: true });
-        const allowed = rows
-            .map((row) => parseConfig(row.config))
-            .filter((config) => config?.type === "aiAgentAutofix")
-            .map((config) => String(config.autofixGithubRepo ?? "").trim().toLowerCase());
+        const project = await R.knex("error_project").where({ id: issue.project_id }).first("github_repo");
+        let allowed;
+        if (project?.github_repo) {
+            allowed = [project.github_repo.toLowerCase()];
+        } else {
+            const rows = await R.knex("notification").where({ user_id: userId, active: true });
+            allowed = rows
+                .map((row) => parseConfig(row.config))
+                .filter((config) => config?.type === "aiAgentAutofix")
+                .map((config) => String(config.autofixGithubRepo ?? "").trim().toLowerCase());
+        }
         if (!allowed.includes(repo.toLowerCase())) {
-            throw new Error("prUrl must be a pull request in a repository set on one of your auto-fix channels");
+            throw new Error(
+                project?.github_repo
+                    ? "prUrl must be a pull request in the repository set on this project"
+                    : "prUrl must be a pull request in a repository set on one of your auto-fix channels"
+            );
         }
     }
 

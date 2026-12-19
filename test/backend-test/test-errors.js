@@ -239,6 +239,17 @@ describe("error tracking", () => {
         assert.strictEqual(metas[0].issueId, 41);
     });
 
+    test("alert meta carries the project's GitHub repository", async () => {
+        const metas = [];
+        const alerter = createAlerter({ send: async (_channels, _message, meta) => metas.push(meta) });
+        const row = await R.knex("error_project").where({ id: project.id }).first();
+        const issue = { change: "new", title: "TypeError: repo", culprit: "app.js", issueId: 45 };
+        await alerter.alert({ ...row, github_repo: "acme/web" }, issue, normalizeEvent({ environment: "production" }));
+        await alerter.alert({ ...row, github_repo: "" }, { ...issue, issueId: 46 }, normalizeEvent({ environment: "production" }));
+        assert.strictEqual(metas[0].repo, "acme/web");
+        assert.strictEqual(metas[1].repo, "");
+    });
+
     test("alert meta carries autofix verdict", async () => {
         const metas = [];
         const alerter = createAlerter({ send: async (_channels, _message, meta) => metas.push(meta) });

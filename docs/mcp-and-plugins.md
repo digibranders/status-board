@@ -86,8 +86,9 @@ When an error project reports a new or returning error, Status Board classifies 
 
 ### For each project
 
-1. In **Settings → Notifications → Setup Notification**, create an **AI Agent Auto-Fix (Cloud PR)** channel with mode **Claude Code Cloud Routine Trigger (API Webhook)**. Enter the trigger URL in **Cloud Trigger / Webhook URL**, the **Bearer Token** (required in this mode), and the repo in the **GitHub Repository** field (`owner/repo`). Routine channels are for Error Tracking projects only: monitor alerts are skipped.
-2. Attach the channel to the Error Tracking project, together with your phone push channel. The push channel receives the "Fix PR ready for review" message.
+1. In **Settings → Notifications → Setup Notification**, create an **AI Agent Auto-Fix (Cloud PR)** channel with mode **Claude Code Cloud Routine Trigger (API Webhook)**. Enter the trigger URL in **Cloud Trigger / Webhook URL**, the **Bearer Token** (required in this mode), and, as a fallback, a repo in the **GitHub Repository** field (`owner/repo`). Routine channels are for Error Tracking projects only: monitor alerts are skipped.
+2. Set the repo on the project itself: **Errors → project settings → GitHub repository** (`owner/repo`, or a pasted GitHub URL). The project's repo always wins. The channel's repository is only the fallback for a project with none, so one channel can serve many projects.
+3. Attach the channel to the Error Tracking project, together with your phone push channel. The push channel receives the "Fix PR ready for review" message.
 
 ### The routine prompt
 
@@ -104,7 +105,7 @@ A production error from Status Board is described in the routine-fire-payload bl
 6. Call report_autofix_result with outcome "pr_opened", the PR URL and a one-paragraph summary.
 ```
 
-`report_autofix_result` (REST: `POST /api/v1/errors/issues/:id/autofix-result`) takes outcome `pr_opened` with a GitHub PR URL, or `no_fix`, plus a summary. Status Board rejects any PR URL that is not `https://github.com/<owner>/<repo>/pull/<n>`, and the repository must be the one set on one of your auto-fix channels. It accepts one report per dispatch. The PR link in the "Fix PR ready" message is therefore always in a repository you configured.
+`report_autofix_result` (REST: `POST /api/v1/errors/issues/:id/autofix-result`) takes outcome `pr_opened` with a GitHub PR URL, or `no_fix`, plus a summary. Status Board rejects any PR URL that is not `https://github.com/<owner>/<repo>/pull/<n>`, and the repository must be the project's own repo. A project with no repo of its own accepts a repo set on one of your auto-fix channels. It accepts one report per dispatch. The PR link in the "Fix PR ready" message is therefore always in a repository you configured.
 
 ### Dispatch rules
 

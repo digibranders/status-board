@@ -267,6 +267,48 @@ describe("AIAgentAutofix cloud PR notification provider", () => {
         assert.match(await provider.send(routineNotif(), "m", null, null, meta), /Fired Claude session/);
     });
 
+    test("the project's repository beats the channel's in the routine fire text, and the channel's is the fallback", async () => {
+        const provider = new AIAgentAutofix();
+        await provider.send(routineNotif(), "m", null, null, await issueMeta(routineErrorMeta, { repo: "proj/own" }));
+        assert.ok(received.at(-1).body.text.includes("proj/own"));
+        assert.ok(!received.at(-1).body.text.includes("acme/web"));
+        await provider.send(routineNotif(), "m", null, null, await issueMeta(routineErrorMeta, { repo: "" }));
+        assert.ok(received.at(-1).body.text.includes("acme/web"));
+    });
+
+    test("the project's repository is the github_dispatch target, and the channel's is the fallback", async () => {
+        const provider = new AIAgentAutofix();
+        const notif = {
+            id: 12,
+            autofixMode: "github_dispatch",
+            autofixGithubApiBase: base,
+            autofixGithubRepo: "chan/repo",
+            autofixGithubToken: "ghp_test_token",
+        };
+        await provider.send(notif, "m", null, null, await issueMeta(routineErrorMeta, { repo: "proj/own" }));
+        assert.strictEqual(received.at(-1).path, "/repos/proj/own/dispatches");
+        await provider.send(notif, "m", null, null, await issueMeta(routineErrorMeta, { repo: "" }));
+        assert.strictEqual(received.at(-1).path, "/repos/chan/repo/dispatches");
+    });
+
+    test("with no repository on the project or the channel, both modes still throw", async () => {
+        const provider = new AIAgentAutofix();
+        await assert.rejects(
+            provider.send({ ...routineNotif(), autofixGithubRepo: "" }, "m", null, null, await issueMeta(routineErrorMeta, { repo: "" })),
+            /Repository must be in 'owner\/repo' format\./
+        );
+        await assert.rejects(
+            provider.send(
+                { id: 13, autofixMode: "github_dispatch", autofixGithubApiBase: base, autofixGithubToken: "t" },
+                "m",
+                null,
+                null,
+                await issueMeta(routineErrorMeta, { repo: "" })
+            ),
+            /GitHub repository must be in 'owner\/repo' format\./
+        );
+    });
+
     test("claude_routine without a bearer token throws before any request and releases the claim", async () => {
         const provider = new AIAgentAutofix();
         const meta = await issueMeta(routineErrorMeta);

@@ -17,6 +17,15 @@ const ROUTINE_HEADERS = {
 };
 
 /**
+ * @param {object} notification Notification config
+ * @param {?object} meta Alert meta
+ * @returns {string} The project's repository, else the one set on the channel
+ */
+function repoFor(notification, meta) {
+    return String(meta?.repo || notification.autofixGithubRepo || "").trim();
+}
+
+/**
  * Notification provider that dispatches actionable downtime and error alerts to cloud coding agents
  * (Claude Code Action, OpenAI Codex Action, Claude Code Cloud Routines, or custom webhook runners)
  * so they can automatically investigate via Status Board MCP, fix the root cause, and raise a PR.
@@ -221,7 +230,7 @@ class AIAgentAutofix extends NotificationProvider {
             if (this.isCoolingDown(notification, payload, meta)) {
                 return "Skipped duplicate dispatch within cooldown window.";
             }
-            return (await this.dispatch(notification, mode, payload)).message;
+            return (await this.dispatch(notification, mode, payload, meta)).message;
         }
 
         if (meta.autofix?.verdict !== "fix" && !meta.manualTrigger) {
@@ -261,7 +270,7 @@ class AIAgentAutofix extends NotificationProvider {
 
         let result;
         try {
-            result = await this.dispatch(notification, mode, payload);
+            result = await this.dispatch(notification, mode, payload, meta);
         } catch (error) {
             await markAutofixFailed(activityId, error.message).catch((e) => log.error("errors", `Cannot release auto-fix claim: ${e.message}`));
             throw error;
@@ -275,12 +284,13 @@ class AIAgentAutofix extends NotificationProvider {
      * @param {object} notification Notification config
      * @param {string} mode Auto-fix mode
      * @param {object} payload Built payload
+     * @param {?object} meta Alert meta, whose repo is the project's repository
      * @returns {Promise<{message: string, sessionUrl?: string}>} Result text and the cloud session url, when there is one
      */
-    async dispatch(notification, mode, payload) {
+    async dispatch(notification, mode, payload, meta = null) {
         try {
             if (mode === "github_dispatch") {
-                const repo = String(notification.autofixGithubRepo || "").trim();
+                const repo = repoFor(notification, meta);
                 const token = String(notification.autofixGithubToken || "").trim();
                 if (!repo || !repo.includes("/")) {
                     throw new Error("GitHub repository must be in 'owner/repo' format.");
@@ -323,7 +333,7 @@ class AIAgentAutofix extends NotificationProvider {
                 if (!token) {
                     throw new Error("Bearer token is required for the Claude routine mode.");
                 }
-                const repo = String(notification.autofixGithubRepo || "").trim();
+                const repo = repoFor(notification, meta);
                 if (!repo) {
                     throw new Error("Repository must be in 'owner/repo' format.");
                 }
