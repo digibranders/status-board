@@ -93,7 +93,7 @@ export interface TagSummary {
 }
 export interface Activity {
     id: number;
-    kind: "first_seen" | "regressed" | "resolved" | "unresolved" | "ignored" | "note";
+    kind: "first_seen" | "regressed" | "resolved" | "unresolved" | "ignored" | "note" | "autofix" | "autofix_pr" | "autofix_none" | "autofix_failed";
     note: string;
     time: string;
 }

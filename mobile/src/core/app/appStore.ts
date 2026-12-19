@@ -34,6 +34,9 @@ export interface AppState {
     alarm: AlarmState;
     /** Goes up by one on every `errorsChanged` event. Error screens put it in an effect dependency to reload. */
     errorsVersion: number;
+    /** Goes up by one on every `serversChanged` event, with the last server id that changed. */
+    serversVersion: number;
+    lastChangedServerId: number | string | null;
     /** Replace the alarm after a REST refresh. The socket's `alarmState` event does the same. */
     setAlarm: (alarm: AlarmState) => void;
     /** The server does not re-send `statusPageList` after add or save, so the app keeps its own list current. */
@@ -91,6 +94,7 @@ export function createAppStore(deps: AppDeps): StoreApi<AppState> {
                     },
                     onAlarmState: (alarm) => set({ alarm }),
                     onErrorsChanged: () => set((s) => ({ errorsVersion: s.errorsVersion + 1 })),
+                    onServersChanged: (serverId) => set((s) => ({ serversVersion: s.serversVersion + 1, lastChangedServerId: serverId })),
                 },
             });
             connection.start();
@@ -101,6 +105,8 @@ export function createAppStore(deps: AppDeps): StoreApi<AppState> {
             sessionLoaded: false,
             connectionState: "offline",
             errorsVersion: 0,
+            serversVersion: 0,
+            lastChangedServerId: null,
             ...emptyData(),
 
             setAlarm(alarm) {

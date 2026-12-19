@@ -1,0 +1,7 @@
+Name:	node
+Umask:	0022
+State:	S (sleeping)
+Tgid:	101
+Pid:	101
+Uid:	1001	1001	1001	1001
+Gid:	1001	1001	1001	1001

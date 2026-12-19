@@ -366,28 +366,30 @@
                         :aria-label="$t('Search messages')"
                     />
                 </div>
-                <table class="ui-detail__table">
-                    <thead>
-                        <tr>
-                            <th>{{ $t("Status") }}</th>
-                            <th>{{ $t("When") }}</th>
-                            <th>{{ $t("Message") }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="(beat, index) in displayedRecords" :key="index">
-                            <td><Status :status="beat.status" /></td>
-                            <td :title="$root.datetime(beat.time)">{{ relativeTime(beat.time) }}</td>
-                            <td class="ui-detail__msg">{{ beat.msg }}</td>
-                        </tr>
+                <div class="ui-detail__table-scroll">
+                    <table class="ui-detail__table">
+                        <thead>
+                            <tr>
+                                <th>{{ $t("Status") }}</th>
+                                <th>{{ $t("When") }}</th>
+                                <th>{{ $t("Message") }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="(beat, index) in displayedRecords" :key="index">
+                                <td><Status :status="beat.status" /></td>
+                                <td :title="$root.datetime(beat.time)">{{ relativeTime(beat.time) }}</td>
+                                <td class="ui-detail__msg">{{ beat.msg }}</td>
+                            </tr>
 
-                        <tr v-if="importantHeartBeatListLength === 0">
-                            <td colspan="3" class="ui-detail__table-empty">
-                                {{ $t("No important events") }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            <tr v-if="importantHeartBeatListLength === 0">
+                                <td colspan="3" class="ui-detail__table-empty">
+                                    {{ $t("No important events") }}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
 
                 <div class="ui-detail__pagination">
                     <pagination
@@ -1351,8 +1353,14 @@ export default {
     color: var(--text-secondary);
 }
 
+.ui-detail__table-scroll {
+    margin: 0 -0.75rem;
+    overflow-x: auto;
+}
+
 .ui-detail__table {
     width: 100%;
+    min-width: 28rem;
     border-collapse: collapse;
     font-size: 0.8125rem;
 }

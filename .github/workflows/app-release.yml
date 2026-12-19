@@ -1,20 +1,19 @@
 name: App Release
 
 # Builds the Android app on EAS and attaches the APK to a GitHub release.
-#   Merge to main that changes the version in mobile/app.config.ts -> release app-v<version> on that commit (automatic)
-#   app-v<version> tag pushed by hand -> the same release, for a commit that is not a version change
+#   Merge to main touching mobile/**        -> auto-bumps patch version if needed, builds APK, commits bump to main, and creates app-v<version> release
+#   app-v<version> tag pushed by hand       -> releases that exact version (must match mobile/app.config.ts)
+#   Run workflow by hand (workflow_dispatch) -> builds and releases the next available version
 #
 # Setup, once: add an Expo access token as the EXPO_TOKEN repository secret (Settings, Secrets and variables, Actions).
 # Create the token in the Expo account that owns the project (expo.dev, Account settings, Access tokens).
-#
-# To release: set `version` in mobile/app.config.ts in a pull request and merge it to main. Nothing else is needed.
-# A version that already has a release is skipped, so merges that do not bump the version do nothing.
 
 on:
   push:
     tags: ["app-v*"]
     branches: [main]
-    paths: ["mobile/app.config.ts"]
+    paths: ["mobile/**"]
+  workflow_dispatch:
 
 permissions: {}
 
@@ -29,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
-      contents: write # create the release and upload the APK
+      contents: write # push version bump commit (when auto-bumped), create the release, and upload the APK
     defaults:
       run:
         working-directory: mobile
@@ -39,36 +38,106 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-
-      - name: Read the version and decide whether to release
-        run: |
-          VERSION="$(sed -n 's/^    version: "\(.*\)",$/\1/p' app.config.ts | head -1)"
-          if [ -z "${VERSION}" ]; then
-            echo "Could not read the version from mobile/app.config.ts" >&2
-            exit 1
-          fi
-          TAG="app-v${VERSION}"
-          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "${TAG}" ]; then
-            echo "Tag ${GITHUB_REF_NAME} does not match version ${VERSION} in mobile/app.config.ts (expected ${TAG})" >&2
-            exit 1
-          fi
-          RELEASE=true
-          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" > /dev/null 2>&1; then
-            # A release for this version already exists. Merges that do not change the version land here.
-            RELEASE=false
-          fi
-          {
-            echo "VERSION=${VERSION}"
-            echo "TAG=${TAG}"
-            echo "RELEASE=${RELEASE}"
-          } >> "${GITHUB_ENV}"
-          echo "Version ${VERSION}, release needed: ${RELEASE}"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: env.RELEASE == 'true'
         with:
           node-version: 24
+
+      - name: Resolve version and decide whether to release
+        run: |
+          node -e '
+            const fs = require("fs");
+            const { execFileSync } = require("child_process");
+
+            const configPath = "app.config.ts";
+            const config = fs.readFileSync(configPath, "utf8");
+            const match = config.match(/^(\s*version:\s*")(\d+(?:\.\d+)*)(",)$/m);
+            if (!match) {
+              console.error("Could not read version from mobile/app.config.ts");
+              process.exit(1);
+            }
+            const configured = match[2];
+            const repo = process.env.GITHUB_REPOSITORY;
+            const refType = process.env.GITHUB_REF_TYPE;
+            const refName = process.env.GITHUB_REF_NAME;
+
+            const releaseExists = (tag) => {
+              try {
+                execFileSync("gh", ["release", "view", tag, "--repo", repo], { stdio: "ignore" });
+                return true;
+              } catch {
+                return false;
+              }
+            };
+
+            const parseParts = (v) => v.split(".").map(Number);
+            const compareVersions = (a, b) => {
+              const pa = parseParts(a);
+              const pb = parseParts(b);
+              const len = Math.max(pa.length, pb.length);
+              for (let i = 0; i < len; i++) {
+                const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+                if (diff !== 0) return diff;
+              }
+              return 0;
+            };
+            const bumpPatch = (v) => {
+              const parts = parseParts(v);
+              while (parts.length < 3) parts.push(0);
+              parts[parts.length - 1] += 1;
+              return parts.join(".");
+            };
+
+            let version = configured;
+            let bumped = false;
+            let release = true;
+
+            if (refType === "tag") {
+              const expectedTag = `app-v${version}`;
+              if (refName !== expectedTag) {
+                console.error(`Tag ${refName} does not match version ${version} in mobile/app.config.ts (expected ${expectedTag})`);
+                process.exit(1);
+              }
+              if (releaseExists(expectedTag)) {
+                release = false;
+              }
+            } else if (releaseExists(`app-v${version}`)) {
+              const rawList = execFileSync(
+                "gh",
+                ["release", "list", "--repo", repo, "--limit", "100", "--json", "tagName"],
+                { encoding: "utf8" }
+              );
+              const releases = JSON.parse(rawList);
+              let highest = version;
+              for (const item of releases) {
+                const name = item?.tagName || "";
+                if (!name.startsWith("app-v")) continue;
+                const v = name.slice(5);
+                if (/^\d+(?:\.\d+)*$/.test(v) && compareVersions(v, highest) > 0) {
+                  highest = v;
+                }
+              }
+              do {
+                highest = bumpPatch(highest);
+              } while (releaseExists(`app-v${highest}`));
+
+              version = highest;
+              bumped = true;
+              const updated = config.replace(/^(\s*version:\s*")(\d+(?:\.\d+)*)(",)$/m, `$1${version}$3`);
+              if (updated === config) {
+                console.error("Failed to update version in mobile/app.config.ts");
+                process.exit(1);
+              }
+              fs.writeFileSync(configPath, updated);
+            }
+
+            const tag = `app-v${version}`;
+            fs.appendFileSync(
+              process.env.GITHUB_ENV,
+              `VERSION=${version}\nTAG=${tag}\nBUMPED=${bumped}\nRELEASE=${release}\n`
+            );
+            console.log(`Version ${version} (bumped=${bumped}), release needed: ${release}`);
+          '
 
       # The EAS CLI reads the app config with the project's own Expo install
       - name: Install app dependencies
@@ -109,6 +178,18 @@ jobs:
           cp "status-board-${TAG}.apk" status-board.apk
           ls -l "status-board-${TAG}.apk"
 
+      - name: Commit bumped version to main
+        if: env.RELEASE == 'true' && env.BUMPED == 'true' && github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app.config.ts
+          git commit -m "chore(mobile): bump app version to ${VERSION} [skip ci]"
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
+          echo "TARGET_SHA=$(git rev-parse HEAD)" >> "${GITHUB_ENV}"
+
       # For a version merge the tag does not exist yet, so the release creates it on this commit
       - name: Create the release
         if: env.RELEASE == 'true'
@@ -116,7 +197,7 @@ jobs:
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             TARGET_ARGS=(--verify-tag)
           else
-            TARGET_ARGS=(--target "${GITHUB_SHA}")
+            TARGET_ARGS=(--target "${TARGET_SHA:-${GITHUB_SHA}}")
           fi
           gh release create "${TAG}" \
             "status-board-${TAG}.apk" \

@@ -36,7 +36,9 @@ export default {
             remember: localStorage.remember !== "0",
             allowLoginDialog: false, // Allowed to show login dialog, but "loggedIn" have to be true too. This exists because prevent the login dialog show 0.1s in first before the socket server auth-ed.
             loggedIn: false,
+            monitorListLoaded: false,
             monitorList: {},
+            serversDown: 0,
             alarmState: { session: null, incidents: [] },
             monitorTypeList: {},
             maintenanceList: {},
@@ -145,6 +147,7 @@ export default {
             socket.on("monitorList", (data) => {
                 this.assignMonitorUrlParser(data);
                 this.monitorList = data;
+                this.monitorListLoaded = true;
             });
 
             socket.on("updateMonitorIntoList", (data) => {
@@ -204,6 +207,8 @@ export default {
                     this.heartbeatList[data.monitorID] = [];
                 }
 
+                // A monitor's first beat has nothing before it, so an Up there is not a recovery worth a toast
+                const hadHistory = this.heartbeatList[data.monitorID].length > 0;
                 this.heartbeatList[data.monitorID].push(data);
 
                 if (this.heartbeatList[data.monitorID].length >= 150) {
@@ -219,9 +224,11 @@ export default {
                                 timeout: getToastErrorTimeout(),
                             });
                         } else if (data.status === 1) {
-                            toast.success(`[${this.monitorList[data.monitorID].name}] [Up] ${data.msg}`, {
-                                timeout: getToastSuccessTimeout(),
-                            });
+                            if (hadHistory) {
+                                toast.success(`[${this.monitorList[data.monitorID].name}] [Up] ${data.msg}`, {
+                                    timeout: getToastSuccessTimeout(),
+                                });
+                            }
                         } else {
                             toast(`[${this.monitorList[data.monitorID].name}] ${data.msg}`);
                         }
@@ -395,6 +402,7 @@ export default {
             await betterAuthLogout(() => {
                 console.log("Logged out");
                 this.loggedIn = false;
+                this.monitorListLoaded = false;
                 this.username = null;
                 this.allowLoginDialog = false;
                 this.alarmState = { session: null, incidents: [] };

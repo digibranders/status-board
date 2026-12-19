@@ -94,7 +94,7 @@ export default {
 .ui-field__control--textarea:focus {
     outline: none;
     border-color: var(--color-accent-500);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-500) 20%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-accent-500) 25%, transparent);
 }
 
 .ui-field__control--error {

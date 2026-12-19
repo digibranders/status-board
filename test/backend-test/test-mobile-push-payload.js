@@ -271,6 +271,16 @@ describe("buildAlertSpec()", () => {
         assert.strictEqual("issueId" in without.payload, false);
     });
 
+    test("an error alert is presented on the audible alerts channel, other notices stay quiet", () => {
+        const error = buildAlertSpec(
+            describeAlert({ msg: "m", monitorJSON: null, heartbeatJSON: null, meta: { kind: "error", monitorName: "Web", issueId: 41 } })
+        );
+        assert.deepStrictEqual(presentationFor(error), { channel: "alerts", level: "active", soundFile: "alert.wav", volume: null });
+
+        const cert = buildAlertSpec(describeAlert({ msg: "m", monitorJSON: { id: 3, name: "Shop" }, heartbeatJSON: null, meta: { kind: "cert" } }));
+        assert.strictEqual(presentationFor(cert).channel, "notices");
+    });
+
     test("notice for a domain", () => {
         const spec = buildAlertSpec(
             describeAlert({ msg: "Expires soon", monitorJSON: null, heartbeatJSON: null, meta: { kind: "domain", monitorId: 4, monitorName: "Shop" } })

@@ -1,6 +1,8 @@
 import Constants from "expo-constants";
+import { useRouter, type Href } from "expo-router";
+import { CaretRight } from "phosphor-react-native";
 import { useEffect } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { appStore, useApp } from "@/core/app/useApp";
 import { checkForUpdates } from "@/core/update/updateStore";
 import { UpdateRow } from "@/features/update/UpdateRow";
@@ -15,8 +17,11 @@ const CONNECTION_LABEL = { live: "Connected", connecting: "Connecting", reconnec
 
 export default function SettingsScreen() {
     const { scheme } = useTheme();
+    const router = useRouter();
     const session = useApp((s) => s.session);
     const connectionState = useApp((s) => s.connectionState);
+    const channels = useApp((s) => s.channels);
+    const statusPages = useApp((s) => s.statusPages);
 
     // Opening Settings, for example from an update notice, looks for a newer release right away
     useEffect(() => {
@@ -36,6 +41,20 @@ export default function SettingsScreen() {
                 Settings
             </Text>
 
+            <Group title="Workspace & alerts">
+                <NavItem
+                    label="Alerts & channels"
+                    value={channels.length === 1 ? "1 channel" : `${channels.length} channels`}
+                    onPress={() => router.push("/alerts" as Href)}
+                />
+                <NavItem label="All projects" value="Unified view" onPress={() => router.push("/projects" as Href)} />
+                <NavItem
+                    label="Status pages"
+                    value={statusPages.length === 1 ? "1 page" : `${statusPages.length} pages`}
+                    onPress={() => router.push("/pages" as Href)}
+                />
+                <NavItem label="Error projects" value="DSNs & platforms" onPress={() => router.push("/error-project" as Href)} />
+            </Group>
             <Group title="Account">
                 <Item label="Signed in as" value={session?.username ?? ""} />
             </Group>
@@ -71,6 +90,21 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
     );
 }
 
+function NavItem({ label, value, onPress }: { label: string; value: string; onPress: () => void }) {
+    const { t } = useTheme();
+    return (
+        <Pressable accessibilityRole="button" onPress={onPress} style={[styles.item, { borderBottomColor: t.line }]}>
+            <Text>{label}</Text>
+            <View style={styles.navRight}>
+                <Text variant="caption" tone="secondary">
+                    {value}
+                </Text>
+                <CaretRight size={18} color={t.textTertiary} />
+            </View>
+        </Pressable>
+    );
+}
+
 function Item({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
     const { t } = useTheme();
     return (
@@ -89,6 +123,7 @@ const styles = StyleSheet.create({
     groupTitle: { marginBottom: space.sm },
     card: { paddingVertical: 0 },
     item: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.lg, minHeight: 52, borderBottomWidth: StyleSheet.hairlineWidth },
+    navRight: { flexDirection: "row", alignItems: "center", gap: space.xs },
     itemValue: { flexShrink: 1, textAlign: "right" },
     signOut: { marginTop: space.xl },
 });

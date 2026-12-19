@@ -13,6 +13,8 @@ const TYPE_LABELS: Record<string, string> = {
     ping: "Server ping",
     port: "Port",
     push: "Heartbeat",
+    "server-agent": "Server agent",
+    "server-project": "Server project",
 };
 
 const SEVERITY_LABELS: Record<Monitor["severity"], string> = {

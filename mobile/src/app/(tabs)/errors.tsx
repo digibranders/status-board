@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Bug, FolderSimple, MagnifyingGlass } from "phosphor-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, BackHandler, FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -29,11 +29,21 @@ const SEARCH_DELAY_MS = 250;
 export default function ErrorsScreen() {
     const { t } = useTheme();
     const router = useRouter();
+    const { projectId: paramProjectId, nonce: paramNonce } = useLocalSearchParams<{ projectId?: string; nonce?: string }>();
     const now = useNow();
     const request = useApp((s) => s.request);
     const errorsVersion = useApp((s) => s.errorsVersion);
 
-    const [filter, setFilter] = useState<ListFilterState>(DEFAULT_FILTER);
+    const parsedProjectId = paramProjectId && /^\d+$/.test(paramProjectId) ? Number(paramProjectId) : 0;
+    const paramKey = parsedProjectId > 0 ? `${parsedProjectId}:${paramNonce ?? ""}` : "";
+    const [lastParamKey, setLastParamKey] = useState(paramKey);
+    const [filter, setFilter] = useState<ListFilterState>(() => ({ ...DEFAULT_FILTER, projectId: parsedProjectId }));
+    if (paramKey !== lastParamKey) {
+        setLastParamKey(paramKey);
+        if (parsedProjectId > 0) {
+            setFilter((f) => ({ ...f, projectId: parsedProjectId }));
+        }
+    }
     const [searchText, setSearchText] = useState("");
     const [search, setSearch] = useState("");
     const [sheet, setSheet] = useState<Sheet>(null);

@@ -14,7 +14,8 @@
         <aside
             v-if="!$root.isMobile && $root.loggedIn"
             class="ui-sidebar"
-            :class="{ 'ui-sidebar--collapsed': sidebarCollapsed }"
+            :class="{ 'ui-sidebar--collapsed': sidebarCollapsed, 'ui-sidebar--resizing': sidebarResizing }"
+            :style="sidebarStyle"
         >
             <div class="ui-sidebar__brand-row">
                 <router-link to="/dashboard" class="ui-sidebar__brand">
@@ -61,6 +62,15 @@
                     <span v-if="$root.stats.down > 0" class="ui-sidebar__count ui-sidebar__link-text">{{ $root.stats.down }}</span>
                 </router-link>
                 <router-link
+                    to="/projects"
+                    class="ui-sidebar__link"
+                    active-class="ui-sidebar__link--active"
+                    :title="sidebarCollapsed ? $t('Projects') : null"
+                >
+                    <font-awesome-icon icon="folder" />
+                    <span class="ui-sidebar__link-text">{{ $t("Projects") }}</span>
+                </router-link>
+                <router-link
                     to="/errors"
                     class="ui-sidebar__link"
                     active-class="ui-sidebar__link--active"
@@ -68,6 +78,16 @@
                 >
                     <font-awesome-icon icon="bug" />
                     <span class="ui-sidebar__link-text">{{ $t("Errors") }}</span>
+                </router-link>
+                <router-link
+                    to="/servers"
+                    class="ui-sidebar__link"
+                    active-class="ui-sidebar__link--active"
+                    :title="sidebarCollapsed ? $t('Servers') : null"
+                >
+                    <font-awesome-icon icon="server" />
+                    <span class="ui-sidebar__link-text">{{ $t("Servers") }}</span>
+                    <span v-if="$root.serversDown > 0" class="ui-sidebar__count ui-sidebar__link-text">{{ $root.serversDown }}</span>
                 </router-link>
                 <router-link
                     to="/manage-status-page"
@@ -119,6 +139,9 @@
                         </button>
                     </template>
 
+                    <AppMenuItem :icon="$root.isDark ? 'sun' : 'moon'" @select="toggleTheme">
+                        {{ $root.isDark ? $t("Light mode") : $t("Dark mode") }}
+                    </AppMenuItem>
                     <AppMenuItem icon="info-circle" @select="openHelp">
                         {{ $t("Help") }}
                     </AppMenuItem>
@@ -127,6 +150,20 @@
                     </AppMenuItem>
                 </AppDropdownMenu>
             </div>
+
+            <ResizeHandle
+                v-if="!sidebarCollapsed"
+                v-model="sidebarWidth"
+                :default-width="sidebarBounds.defaultWidth"
+                :min-width="sidebarBounds.minWidth"
+                :max-width="sidebarBounds.maxWidth"
+                :get-max-width="getMaxSidebarWidth"
+                variant="border"
+                :aria-label="$t('Resize navigation sidebar')"
+                :title="$t('Drag to resize (double-click to reset)')"
+                @update:resizing="sidebarResizing = $event"
+                @commit="saveSidebarWidth"
+            />
         </aside>
 
         <!-- Mobile header -->
@@ -159,9 +196,17 @@
                 <font-awesome-icon icon="exclamation-triangle" />
                 <span>{{ $t("Incidents") }}</span>
             </router-link>
+            <router-link to="/projects" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
+                <font-awesome-icon icon="folder" />
+                <span>{{ $t("Projects") }}</span>
+            </router-link>
             <router-link to="/errors" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
                 <font-awesome-icon icon="bug" />
                 <span>{{ $t("Errors") }}</span>
+            </router-link>
+            <router-link to="/servers" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
+                <font-awesome-icon icon="server" />
+                <span>{{ $t("Servers") }}</span>
             </router-link>
             <router-link to="/add" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
                 <font-awesome-icon icon="plus" />
@@ -195,7 +240,15 @@ import Login from "../components/Login.vue";
 import CommandPalette from "../components/CommandPalette.vue";
 import compareVersions from "compare-versions";
 import { useToast } from "vue-toastification";
+import { readStoredSidebarWidth, writeStoredSidebarWidth } from "../util-frontend";
 const toast = useToast();
+
+const SIDEBAR_WIDTH_STORAGE_KEY = "sidebarWidth";
+const DEFAULT_SIDEBAR_WIDTH = 188;
+const MIN_SIDEBAR_WIDTH = 164;
+const MAX_SIDEBAR_WIDTH = 320;
+const MIN_MAIN_WIDTH = 360;
+const COMPACT_SIDEBAR_BREAKPOINT = 1100;
 
 export default {
     components: {
@@ -209,11 +262,37 @@ export default {
             numActiveToasts: 0,
             toastContainerObserver: null,
             sidebarCollapsed: false,
+            storedSidebarCollapsed: false,
+            compactViewport: typeof window !== "undefined" ? window.innerWidth <= COMPACT_SIDEBAR_BREAKPOINT : false,
+            sidebarWidth: readStoredSidebarWidth(
+                SIDEBAR_WIDTH_STORAGE_KEY,
+                DEFAULT_SIDEBAR_WIDTH,
+                MIN_SIDEBAR_WIDTH,
+                MAX_SIDEBAR_WIDTH
+            ),
+            sidebarResizing: false,
             paletteOpen: false,
         };
     },
 
     computed: {
+        sidebarBounds() {
+            return {
+                defaultWidth: DEFAULT_SIDEBAR_WIDTH,
+                minWidth: MIN_SIDEBAR_WIDTH,
+                maxWidth: MAX_SIDEBAR_WIDTH,
+            };
+        },
+
+        sidebarStyle() {
+            if (this.sidebarCollapsed) {
+                return {};
+            }
+            return {
+                width: `${this.sidebarWidth}px`,
+            };
+        },
+
         shortcutHint() {
             return /Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318K" : "Ctrl K";
         },
@@ -227,14 +306,26 @@ export default {
         },
     },
 
+    watch: {
+        "$root.windowWidth"(width) {
+            const isCompact = width <= COMPACT_SIDEBAR_BREAKPOINT;
+            if (isCompact !== this.compactViewport) {
+                this.compactViewport = isCompact;
+                this.sidebarCollapsed = isCompact ? true : this.storedSidebarCollapsed;
+            }
+        },
+    },
+
     mounted() {
         window.addEventListener("keydown", this.onGlobalKeydown);
 
         try {
-            this.sidebarCollapsed = localStorage.getItem("sidebarCollapsed") === "true";
+            this.storedSidebarCollapsed = localStorage.getItem("sidebarCollapsed") === "true";
         } catch (error) {
             // localStorage may be unavailable (private browsing, blocked storage); default to expanded.
         }
+        this.compactViewport = this.$root.windowWidth <= COMPACT_SIDEBAR_BREAKPOINT;
+        this.sidebarCollapsed = this.compactViewport ? true : this.storedSidebarCollapsed;
 
         this.toastContainer = document.querySelector(".bottom-right.toast-container");
 
@@ -284,11 +375,39 @@ export default {
          */
         toggleSidebarCollapsed() {
             this.sidebarCollapsed = !this.sidebarCollapsed;
-            try {
-                localStorage.setItem("sidebarCollapsed", String(this.sidebarCollapsed));
-            } catch (error) {
-                // localStorage may be unavailable; the toggle still works for this session.
+            if (!this.compactViewport) {
+                this.storedSidebarCollapsed = this.sidebarCollapsed;
+                try {
+                    localStorage.setItem("sidebarCollapsed", String(this.sidebarCollapsed));
+                } catch (error) {
+                    // localStorage may be unavailable; the toggle still works for this session.
+                }
             }
+        },
+
+        /**
+         * Switch between light and dark themes.
+         * @returns {void}
+         */
+        toggleTheme() {
+            this.$root.userTheme = this.$root.isDark ? "light" : "dark";
+        },
+
+        /**
+         * Compute the maximum allowed navigation sidebar width for the current viewport.
+         * @returns {number} Maximum width in pixels
+         */
+        getMaxSidebarWidth() {
+            return Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, window.innerWidth - MIN_MAIN_WIDTH));
+        },
+
+        /**
+         * Persist the navigation sidebar width in localStorage.
+         * @param {number} width Width in pixels
+         * @returns {void}
+         */
+        saveSidebarWidth(width) {
+            writeStoredSidebarWidth(SIDEBAR_WIDTH_STORAGE_KEY, width);
         },
 
         /**
@@ -342,7 +461,7 @@ export default {
 .ui-sidebar {
     display: flex;
     flex-direction: column;
-    width: 15.5rem;
+    width: 11.75rem;
     flex-shrink: 0;
     background-color: var(--surface-raised);
     border-right: 1px solid var(--border-subtle);
@@ -350,6 +469,14 @@ export default {
     position: sticky;
     top: 0;
     transition: width 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ui-sidebar:not(.ui-sidebar--collapsed) {
+    max-width: calc(100vw - 22.5rem);
+}
+
+.ui-sidebar--resizing {
+    transition: none;
 }
 
 .ui-sidebar--collapsed {
@@ -360,7 +487,7 @@ export default {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 1.25rem 0.75rem 1rem 1.25rem;
+    padding: 1.125rem 0.625rem 0.875rem 1rem;
 }
 
 .ui-sidebar--collapsed .ui-sidebar__brand-row {
@@ -387,6 +514,7 @@ export default {
 
 .ui-sidebar__brand-text {
     overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
@@ -426,7 +554,7 @@ export default {
     display: flex;
     flex-direction: column;
     gap: 0.125rem;
-    padding: 0.5rem 0.75rem;
+    padding: 0.5rem 0.625rem;
 }
 
 .ui-sidebar__link {
@@ -510,7 +638,7 @@ export default {
 
 .ui-sidebar__footer {
     margin-top: auto;
-    padding: 0.75rem;
+    padding: 0.625rem;
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
@@ -591,7 +719,7 @@ export default {
 .ui-main {
     flex: 1;
     min-width: 0;
-    padding: 1.75rem 2rem;
+    padding: 1.5rem;
 }
 
 .ui-shell--mobile .ui-main {

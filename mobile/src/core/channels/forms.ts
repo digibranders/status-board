@@ -227,6 +227,7 @@ const TYPE_LABELS: Record<string, string> = {
     Brevo: "Email (Brevo)",
     teams: "Microsoft Teams",
     webhook: "Webhook",
+    AIAgentAutofix: "AI Agent Auto-fix",
     unknown: "Unknown",
 };
 

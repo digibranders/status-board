@@ -112,6 +112,12 @@ function Navigator() {
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg } }}>
                 <Stack.Protected guard={signedIn}>
                     <Stack.Screen name="(tabs)" />
+                    <Stack.Screen name="alerts" />
+                    <Stack.Screen name="pages" />
+                    <Stack.Screen name="projects" />
+                    <Stack.Screen name="server/new" options={{ presentation: "modal" }} />
+                    <Stack.Screen name="server/[id]" />
+                    <Stack.Screen name="server/project" />
                     <Stack.Screen name="incident/[key]" />
                     <Stack.Screen name="error/[id]" />
                     <Stack.Screen name="error-project/index" />

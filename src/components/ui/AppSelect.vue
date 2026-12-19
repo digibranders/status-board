@@ -140,7 +140,7 @@ export default {
 }
 
 .ui-select__trigger:hover { border-color: var(--text-tertiary); }
-.ui-select__trigger:focus { outline: none; border-color: var(--color-accent-500); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-500) 20%, transparent); }
+.ui-select__trigger:focus { outline: none; border-color: var(--color-accent-500); box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-accent-500) 25%, transparent); }
 .ui-select__trigger[disabled] { opacity: 0.5; cursor: not-allowed; }
 
 .ui-select__chevron {

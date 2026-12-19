@@ -12,6 +12,7 @@ import { ReadinessCard } from "@/features/alarm/ReadinessCard";
 import { ConnectionBanner } from "@/features/ConnectionBanner";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
+import { Header } from "@/ui/Header";
 import { Screen } from "@/ui/Screen";
 import { timeAgo } from "@/ui/format";
 import { Text } from "@/ui/Text";
@@ -123,10 +124,8 @@ export default function AlertsScreen() {
     }
 
     return (
-        <Screen scroll>
-            <Text variant="largeTitle" weight="medium" style={styles.title}>
-                Alerts
-            </Text>
+        <Screen scroll edges={["top", "bottom"]}>
+            <Header title="Alerts & channels" />
             <ConnectionBanner />
 
             {Platform.OS === "android" ? <ReadinessCard /> : null}
@@ -217,7 +216,6 @@ export default function AlertsScreen() {
 }
 
 const styles = StyleSheet.create({
-    title: { paddingTop: space.md, marginBottom: space.md },
     row: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: space.md },
     check: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 44, borderBottomWidth: StyleSheet.hairlineWidth },
     checkText: { flex: 1 },

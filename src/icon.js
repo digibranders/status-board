@@ -40,6 +40,7 @@ import {
     faChevronDown,
     faSignOutAlt,
     faPen,
+    faExternalLinkAlt,
     faExternalLinkSquareAlt,
     faSpinner,
     faUndo,
@@ -64,6 +65,11 @@ import {
     faBell,
     faUser,
     faBug,
+    faClock,
+    faServer,
+    faRedo,
+    faExchangeAlt,
+    faArrowAltCircleDown,
 } from "@fortawesome/free-solid-svg-icons";
 
 library.add(
@@ -100,6 +106,7 @@ library.add(
     faChevronDown,
     faSignOutAlt,
     faPen,
+    faExternalLinkAlt,
     faExternalLinkSquareAlt,
     faSpinner,
     faUndo,
@@ -125,6 +132,11 @@ library.add(
     faBell,
     faUser,
     faBug,
+    faClock,
+    faServer,
+    faRedo,
+    faExchangeAlt,
+    faArrowAltCircleDown,
 );
 
 export { FontAwesomeIcon };

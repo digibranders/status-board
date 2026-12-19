@@ -42,8 +42,8 @@ export default {
 .ui-filter-trigger {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.4375rem 0.75rem;
+    gap: 0.375rem;
+    padding: 0.4375rem 0.5625rem;
     background-color: var(--surface-base);
     border: 1px solid var(--border-default);
     border-radius: var(--radius-control);

@@ -41,6 +41,7 @@ function setup() {
         onUptime: (id, window, value) => calls.push(["uptime", id, window, value]),
         onAlarmState: (state) => calls.push(["alarmState", state]),
         onErrorsChanged: (projectId) => calls.push(["errorsChanged", projectId]),
+        onServersChanged: (serverId) => calls.push(["serversChanged", serverId]),
     };
     const created: { url: string; token: string }[] = [];
     const connection = createConnection({
@@ -150,6 +151,15 @@ describe("createConnection()", () => {
         socket.serverSends("errorsChanged", 7);
 
         expect(calls).toEqual([["errorsChanged", 7]]);
+    });
+
+    it("routes the serversChanged event with its server id to the sink", () => {
+        const { socket, calls, connection } = setup();
+        connection.start();
+
+        socket.serverSends("serversChanged", 12);
+
+        expect(calls).toEqual([["serversChanged", 12]]);
     });
 
     it("disconnects on stop and reports offline", () => {

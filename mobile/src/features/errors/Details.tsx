@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Linking, Pressable, StyleSheet, View } from "react-native";
 import type { Activity, Breadcrumb, TagSummary } from "@/core/errors/types";
 import { timeAgo } from "@/ui/format";
 import { Button } from "@/ui/Button";
@@ -128,19 +128,33 @@ export function ActivityLog({ activity, now, onAdd }: { activity: Activity[]; no
                 textAlignVertical="top"
             />
             <Button label="Add note" variant="secondary" loading={busy} disabled={note.trim() === ""} onPress={() => void submit()} />
-            {activity.map((entry) => (
-                <View key={entry.id} style={styles.entry}>
-                    <View style={styles.crumbTop}>
-                        <Text variant="caption" weight="medium">
-                            {activityLabel(entry.kind)}
-                        </Text>
-                        <Text variant="caption" tone="tertiary">
-                            {timeAgo(entry.time, now)}
-                        </Text>
+            {activity.map((entry) => {
+                const showNote = Boolean(entry.note) && (entry.kind === "note" || entry.kind === "autofix_pr" || entry.kind === "autofix_none" || entry.kind === "autofix_failed");
+                const isUrl = entry.kind === "autofix_pr" && /^https?:\/\//i.test(entry.note.trim());
+                return (
+                    <View key={entry.id} style={styles.entry}>
+                        <View style={styles.crumbTop}>
+                            <Text variant="caption" weight="medium">
+                                {activityLabel(entry.kind)}
+                            </Text>
+                            <Text variant="caption" tone="tertiary">
+                                {timeAgo(entry.time, now)}
+                            </Text>
+                        </View>
+                        {showNote ? (
+                            isUrl ? (
+                                <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(entry.note.trim()).catch(() => undefined)}>
+                                    <Text tone="accent" selectable>
+                                        {entry.note.trim()}
+                                    </Text>
+                                </Pressable>
+                            ) : (
+                                <Text selectable>{entry.note}</Text>
+                            )
+                        ) : null}
                     </View>
-                    {entry.kind === "note" ? <Text selectable>{entry.note}</Text> : null}
-                </View>
-            ))}
+                );
+            })}
         </View>
     );
 }

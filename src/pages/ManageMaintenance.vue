@@ -81,18 +81,6 @@
                         <AppButton
                             variant="secondary"
                             size="sm"
-                            :to="'/maintenance/clone/' + item.id"
-                            :aria-label="$t('ariaCloneMaintenance')"
-                        >
-                            <template #icon>
-                                <font-awesome-icon icon="clone" />
-                            </template>
-                            {{ $t("Clone") }}
-                        </AppButton>
-
-                        <AppButton
-                            variant="secondary"
-                            size="sm"
                             :to="'/maintenance/edit/' + item.id"
                             :aria-label="$t('ariaEditMaintenance')"
                         >
@@ -102,17 +90,21 @@
                             {{ $t("Edit") }}
                         </AppButton>
 
-                        <AppButton
-                            variant="danger"
-                            size="sm"
-                            :aria-label="$t('ariaDeleteMaintenance')"
-                            @click="deleteDialog(item.id)"
-                        >
-                            <template #icon>
-                                <font-awesome-icon icon="trash" />
+                        <AppDropdownMenu align="end">
+                            <template #trigger>
+                                <span>
+                                    <AppButton variant="secondary" size="sm" :aria-label="$t('More actions')">
+                                        <font-awesome-icon icon="ellipsis-h" />
+                                    </AppButton>
+                                </span>
                             </template>
-                            {{ $t("Delete") }}
-                        </AppButton>
+                            <AppMenuItem icon="clone" @select="$router.push('/maintenance/clone/' + item.id)">
+                                {{ $t("Clone") }}
+                            </AppMenuItem>
+                            <AppMenuItem icon="trash" danger @select="deleteDialog(item.id)">
+                                {{ $t("Delete") }}
+                            </AppMenuItem>
+                        </AppDropdownMenu>
                     </div>
                 </div>
             </AppCard>
@@ -297,6 +289,11 @@ export default {
     display: flex;
     gap: 0.75rem;
     align-items: center;
+    min-width: 0;
+}
+
+.ui-maintenance__info {
+    min-width: 0;
 }
 
 .ui-maintenance__item-title {
@@ -310,6 +307,7 @@ export default {
     display: flex;
     gap: 0.5rem;
     flex-wrap: wrap;
+    flex-shrink: 0;
 }
 
 .ui-maintenance__learn-more {

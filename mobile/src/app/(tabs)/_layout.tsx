@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import { BellRinging, Bug, GearSix, Globe, Pulse, Warning, type Icon } from "phosphor-react-native";
+import { Bug, GearSix, HardDrives, Pulse, Warning, type Icon } from "phosphor-react-native";
 import type { ColorValue } from "react-native";
 import { View } from "react-native";
 import { useApp } from "@/core/app/useApp";
@@ -13,7 +13,7 @@ const tabIcon = (IconComponent: Icon) =>
         return <IconComponent size={24} color={color as string} weight={focused ? "fill" : "regular"} />;
     };
 
-/** Six tabs: Monitors, Incidents, Errors, Pages, Alerts and Settings. */
+/** Five tabs: Monitors, Servers, Incidents, Errors and Settings. */
 export default function TabsLayout() {
     const { t } = useTheme();
     const alarmVisible = useAlarmVisible();
@@ -29,12 +29,12 @@ export default function TabsLayout() {
                         tabBarInactiveTintColor: t.textTertiary,
                         tabBarStyle: { backgroundColor: t.bg, borderTopColor: t.line },
                         tabBarLabelStyle: { fontFamily: "IBMPlexSans_400Regular", fontSize: 11 },
-                        // Six labels share 360 points, so a large OS text size must not wrap or clip them
                         tabBarAllowFontScaling: false,
                         sceneStyle: { backgroundColor: t.bg },
                     }}
                 >
                     <Tabs.Screen name="index" options={{ title: "Monitors", tabBarIcon: tabIcon(Pulse) }} />
+                    <Tabs.Screen name="servers" options={{ title: "Servers", tabBarIcon: tabIcon(HardDrives) }} />
                     <Tabs.Screen
                         name="incidents"
                         options={{
@@ -45,8 +45,6 @@ export default function TabsLayout() {
                         }}
                     />
                     <Tabs.Screen name="errors" options={{ title: "Errors", tabBarIcon: tabIcon(Bug) }} />
-                    <Tabs.Screen name="pages" options={{ title: "Pages", tabBarIcon: tabIcon(Globe) }} />
-                    <Tabs.Screen name="alerts" options={{ title: "Alerts", tabBarIcon: tabIcon(BellRinging) }} />
                     <Tabs.Screen name="settings" options={{ title: "Settings", tabBarIcon: tabIcon(GearSix) }} />
                 </Tabs>
             </TopCoveredContext.Provider>

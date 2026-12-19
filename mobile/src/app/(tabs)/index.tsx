@@ -104,7 +104,9 @@ export default function MonitorsScreen() {
                             <Button label="Add monitor" onPress={() => router.push("/monitor/new")} />
                         </EmptyState>
                     ) : (
-                        <EmptyState icon={Pulse} title="Nothing matches" description="No monitors in this state right now." />
+                        <EmptyState icon={Pulse} title="Nothing matches" description="No monitors in this state right now.">
+                            <Button variant="secondary" label="Clear filters" onPress={() => setFilter("all")} />
+                        </EmptyState>
                     )
                 }
                 contentContainerStyle={styles.list}
