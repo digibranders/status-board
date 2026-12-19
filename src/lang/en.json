@@ -1945,5 +1945,6 @@
     "autofixRoutineTokenHelp": "Required in this mode. Use the token from the routine's API trigger.",
     "autofixWebhookSecret": "HMAC Signing Secret (Optional)",
     "autofixCooldownMinutes": "Deduplication Cooldown (Minutes)",
-    "autofixInstructions": "Agent Instructions (Optional)"
+    "autofixInstructions": "Agent Instructions (Optional)",
+    "Servers": "Servers"
 }

@@ -64,6 +64,7 @@ import {
     faBell,
     faUser,
     faBug,
+    faServer,
 } from "@fortawesome/free-solid-svg-icons";
 
 library.add(
@@ -125,6 +126,7 @@ library.add(
     faBell,
     faUser,
     faBug,
+    faServer,
 );
 
 export { FontAwesomeIcon };
