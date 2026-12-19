@@ -7,6 +7,7 @@ const { R } = require("redbean-node");
 require("../../server/better-auth");
 const TestDB = require("../mock-testdb");
 const servers = require("../../server/servers/servers");
+const { toSqlDateTime } = require("../../server/mobile/time");
 const { createServerIngest } = require("../../server/servers/ingest");
 const { createServerAgentRouter } = require("../../server/routers/server-agent-router");
 
@@ -349,5 +350,62 @@ describe("agent ingest pipeline and router", () => {
             .orderBy("id", "asc");
         assert.strictEqual(afterDown.length, countAfterUp + 1);
         assert.strictEqual(afterDown[afterDown.length - 1].detail.split(":")[0], "down");
+    });
+
+    test("outage replay payload with 130 samples and 256 workloads upserts one row per workload with newest last_seen", async () => {
+        const replay = await servers.createServer("alice", { name: "replay-box" });
+        const now = Math.floor(Date.now() / 1000);
+        const startTs = now - 130 * 30;
+        const workloads = [];
+        for (let w = 0; w < 256; w++) {
+            workloads.push({
+                kind: "systemd",
+                name: `svc-${w}.service`,
+                state: "running",
+                restarts: 0,
+                oom_kills: 0,
+                cpu_millicores: 10,
+                mem_bytes: 1024,
+                io_read_bps: 0,
+                io_write_bps: 0,
+            });
+        }
+        const samples = [];
+        for (let i = 0; i < 130; i++) {
+            samples.push({
+                ts: startTs + i * 30,
+                host: {
+                    cpu_millicores: 500,
+                    load1: 0.4,
+                    mem_used: 4000000000,
+                    swap_used: 0,
+                    disk: [{ mount: "/", used: 10000, total: 50000 }],
+                    io_read_bps: 10,
+                    io_write_bps: 20,
+                    net_rx_bps: 30,
+                    net_tx_bps: 40,
+                },
+                workloads,
+            });
+        }
+        const newestTs = samples[samples.length - 1].ts;
+        const payload = {
+            v: 1,
+            agent_version: "0.1.0",
+            sent_at: now,
+            samples,
+        };
+
+        const res = await postIngest(payload, { authToken: replay.token, gzip: true });
+        assert.strictEqual(res.status, 202);
+
+        const rows = await R.knex("server_workload").where({ server_id: replay.server.id }).select();
+        assert.strictEqual(rows.length, 256);
+        const expectedLastSeen = toSqlDateTime(new Date(newestTs * 1000));
+        const expectedFirstSeen = toSqlDateTime(new Date(startTs * 1000));
+        for (const row of rows) {
+            assert.strictEqual(row.last_seen, expectedLastSeen);
+            assert.strictEqual(row.first_seen, expectedFirstSeen);
+        }
     });
 });

@@ -6,6 +6,7 @@ const { deriveProjectStatus } = require("./status");
 
 const MAX_QUEUED = 200;
 const MAX_QUEUED_PER_SERVER = 100;
+const WORKLOAD_UPSERT_CHUNK = 50;
 
 /**
  * Parse a JSON text column safely.
@@ -143,6 +144,56 @@ function createServerIngest({ onChange = () => undefined } = {}) {
         let newestWorkloads = null;
         let acceptedAnySample = false;
 
+        // Deduplicate workloads across accepted samples in this payload so outage replay executes a few batched upserts
+        const workloadBounds = new Map();
+        for (const sample of parsed.samples) {
+            if (sample.ts <= currentLastSeq) {
+                continue;
+            }
+            for (const w of sample.workloads) {
+                const key = workloadKey(w);
+                const existing = workloadBounds.get(key);
+                if (!existing) {
+                    workloadBounds.set(key, {
+                        kind: w.kind,
+                        name: w.name,
+                        firstTs: sample.ts,
+                        lastTs: sample.ts,
+                    });
+                } else {
+                    if (sample.ts < existing.firstTs) {
+                        existing.firstTs = sample.ts;
+                    }
+                    if (sample.ts > existing.lastTs) {
+                        existing.lastTs = sample.ts;
+                    }
+                }
+            }
+        }
+
+        if (workloadBounds.size > 0) {
+            const workloadRows = [];
+            for (const entry of workloadBounds.values()) {
+                workloadRows.push({
+                    server_id: serverId,
+                    kind: entry.kind,
+                    name: entry.name,
+                    first_seen: toSqlDateTime(new Date(entry.firstTs * 1000)),
+                    last_seen: toSqlDateTime(new Date(entry.lastTs * 1000)),
+                    retired: false,
+                });
+            }
+            await R.knex.transaction(async (trx) => {
+                for (let i = 0; i < workloadRows.length; i += WORKLOAD_UPSERT_CHUNK) {
+                    const chunk = workloadRows.slice(i, i + WORKLOAD_UPSERT_CHUNK);
+                    await trx("server_workload")
+                        .insert(chunk)
+                        .onConflict(["server_id", "kind", "name"])
+                        .merge(["last_seen"]);
+                }
+            });
+        }
+
         for (const sample of parsed.samples) {
             if (sample.ts <= currentLastSeq) {
                 continue;
@@ -165,18 +216,6 @@ function createServerIngest({ onChange = () => undefined } = {}) {
                 for (const w of sample.workloads) {
                     const key = workloadKey(w);
                     const projectId = assignments.get(key) ?? null;
-
-                    await trx("server_workload")
-                        .insert({
-                            server_id: serverId,
-                            kind: w.kind,
-                            name: w.name,
-                            first_seen: seenAt,
-                            last_seen: seenAt,
-                            retired: false,
-                        })
-                        .onConflict(["server_id", "kind", "name"])
-                        .merge({ last_seen: seenAt });
 
                     if (projectId !== null && byProject.has(projectId)) {
                         byProject.get(projectId).push(w);
@@ -272,6 +311,7 @@ function createServerIngest({ onChange = () => undefined } = {}) {
                 if (projects.length > 0) {
                     const registry = await trx("server_workload")
                         .where({ server_id: serverId, retired: false })
+                        .andWhere("first_seen", "<=", seenAt)
                         .select("kind", "name");
                     const registryAssign = assign(registry, projects);
                     const recentRestarts = await trx("server_event")
