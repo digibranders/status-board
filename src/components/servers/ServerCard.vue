@@ -65,7 +65,7 @@
             />
         </div>
 
-        <footer v-if="projects.length > 0" class="ui-server-card__chips">
+        <div v-if="projects.length > 0" class="ui-server-card__chips">
             <router-link
                 v-for="project in visibleProjects"
                 :key="project.id"
@@ -99,6 +99,23 @@
                     aria-hidden="true"
                 />
             </router-link>
+        </div>
+
+        <footer class="ui-server-card__footer">
+            <AppButton
+                variant="ghost"
+                size="sm"
+                :to="footerUrl"
+                :aria-label="footerAriaLabel"
+                class="ui-server-card__footer-link"
+            >
+                <span>{{ footerLabel }}</span>
+                <font-awesome-icon
+                    class="ui-server-card__footer-chevron"
+                    icon="chevron-right"
+                    aria-hidden="true"
+                />
+            </AppButton>
         </footer>
     </article>
 </template>
@@ -232,6 +249,43 @@ export default {
          */
         overflowCount() {
             return Math.max(0, this.projects.length - MAX_PROJECT_CHIPS);
+        },
+
+        /**
+         * Target URL for the footer link.
+         * @returns {string} Projects tab URL when projects exist, otherwise server detail URL
+         */
+        footerUrl() {
+            return this.projects.length > 0
+                ? `${this.serverUrl}?tab=projects`
+                : this.serverUrl;
+        },
+
+        /**
+         * Visible label for the footer link.
+         * @returns {string} Localized footer action text
+         */
+        footerLabel() {
+            if (this.projects.length > 0) {
+                return this.$t("serverViewProjectsCount", { count: this.projects.length });
+            }
+            return this.$t("Open server");
+        },
+
+        /**
+         * Accessible label for the footer link including the server name.
+         * @returns {string} Localized aria-label string
+         */
+        footerAriaLabel() {
+            if (this.projects.length > 0) {
+                return this.$t("serverViewProjectsAria", {
+                    name: this.server.name,
+                    count: this.projects.length,
+                });
+            }
+            return this.$t("serverOpenServerAria", {
+                name: this.server.name,
+            });
         },
     },
     methods: {
@@ -532,15 +586,59 @@ export default {
     color: var(--text-primary);
 }
 
+.ui-server-card__footer {
+    display: flex;
+    align-items: center;
+    margin-top: auto;
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--border-subtle);
+}
+
+.ui-server-card__footer-link {
+    width: 100%;
+    justify-content: space-between;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-secondary);
+}
+
+.ui-server-card__footer-link:hover,
+.ui-server-card__footer-link:focus-visible {
+    color: var(--text-primary);
+}
+
+.ui-server-card__footer-link :deep(.ui-btn__label) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    width: 100%;
+}
+
+.ui-server-card__footer-chevron {
+    flex-shrink: 0;
+    font-size: 0.7rem;
+    color: var(--text-tertiary);
+    transition: color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+
+.ui-server-card__footer-link:hover .ui-server-card__footer-chevron,
+.ui-server-card__footer-link:focus-visible .ui-server-card__footer-chevron {
+    color: var(--color-accent-400);
+    transform: translateX(2px);
+}
+
 @media (prefers-reduced-motion: reduce) {
     .ui-server-card__fill,
     .ui-server-card__chip,
-    .ui-server-card__chip-chevron {
+    .ui-server-card__chip-chevron,
+    .ui-server-card__footer-chevron {
         transition: none;
     }
 
     .ui-server-card__chip:hover .ui-server-card__chip-chevron,
-    .ui-server-card__chip:focus-visible .ui-server-card__chip-chevron {
+    .ui-server-card__chip:focus-visible .ui-server-card__chip-chevron,
+    .ui-server-card__footer-link:hover .ui-server-card__footer-chevron,
+    .ui-server-card__footer-link:focus-visible .ui-server-card__footer-chevron {
         transform: none;
     }
 }
