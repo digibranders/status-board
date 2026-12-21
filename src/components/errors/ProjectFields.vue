@@ -1,6 +1,13 @@
 <template>
     <div class="ui-pfields">
         <AppInput v-model="fields.name" type="text" :label="$t('Project name')" :help="$t('errorSlugHelp')" required />
+        <AppInput
+            v-model="fields.githubRepo"
+            type="text"
+            :label="$t('errorGithubRepo')"
+            placeholder="owner/repo"
+            :help="$t('errorGithubRepoHelp')"
+        />
         <AppSelect v-model="fields.monitorId" :label="$t('Linked monitor')" :options="monitorOptions" />
 
         <fieldset>
@@ -52,7 +59,7 @@ import NotificationDialog from "../NotificationDialog.vue";
 export default {
     components: { NotificationDialog },
     props: {
-        /** name, monitorId, alertMode and notificationIds, edited in place */
+        /** name, githubRepo, monitorId, alertMode and notificationIds, edited in place */
         form: {
             type: Object,
             required: true,

@@ -1,12 +1,13 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { ArrowCounterClockwise, FolderSimple, MagnifyingGlass, WarningCircle } from "phosphor-react-native";
+import { ArrowCounterClockwise, FolderSimple, GearSix, MagnifyingGlass, PencilSimple, WarningCircle } from "phosphor-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useApp } from "@/core/app/useApp";
 import { messageOf } from "@/core/errors";
 import { listProjects } from "@/core/errors/api";
 import type { ErrorProject } from "@/core/errors/types";
-import { getFleet, getServerProjects } from "@/core/servers/api";
+import { getFleet, getProjectBrands, getServerProjects } from "@/core/servers/api";
+import { buildBrands, emptyBrandConfig, type BrandConfig, type BrandGroup } from "@/core/servers/brands";
 import { formatBytes, formatCores, shareOfHost } from "@/core/servers/format";
 import { buildAllProjects, filterAllProjects, sortAllProjects, type UnifiedProject, type UnifiedProjectKind } from "@/core/servers/projects";
 import type { FleetServer, ServerProjectsReply } from "@/core/servers/types";
@@ -18,10 +19,12 @@ import { CountBars } from "@/ui/CountBars";
 import { EmptyState } from "@/ui/EmptyState";
 import { Field } from "@/ui/Field";
 import { OptionSheet } from "@/ui/OptionSheet";
+import { SegmentedControl } from "@/ui/SegmentedControl";
 import { Skeleton } from "@/ui/Skeleton";
 import { Text } from "@/ui/Text";
 import { useTheme } from "@/ui/theme";
 import { radius, space } from "@/ui/tokens";
+import { BrandCard } from "./BrandCard";
 import { ProjectIcon } from "./ProjectIcon";
 import { Sparkline } from "./Sparkline";
 import { StatusPill } from "./StatusPill";
@@ -65,10 +68,13 @@ export function AllProjectsView({ ListTopComponent }: { ListTopComponent?: React
     const [fleetServers, setFleetServers] = useState<FleetServer[]>([]);
     const [serverDetails, setServerDetails] = useState<Record<number, ServerProjectsReply>>({});
     const [errorProjects, setErrorProjects] = useState<ErrorProject[]>([]);
+    const [brandConfig, setBrandConfig] = useState<BrandConfig>(emptyBrandConfig());
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
+    const [viewMode, setViewMode] = useState<"brands" | "items">("brands");
+    const [brandStatus, setBrandStatus] = useState<"all" | "attention">("all");
     const [search, setSearch] = useState("");
     const [kind, setKind] = useState<UnifiedProjectKind | "all">("all");
     const [statusFilter, setStatusFilter] = useState("all");
@@ -79,7 +85,11 @@ export function AllProjectsView({ ListTopComponent }: { ListTopComponent?: React
     const load = useCallback(async () => {
         const reqId = ++loadGate.current;
         try {
-            const [fleetRes, errRes] = await Promise.allSettled([getFleet(request), listProjects(request)]);
+            const [fleetRes, errRes, brandsRes] = await Promise.allSettled([
+                getFleet(request),
+                listProjects(request),
+                getProjectBrands(request),
+            ]);
             if (reqId !== loadGate.current) {
                 return;
             }
@@ -87,6 +97,9 @@ export function AllProjectsView({ ListTopComponent }: { ListTopComponent?: React
             const nextErrors = errRes.status === "fulfilled" ? errRes.value : [];
             setFleetServers(nextServers);
             setErrorProjects(nextErrors);
+            if (brandsRes.status === "fulfilled") {
+                setBrandConfig(brandsRes.value);
+            }
 
             if (fleetRes.status === "rejected" && errRes.status === "rejected") {
                 setError(messageOf(fleetRes.reason));
@@ -152,9 +165,33 @@ export function AllProjectsView({ ListTopComponent }: { ListTopComponent?: React
         [built.projects, search, kind, serverFilter, statusFilter]
     );
 
+    const brandResult = useMemo(() => buildBrands(built.projects, brandConfig), [built.projects, brandConfig]);
+
+    const visibleBrands = useMemo(() => {
+        const allGroups = brandResult.ungrouped ? [...brandResult.brands, brandResult.ungrouped] : brandResult.brands;
+        const needle = search.trim().toLowerCase();
+        return allGroups.filter((brand) => {
+            if (brandStatus === "attention" && brand.attentionCount === 0) {
+                return false;
+            }
+            if (!needle) {
+                return true;
+            }
+            return (
+                brand.name.toLowerCase().includes(needle) ||
+                brand.items.some((it) => it.name.toLowerCase().includes(needle))
+            );
+        });
+    }, [brandResult, brandStatus, search]);
+
+    const attentionBrands = brandResult.brands.filter((b) => b.attentionCount > 0).length;
     const attentionCount = built.projects.filter((p) => p.status === "down" || p.status === "degraded").length;
     const totalUnresolved = built.projects.reduce((acc, p) => acc + (p.kind === "errors" ? p.unresolved ?? 0 : 0), 0);
-    const filtered = kind !== "all" || statusFilter !== "all" || serverFilter > 0 || search.trim() !== "";
+    const onlineServers = fleetServers.filter((s) => s.status === "up" || s.status === "degraded").length;
+    const filtered =
+        viewMode === "brands"
+            ? brandStatus !== "all" || search.trim() !== ""
+            : kind !== "all" || statusFilter !== "all" || serverFilter > 0 || search.trim() !== "";
     const serverName = built.servers.find((s) => s.id === serverFilter)?.name ?? "All servers";
     const statusName = STATUS_OPTIONS.find((s) => s.value === statusFilter)?.label ?? "All statuses";
 
@@ -170,47 +207,99 @@ export function AllProjectsView({ ListTopComponent }: { ListTopComponent?: React
         }
     }
 
+    function openSettings(item: UnifiedProject) {
+        if (item.kind === "server" && item.serverId !== null) {
+            router.push({ pathname: "/server/[id]", params: { id: String(item.serverId) } });
+        } else if (item.kind === "errors") {
+            router.push({ pathname: "/error-project/[id]", params: { id: String(item.id) } });
+        } else if (item.kind === "uptime") {
+            router.push({ pathname: "/monitor/edit", params: { id: String(item.id) } });
+        } else if (item.kind === "status-page" && item.slug) {
+            router.push({ pathname: "/status-form/edit", params: { slug: item.slug } });
+        }
+    }
+
     const header = (
         <View style={styles.header}>
             {ListTopComponent}
+            <SegmentedControl
+                label="Layout"
+                options={[
+                    { value: "brands", label: "Brands" },
+                    { value: "items", label: "All services" },
+                ]}
+                value={viewMode}
+                onChange={setViewMode}
+            />
             <Field
                 label="Search"
-                placeholder="Projects or servers"
+                placeholder={viewMode === "brands" ? "Search projects or services" : "Projects or servers"}
                 value={search}
                 onChangeText={setSearch}
                 autoCapitalize="none"
                 autoCorrect={false}
                 returnKeyType="search"
             />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                {KIND_FILTERS.map((opt) => {
-                    const selected = kind === opt.value;
-                    return (
-                        <Pressable
-                            key={opt.value}
-                            accessibilityRole="button"
-                            accessibilityState={{ selected }}
-                            onPress={() => setKind(opt.value)}
-                            style={[styles.kindPill, { borderColor: selected ? t.primaryFill : t.line, backgroundColor: selected ? t.primaryFill : "transparent" }]}
-                        >
-                            <Text variant="caption" weight={selected ? "medium" : "regular"} tone={selected ? "onPrimary" : "secondary"}>
-                                {opt.label}
-                            </Text>
-                        </Pressable>
-                    );
-                })}
-            </ScrollView>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                <FilterChip group="Status" label={statusName} active={statusFilter !== "all"} onPress={() => setSheet("status")} />
-                {built.servers.length > 0 ? (
-                    <FilterChip group="Server" label={serverName} active={serverFilter > 0} onPress={() => setSheet("server")} />
-                ) : null}
-            </ScrollView>
+            {viewMode === "brands" ? (
+                <SegmentedControl
+                    label="Filter"
+                    options={[
+                        { value: "all", label: "All" },
+                        { value: "attention", label: "Needs attention" },
+                    ]}
+                    value={brandStatus}
+                    onChange={setBrandStatus}
+                />
+            ) : (
+                <>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+                        {KIND_FILTERS.map((opt) => {
+                            const selected = kind === opt.value;
+                            return (
+                                <Pressable
+                                    key={opt.value}
+                                    accessibilityRole="button"
+                                    accessibilityState={{ selected }}
+                                    onPress={() => setKind(opt.value)}
+                                    style={[
+                                        styles.kindPill,
+                                        {
+                                            borderColor: selected ? t.primaryFill : t.line,
+                                            backgroundColor: selected ? t.primaryFill : "transparent",
+                                        },
+                                    ]}
+                                >
+                                    <Text variant="caption" weight={selected ? "medium" : "regular"} tone={selected ? "onPrimary" : "secondary"}>
+                                        {opt.label}
+                                    </Text>
+                                </Pressable>
+                            );
+                        })}
+                    </ScrollView>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+                        <FilterChip group="Status" label={statusName} active={statusFilter !== "all"} onPress={() => setSheet("status")} />
+                        {built.servers.length > 0 ? (
+                            <FilterChip group="Server" label={serverName} active={serverFilter > 0} onPress={() => setSheet("server")} />
+                        ) : null}
+                    </ScrollView>
+                </>
+            )}
             {!loading && built.projects.length > 0 ? (
                 <View style={styles.tiles}>
-                    <StatBox label="Projects" value={String(built.projects.length)} />
-                    <StatBox label="Attention" value={String(attentionCount)} tone={attentionCount > 0 ? "down" : undefined} />
+                    <StatBox
+                        label={viewMode === "brands" ? "Brands" : "Projects"}
+                        value={String(viewMode === "brands" ? brandResult.brands.length : built.projects.length)}
+                    />
+                    <StatBox
+                        label="Attention"
+                        value={String(viewMode === "brands" ? attentionBrands : attentionCount)}
+                        tone={(viewMode === "brands" ? attentionBrands : attentionCount) > 0 ? "down" : undefined}
+                    />
                     <StatBox label="Unresolved" value={String(totalUnresolved)} tone={totalUnresolved > 0 ? "warn" : undefined} />
+                    <StatBox
+                        label="Servers online"
+                        value={fleetServers.length > 0 ? `${onlineServers}/${fleetServers.length}` : "0"}
+                    />
                 </View>
             ) : null}
             {error ? (
@@ -221,11 +310,13 @@ export function AllProjectsView({ ListTopComponent }: { ListTopComponent?: React
         </View>
     );
 
+    const listData: (BrandGroup | UnifiedProject)[] = loading ? [] : viewMode === "brands" ? visibleBrands : visible;
+
     return (
         <>
             <FlatList
-                data={loading ? [] : visible}
-                keyExtractor={(item) => item.key}
+                data={listData}
+                keyExtractor={(entry) => ("items" in entry ? `brand:${entry.id}` : entry.key)}
                 ListHeaderComponent={header}
                 refreshing={refreshing}
                 onRefresh={async () => {
@@ -235,7 +326,17 @@ export function AllProjectsView({ ListTopComponent }: { ListTopComponent?: React
                 }}
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={styles.list}
-                renderItem={({ item }) => (
+                renderItem={({ item: entry }) => {
+                    if ("items" in entry) {
+                        return (
+                            <BrandCard
+                                brand={entry}
+                                onPress={() => router.push({ pathname: "/brand/[id]", params: { id: entry.id } })}
+                            />
+                        );
+                    }
+                    const item = entry;
+                    return (
                     <Pressable accessibilityRole="button" onPress={() => openItem(item)} style={styles.itemWrap}>
                         <Card tint={item.status === "down" ? "down" : undefined} style={styles.card}>
                             <View style={styles.cardHead}>
@@ -266,6 +367,22 @@ export function AllProjectsView({ ListTopComponent }: { ListTopComponent?: React
                                     </View>
                                 </View>
                                 <StatusPill status={item.status} />
+                                <Pressable
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`Configure ${item.name}`}
+                                    hitSlop={8}
+                                    onPress={(e) => {
+                                        e.stopPropagation();
+                                        openSettings(item);
+                                    }}
+                                    style={[styles.cardAction, { borderColor: t.line, backgroundColor: t.surfaceHigh }]}
+                                >
+                                    {item.kind === "errors" ? (
+                                        <GearSix size={15} color={t.textSecondary} />
+                                    ) : (
+                                        <PencilSimple size={15} color={t.textSecondary} />
+                                    )}
+                                </Pressable>
                             </View>
 
                             {item.reason && item.status !== "up" ? (
@@ -325,7 +442,8 @@ export function AllProjectsView({ ListTopComponent }: { ListTopComponent?: React
                             ) : null}
                         </Card>
                     </Pressable>
-                )}
+                    );
+                }}
                 ListEmptyComponent={
                     loading ? (
                         <View style={styles.skeletons}>
@@ -345,6 +463,7 @@ export function AllProjectsView({ ListTopComponent }: { ListTopComponent?: React
                                     label="Clear filters"
                                     onPress={() => {
                                         setSearch("");
+                                        setBrandStatus("all");
                                         setKind("all");
                                         setStatusFilter("all");
                                         setServerFilter(0);
@@ -406,13 +525,14 @@ const styles = StyleSheet.create({
     header: { paddingHorizontal: space.lg, paddingBottom: space.md, gap: space.md },
     chips: { gap: space.xs },
     kindPill: { minHeight: 32, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, justifyContent: "center" },
-    tiles: { flexDirection: "row", gap: space.sm },
-    tile: { flex: 1, padding: space.md, gap: 2 },
+    tiles: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+    tile: { flexGrow: 1, flexBasis: "46%", padding: space.md, gap: 2 },
     list: { paddingBottom: space.xxl },
     skeletons: { gap: space.sm, paddingHorizontal: space.lg },
     itemWrap: { paddingHorizontal: space.lg, marginBottom: space.md },
     card: { gap: space.sm },
     cardHead: { flexDirection: "row", alignItems: "center", gap: space.sm },
+    cardAction: { width: 30, height: 30, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
     titleCol: { flex: 1, minWidth: 0, gap: 3 },
     subRow: { flexDirection: "row", alignItems: "center", gap: space.xs },
     kindBadge: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },

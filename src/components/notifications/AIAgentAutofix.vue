@@ -39,7 +39,6 @@
             type="text"
             :label="$t('autofixGithubRepo')"
             placeholder="owner/repository"
-            required
         />
         <p v-if="notificationForm.notification.autofixMode === 'claude_routine'" class="ui-notif__help">
             {{ $t("autofixRoutineRepoHelp") }}

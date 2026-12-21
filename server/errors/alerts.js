@@ -94,6 +94,7 @@ function createAlerter({ send = sendToChannels, now = Date.now } = {}) {
                 kind: "error",
                 monitorId: null,
                 monitorName: project.name,
+                repo: project.github_repo || "",
                 // The phone app opens this issue when the alert is tapped
                 issueId: issue.issueId,
                 // Email and webhook send these; chat and push keep to the message

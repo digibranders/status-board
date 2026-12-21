@@ -1,4 +1,5 @@
 import type { Requester, ServerReply } from "../api/socketClient";
+import { emptyBrandConfig, normalizeBrandConfig, type BrandConfig } from "./brands";
 import type {
     FleetReply,
     PreviewRulesReply,
@@ -111,4 +112,18 @@ export async function deleteServerApp(request: Requester, serverId: number, proj
 
 export async function reorderServerApps(request: Requester, serverId: number, projectId: number, ids: number[]): Promise<void> {
     await request("reorderServerApps", serverId, projectId, ids);
+}
+
+export async function getProjectBrands(request: Requester): Promise<BrandConfig> {
+    try {
+        const { config } = await request<ServerReply & { config?: unknown }>("getProjectBrands");
+        return normalizeBrandConfig(config);
+    } catch {
+        return emptyBrandConfig();
+    }
+}
+
+export async function setProjectBrands(request: Requester, next: BrandConfig): Promise<BrandConfig> {
+    const { config } = await request<ServerReply & { config?: unknown }>("setProjectBrands", next);
+    return config ? normalizeBrandConfig(config) : normalizeBrandConfig(next);
 }

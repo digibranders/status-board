@@ -20,6 +20,7 @@ const ServerNew = () => import("./pages/ServerNew.vue");
 const ServerDetail = () => import("./pages/ServerDetail.vue");
 const ServerProject = () => import("./pages/ServerProject.vue");
 const AllProjects = () => import("./pages/AllProjects.vue");
+const BrandDetail = () => import("./pages/BrandDetail.vue");
 const Settings = () => import("./pages/Settings.vue");
 import Setup from "./pages/Setup.vue";
 import StatusPage from "./pages/StatusPage.vue";
@@ -105,6 +106,10 @@ const routes = [
                     {
                         path: "/projects",
                         component: AllProjects,
+                    },
+                    {
+                        path: "/projects/brand/:brandId",
+                        component: BrandDetail,
                     },
                     {
                         path: "/errors",

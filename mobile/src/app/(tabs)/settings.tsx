@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { appStore, useApp } from "@/core/app/useApp";
 import { checkForUpdates } from "@/core/update/updateStore";
+import { DrawerMenuButton } from "@/features/navigation/DrawerMenuButton";
 import { UpdateRow } from "@/features/update/UpdateRow";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
@@ -22,6 +23,7 @@ export default function SettingsScreen() {
     const connectionState = useApp((s) => s.connectionState);
     const channels = useApp((s) => s.channels);
     const statusPages = useApp((s) => s.statusPages);
+    const maintenances = useApp((s) => s.maintenances);
 
     // Opening Settings, for example from an update notice, looks for a newer release right away
     useEffect(() => {
@@ -37,9 +39,12 @@ export default function SettingsScreen() {
 
     return (
         <Screen scroll>
-            <Text variant="largeTitle" weight="medium" style={styles.title}>
-                Settings
-            </Text>
+            <View style={styles.titleRow}>
+                <DrawerMenuButton />
+                <Text variant="largeTitle" weight="medium" style={styles.title}>
+                    Settings
+                </Text>
+            </View>
 
             <Group title="Workspace & alerts">
                 <NavItem
@@ -52,6 +57,11 @@ export default function SettingsScreen() {
                     label="Status pages"
                     value={statusPages.length === 1 ? "1 page" : `${statusPages.length} pages`}
                     onPress={() => router.push("/pages" as Href)}
+                />
+                <NavItem
+                    label="Maintenance"
+                    value={maintenances.length === 1 ? "1 window" : `${maintenances.length} windows`}
+                    onPress={() => router.push("/maintenance" as Href)}
                 />
                 <NavItem label="Error projects" value="DSNs & platforms" onPress={() => router.push("/error-project" as Href)} />
             </Group>
@@ -118,7 +128,8 @@ function Item({ label, value, mono = false }: { label: string; value: string; mo
 }
 
 const styles = StyleSheet.create({
-    title: { paddingTop: space.md, marginBottom: space.md },
+    titleRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingTop: space.md, marginBottom: space.md },
+    title: { flex: 1 },
     group: { marginTop: space.lg },
     groupTitle: { marginBottom: space.sm },
     card: { paddingVertical: 0 },

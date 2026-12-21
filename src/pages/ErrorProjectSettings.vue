@@ -117,6 +117,7 @@ export default {
                     this.form = {
                         name: project.name,
                         platform: project.platform || "other",
+                        githubRepo: project.githubRepo,
                         monitorId: project.monitorId ?? 0,
                         alertMode: project.alertMode,
                         notificationIds: [...project.notificationIds],

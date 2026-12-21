@@ -6,6 +6,7 @@ import { useApp } from "@/core/app/useApp";
 import { latestState, summarize } from "@/core/store/monitorState";
 import { ConnectionBanner } from "@/features/ConnectionBanner";
 import { MonitorRow } from "@/features/MonitorRow";
+import { DrawerMenuButton } from "@/features/navigation/DrawerMenuButton";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { EmptyState } from "@/ui/EmptyState";
@@ -51,9 +52,12 @@ export default function MonitorsScreen() {
 
     const header = (
         <View style={styles.header}>
-            <Text variant="largeTitle" weight="medium" style={styles.title}>
-                Monitors
-            </Text>
+            <View style={styles.titleRow}>
+                <DrawerMenuButton />
+                <Text variant="largeTitle" weight="medium" style={styles.title}>
+                    Monitors
+                </Text>
+            </View>
             <ConnectionBanner />
             <Card tint={summary.kind === "oneDown" || summary.kind === "someDown" ? "down" : undefined}>
                 <Text variant="title" weight="medium" tone={summary.down > 0 ? "down" : "primary"}>
@@ -125,7 +129,8 @@ export default function MonitorsScreen() {
 
 const styles = StyleSheet.create({
     header: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md },
-    title: { marginBottom: space.md },
+    titleRow: { flexDirection: "row", alignItems: "center", gap: space.md, marginBottom: space.md },
+    title: { flex: 1 },
     detail: { marginTop: 2 },
     chips: { gap: space.sm, paddingTop: space.md },
     chip: { minHeight: 32, paddingHorizontal: space.md, borderWidth: 1, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },

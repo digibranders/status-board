@@ -60,6 +60,7 @@ export default {
             form: {
                 name: "",
                 platform: "",
+                githubRepo: "",
                 monitorId: 0,
                 alertMode: "new",
                 notificationIds: [],

@@ -1,0 +1,119 @@
+import {
+    buildMaintenancePayload,
+    deleteMaintenance,
+    fetchMaintenanceMonitorIds,
+    parseMaintenanceList,
+    pauseMaintenance,
+    resumeMaintenance,
+    saveMaintenance,
+} from "./api";
+import type { Requester, ServerReply } from "../api/socketClient";
+
+describe("maintenance api", () => {
+    it("sorts active maintenance first, then scheduled, inactive, ended", () => {
+        const list = parseMaintenanceList({
+            "1": { id: 1, title: "Old", status: "ended" },
+            "2": { id: 2, title: "Paused", status: "inactive" },
+            "3": { id: 3, title: "Upgrade", status: "under-maintenance" },
+            "4": { id: 4, title: "Nightly", status: "scheduled" },
+        });
+        expect(list.map((m) => m.id)).toEqual([3, 4, 2, 1]);
+    });
+
+    it("builds valid payloads for manual, single, and cron strategies", () => {
+        const manual = buildMaintenancePayload({
+            title: " Emergency deploy ",
+            description: "Rolling restart",
+            strategy: "manual",
+            active: true,
+        });
+        expect(manual.title).toBe("Emergency deploy");
+        expect(manual.strategy).toBe("manual");
+        expect(manual.dateRange).toEqual([]);
+
+        const single = buildMaintenancePayload({
+            title: "DB Upgrade",
+            description: "",
+            strategy: "single",
+            active: true,
+            startDate: "2026-12-22T01:00:00Z",
+            endDate: "2026-12-22T03:00:00Z",
+        });
+        expect(single.dateRange).toEqual(["2026-12-22T01:00:00.000Z", "2026-12-22T03:00:00.000Z"]);
+
+        const cron = buildMaintenancePayload({
+            title: "Sunday reboot",
+            description: "",
+            strategy: "cron",
+            active: true,
+            cron: "0 3 * * 0",
+            durationMinutes: 45,
+        });
+        expect(cron.cron).toBe("0 3 * * 0");
+        expect(cron.durationMinutes).toBe(45);
+    });
+
+    it("rejects invalid inputs", () => {
+        expect(() =>
+            buildMaintenancePayload({ title: " ", description: "", strategy: "manual", active: true })
+        ).toThrow("Title is required");
+
+        expect(() =>
+            buildMaintenancePayload({
+                title: "Bad range",
+                description: "",
+                strategy: "single",
+                active: true,
+                startDate: "2026-12-22T03:00:00Z",
+                endDate: "2026-12-22T01:00:00Z",
+            })
+        ).toThrow("after start");
+
+        expect(() =>
+            buildMaintenancePayload({
+                title: "No cron",
+                description: "",
+                strategy: "cron",
+                active: true,
+                cron: "",
+                durationMinutes: 30,
+            })
+        ).toThrow("Cron expression is required");
+    });
+
+    it("saves new/edited maintenance and updates affected monitors", async () => {
+        const calls: [string, ...unknown[]][] = [];
+        const request = (async (event: string, ...args: unknown[]) => {
+            calls.push([event, ...args]);
+            if (event === "addMaintenance") {
+                return { ok: true, maintenanceID: 7 } as ServerReply;
+            }
+            if (event === "getMonitorMaintenance") {
+                return { ok: true, monitors: [{ id: 10 }, { id: 12 }] } as ServerReply;
+            }
+            return { ok: true } as ServerReply;
+        }) as unknown as Requester;
+
+        const id = await saveMaintenance(
+            request,
+            { title: "Patch", description: "Kernel", strategy: "manual", active: true },
+            [10, 12]
+        );
+        expect(id).toBe(7);
+        expect(calls[0]?.[0]).toBe("addMaintenance");
+        expect(calls[1]).toEqual(["addMonitorMaintenance", 7, [{ id: 10 }, { id: 12 }]]);
+
+        expect(await fetchMaintenanceMonitorIds(request, 7)).toEqual([10, 12]);
+        await pauseMaintenance(request, 7);
+        await resumeMaintenance(request, 7);
+        await deleteMaintenance(request, 7);
+        expect(calls.map((c) => c[0])).toEqual([
+            "addMaintenance",
+            "addMonitorMaintenance",
+            "getMonitorMaintenance",
+            "pauseMaintenance",
+            "resumeMaintenance",
+            "deleteMaintenance",
+        ]);
+    });
+});

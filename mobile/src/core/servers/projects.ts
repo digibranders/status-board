@@ -36,6 +36,7 @@ export interface UnifiedProject {
     events?: number;
     lastSeen?: string | null;
     monitorType?: string;
+    url?: string;
     isGroup?: boolean;
     childCount?: number;
     childUpCount?: number;
@@ -45,7 +46,7 @@ export interface UnifiedProject {
     description?: string;
 }
 
-const STATUS_RANK: Record<string, number> = {
+export const PROJECT_STATUS_RANK: Record<string, number> = {
     down: 0,
     degraded: 1,
     up: 2,
@@ -53,6 +54,8 @@ const STATUS_RANK: Record<string, number> = {
     unknown: 4,
     paused: 5,
 };
+
+const STATUS_RANK = PROJECT_STATUS_RANK;
 
 function monitorToProjectStatus(monitorState: MonitorState, monitorId: number): UnifiedProjectStatus {
     const health = latestState(monitorState, monitorId);
@@ -192,6 +195,7 @@ export function buildAllProjects({
             id: m.id,
             name: m.name,
             monitorType: m.type,
+            url: m.url,
             isGroup: m.type === "group",
             status,
             reason: status === "down" || status === "degraded" ? latestMsg : "",

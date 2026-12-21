@@ -1,7 +1,7 @@
 <template>
     <transition name="slide-fade" appear>
-        <div class="ui-all-projects">
-            <PageHeader :title="$t('Projects')">
+        <div class="ui-brands">
+            <PageHeader :title="$t('Projects')" :subtitle="$t('brandsSubtitle')">
                 <template #actions>
                     <AppDropdownMenu align="end">
                         <template #trigger>
@@ -28,13 +28,13 @@
                 </template>
             </PageHeader>
 
-            <div class="ui-all-projects__toolbar">
+            <div class="ui-brands__toolbar">
                 <AppInput
                     v-model="search"
                     type="search"
-                    class="ui-all-projects__search"
-                    :placeholder="$t('allProjectsSearchPlaceholder')"
-                    :aria-label="$t('allProjectsSearchPlaceholder')"
+                    class="ui-brands__search"
+                    :placeholder="$t('brandsSearchPlaceholder')"
+                    :aria-label="$t('brandsSearchPlaceholder')"
                 >
                     <template #prefix>
                         <font-awesome-icon icon="search" aria-hidden="true" />
@@ -42,36 +42,15 @@
                 </AppInput>
 
                 <SegmentedControl
-                    v-model="kindFilter"
-                    class="ui-all-projects__kind"
-                    :label="$t('allProjectsFilterSource')"
-                    :options="kindOptions"
+                    v-model="statusFilter"
+                    :label="$t('Filter by status')"
+                    :options="statusOptions"
                 />
-
-                <div class="ui-all-projects__selects">
-                    <AppSelect
-                        v-model="statusFilter"
-                        class="ui-all-projects__select"
-                        :options="statusOptions"
-                        :aria-label="$t('Filter by status')"
-                    />
-                    <AppSelect
-                        v-if="serverOptions.length > 1"
-                        v-model="serverFilter"
-                        class="ui-all-projects__select"
-                        :options="serverOptions"
-                        :aria-label="$t('allProjectsFilterServer')"
-                    />
-                </div>
             </div>
 
-            <div v-if="sourceErrors.length > 0" class="ui-all-projects__alerts" role="alert">
-                <div
-                    v-for="errItem in sourceErrors"
-                    :key="errItem.key"
-                    class="ui-all-projects__alert"
-                >
-                    <span class="ui-all-projects__alert-text">
+            <div v-if="sourceErrors.length > 0" class="ui-brands__alerts" role="alert">
+                <div v-for="errItem in sourceErrors" :key="errItem.key" class="ui-brands__alert">
+                    <span class="ui-brands__alert-text">
                         <font-awesome-icon icon="exclamation-circle" aria-hidden="true" />
                         <span>{{ errItem.message }}</span>
                     </span>
@@ -82,11 +61,11 @@
             </div>
 
             <template v-if="initialLoading">
-                <div class="ui-all-projects__tiles">
-                    <Skeleton v-for="n in 4" :key="`ptile-${n}`" height="4.75rem" />
+                <div class="ui-brands__tiles">
+                    <Skeleton v-for="n in 3" :key="`tile-${n}`" height="4.75rem" />
                 </div>
-                <div class="ui-all-projects__grid">
-                    <Skeleton v-for="n in 6" :key="`pcard-${n}`" height="13rem" />
+                <div class="ui-brands__list">
+                    <Skeleton v-for="n in 5" :key="`row-${n}`" height="4.5rem" />
                 </div>
             </template>
 
@@ -109,842 +88,225 @@
             </EmptyState>
 
             <template v-else>
-                <div class="ui-all-projects__tiles">
-                    <StatTile :label="$t('allProjectsTotal')" :value="allProjects.length" />
+                <div class="ui-brands__tiles">
+                    <StatTile :label="$t('Brands')" :value="brandResult.brands.length" />
                     <StatTile
                         :label="$t('Needs attention')"
-                        :value="attentionCount"
-                        :tone="downCount > 0 ? 'down' : attentionCount > 0 ? 'pending' : ''"
+                        :value="attentionBrands"
+                        :tone="downBrands > 0 ? 'down' : attentionBrands > 0 ? 'pending' : ''"
                     />
                     <StatTile
                         :label="$t('allProjectsUnresolvedIssues')"
                         :value="totalUnresolved"
                         :tone="totalUnresolved > 0 ? 'pending' : ''"
                     />
-                    <StatTile
-                        :label="$t('Servers online')"
-                        :value="serversOnlineValue"
-                        :tone="serversDownCount > 0 ? 'down' : ''"
-                    />
                 </div>
 
                 <EmptyState
-                    v-if="visibleProjects.length === 0"
+                    v-if="visibleRows.length === 0"
                     icon="search"
                     :title="$t('Nothing matches')"
-                    :description="$t('allProjectsNoMatchText')"
+                    :description="$t('brandsNoMatchText')"
                 >
                     <AppButton variant="secondary" @click="clearFilters">
                         {{ $t("Clear filters") }}
                     </AppButton>
                 </EmptyState>
 
-                <div v-else class="ui-all-projects__grid">
-                    <article
-                        v-for="item in visibleProjects"
-                        :key="item.key"
-                        class="ui-pcard"
-                    >
-                        <header class="ui-pcard__head">
-                            <div class="ui-pcard__title-wrap">
-                                <div class="ui-pcard__kind-row">
-                                    <AppBadge variant="neutral">
-                                        <font-awesome-icon :icon="kindIcon(item.kind)" aria-hidden="true" />
-                                        <span>{{ kindLabel(item.kind) }}</span>
-                                    </AppBadge>
-
-                                    <router-link
-                                        v-if="item.kind === 'server' && item.secondaryTo"
-                                        :to="item.secondaryTo"
-                                        class="ui-pcard__server-chip"
-                                        :title="item.serverName"
-                                    >
-                                        <span
-                                            class="ui-pcard__dot"
-                                            :class="`ui-pcard__dot--${item.serverStatus}`"
-                                            aria-hidden="true"
-                                        />
-                                        <span>{{ item.serverName }}</span>
-                                    </router-link>
-
-                                    <span
-                                        v-if="item.kind === 'server' && item.serverStale"
-                                        class="ui-pcard__stale"
-                                    >
-                                        {{ item.serverStatus === "down" ? $t("allProjectsServerOffline") : $t("allProjectsServerWaiting") }}
+                <ul v-else class="ui-brands__list">
+                    <li v-for="brand in visibleRows" :key="brand.id" class="ui-brands__item">
+                        <router-link
+                            :to="`/projects/brand/${brand.id}`"
+                            class="ui-brand-row"
+                            :class="{ 'ui-brand-row--muted': brand.id === ungroupedId }"
+                        >
+                            <span class="ui-brand-row__identity">
+                                <ProjectIcon :url="brand.iconUrl" :name="brand.name" size="md" />
+                                <span class="ui-brand-row__text">
+                                    <span class="ui-brand-row__name">
+                                        {{ brand.id === ungroupedId ? $t("Ungrouped") : brand.name }}
                                     </span>
+                                    <span class="ui-brand-row__sub">{{ serviceCountLabel(brand) }}</span>
+                                </span>
+                            </span>
 
-                                    <span v-else-if="item.kind === 'uptime'" class="ui-pcard__subtag ui-pcard__mono">
-                                        {{ item.isGroup ? $t("Group") : item.monitorType }}
-                                    </span>
-
-                                    <span v-else-if="item.kind === 'errors' && item.slug" class="ui-pcard__subtag ui-pcard__mono">
-                                        {{ item.slug }}
-                                    </span>
-
-                                    <span v-else-if="item.kind === 'status-page'" class="ui-pcard__subtag ui-pcard__mono">
-                                        /status/{{ item.slug }}
-                                    </span>
-                                </div>
-
-                                <a
-                                    v-if="item.externalHref"
-                                    :href="item.externalHref"
-                                    class="ui-pcard__name"
+                            <span class="ui-brand-row__facts">
+                                <span v-if="brand.counts.uptime > 0" class="ui-brand-row__fact">
+                                    <font-awesome-icon icon="heartbeat" aria-hidden="true" />
+                                    {{ $t("brandFactMonitors", brand.counts.uptime) }}
+                                </span>
+                                <span
+                                    v-if="brand.counts.errors > 0"
+                                    class="ui-brand-row__fact"
+                                    :class="{ 'ui-brand-row__fact--warn': brand.unresolved > 0 }"
                                 >
-                                    <PlatformIcon v-if="item.kind === 'errors'" :id="item.platform" />
-                                    <ProjectIcon
-                                        v-else
-                                        :url="cardIconUrl(item)"
-                                        :name="item.name"
-                                        size="md"
-                                    />
-                                    <span>{{ item.name }}</span>
-                                </a>
-                                <router-link
-                                    v-else
-                                    :to="item.primaryTo"
-                                    class="ui-pcard__name"
-                                >
-                                    <PlatformIcon v-if="item.kind === 'errors'" :id="item.platform" />
-                                    <ProjectIcon
-                                        v-else
-                                        :url="cardIconUrl(item)"
-                                        :name="item.name"
-                                        size="md"
-                                    />
-                                    <span>{{ item.name }}</span>
-                                </router-link>
-                            </div>
+                                    <font-awesome-icon icon="bug" aria-hidden="true" />
+                                    {{ $t("brandFactIssues", brand.unresolved) }}
+                                </span>
+                                <span v-if="brand.serverNames.length > 0" class="ui-brand-row__fact">
+                                    <font-awesome-icon icon="server" aria-hidden="true" />
+                                    {{ brand.serverNames.join(", ") }}
+                                </span>
+                                <span v-if="brand.counts.statusPage > 0" class="ui-brand-row__fact">
+                                    <font-awesome-icon icon="stream" aria-hidden="true" />
+                                    {{ $t("brandFactStatusPages", brand.counts.statusPage) }}
+                                </span>
+                            </span>
 
-                            <div class="ui-pcard__head-actions">
-                                <AppBadge v-if="item.kind === 'status-page'" :variant="item.published ? 'up' : 'neutral'">
-                                    {{ item.published ? $t("Published") : $t("Draft") }}
-                                </AppBadge>
-                                <AppBadge v-else-if="item.status === 'paused'" variant="neutral">
-                                    {{ $t("Paused") }}
-                                </AppBadge>
-                                <StatusPill v-else :status="item.status" />
-
-                                <AppButton
-                                    v-if="item.kind === 'errors' && item.settingsTo"
-                                    size="sm"
-                                    variant="ghost"
-                                    icon-only
-                                    :to="item.settingsTo"
-                                    :aria-label="$t('Project settings')"
-                                    :title="$t('Project settings')"
-                                    class="ui-pcard__icon-btn"
-                                >
-                                    <template #icon><font-awesome-icon icon="cog" aria-hidden="true" /></template>
-                                </AppButton>
-                                <AppButton
-                                    v-if="item.kind === 'uptime' && item.editTo"
-                                    size="sm"
-                                    variant="ghost"
-                                    icon-only
-                                    :to="item.editTo"
-                                    :aria-label="$t('Edit')"
-                                    :title="$t('Edit')"
-                                    class="ui-pcard__icon-btn"
-                                >
-                                    <template #icon><font-awesome-icon icon="edit" aria-hidden="true" /></template>
-                                </AppButton>
-                                <AppButton
-                                    v-if="item.kind === 'status-page' && item.editHref"
-                                    tag="a"
-                                    :href="item.editHref"
-                                    size="sm"
-                                    variant="ghost"
-                                    icon-only
-                                    :aria-label="$t('Edit')"
-                                    :title="$t('Edit')"
-                                    class="ui-pcard__icon-btn"
-                                >
-                                    <template #icon><font-awesome-icon icon="edit" aria-hidden="true" /></template>
-                                </AppButton>
-
-                                <AppButton
-                                    v-if="item.externalHref"
-                                    tag="a"
-                                    :href="item.externalHref"
-                                    size="sm"
-                                    variant="secondary"
-                                    icon-only
-                                    :aria-label="`${$t('Open')} ${item.name}`"
-                                    :title="$t('Open')"
-                                    class="ui-pcard__open-btn"
-                                >
-                                    <template #icon>
-                                        <font-awesome-icon
-                                            class="ui-pcard__open-chevron"
-                                            icon="chevron-right"
-                                            aria-hidden="true"
-                                        />
-                                    </template>
-                                </AppButton>
-                                <AppButton
-                                    v-else
-                                    size="sm"
-                                    variant="secondary"
-                                    icon-only
-                                    :to="item.primaryTo"
-                                    :aria-label="`${primaryActionLabel(item)} ${item.name}`"
-                                    :title="primaryActionLabel(item)"
-                                    class="ui-pcard__open-btn"
-                                >
-                                    <template #icon>
-                                        <font-awesome-icon
-                                            class="ui-pcard__open-chevron"
-                                            icon="chevron-right"
-                                            aria-hidden="true"
-                                        />
-                                    </template>
-                                </AppButton>
-                            </div>
-                        </header>
-
-                        <p v-if="item.reason && item.status !== 'up'" class="ui-pcard__reason">
-                            {{ item.reason }}
-                        </p>
-                        <p v-else-if="item.kind === 'status-page' && item.description" class="ui-pcard__reason">
-                            {{ item.description }}
-                        </p>
-
-                        <!-- Server project metrics -->
-                        <template v-if="item.kind === 'server'">
-                            <template v-if="item.metricsAvailable">
-                                <Sparkline
-                                    v-if="item.spark.length > 0"
-                                    :points="item.spark"
-                                    :height="28"
-                                    :tone="serverSparkTone(item)"
-                                    :label="$t('CPU in the last 24 hours')"
+                            <span class="ui-brand-row__state">
+                                <span v-if="brand.attentionCount > 0" class="ui-brand-row__problem">
+                                    {{ problemLabel(brand) }}
+                                </span>
+                                <StatusPill :status="brand.status" />
+                                <font-awesome-icon
+                                    class="ui-brand-row__chevron"
+                                    icon="chevron-right"
+                                    aria-hidden="true"
                                 />
-                                <dl class="ui-pcard__stats">
-                                    <div class="ui-pcard__stat">
-                                        <dt>{{ $t("CPU") }}</dt>
-                                        <dd class="ui-pcard__mono">{{ formatProjectCpu(item) }}</dd>
-                                    </div>
-                                    <div class="ui-pcard__stat">
-                                        <dt>{{ $t("Memory") }}</dt>
-                                        <dd class="ui-pcard__mono">{{ formatBytes(item.mem) }}</dd>
-                                    </div>
-                                    <div class="ui-pcard__stat">
-                                        <dt>{{ $t("Share of host") }}</dt>
-                                        <dd class="ui-pcard__mono">{{ formatShare(item) }}</dd>
-                                    </div>
-                                </dl>
-                                <div v-if="item.restarts24h > 0 || item.oom24h > 0" class="ui-pcard__badges">
-                                    <AppBadge v-if="item.restarts24h > 0" variant="pending">
-                                        <span class="ui-pcard__mono">{{ item.restarts24h }}</span>
-                                        <span>{{ $t("Restarts (24h)") }}</span>
-                                    </AppBadge>
-                                    <AppBadge v-if="item.oom24h > 0" variant="down">
-                                        <span class="ui-pcard__mono">{{ item.oom24h }}</span>
-                                        <span>{{ $t("OOM (24h)") }}</span>
-                                    </AppBadge>
-                                </div>
-                            </template>
-                            <p v-else class="ui-pcard__unavailable">
-                                {{ $t("allProjectsMetricsUnavailable") }}
-                            </p>
-                        </template>
-
-                        <!-- Error tracking project metrics -->
-                        <template v-else-if="item.kind === 'errors'">
-                            <ErrorSparkline
-                                v-if="item.spark.length > 0"
-                                :points="item.spark"
-                                :label="$t('Events in the last 24 hours')"
-                            />
-                            <dl class="ui-pcard__stats">
-                                <div class="ui-pcard__stat">
-                                    <dt>{{ $t("Unresolved") }}</dt>
-                                    <dd class="ui-pcard__mono">{{ item.unresolved }}</dd>
-                                </div>
-                                <div class="ui-pcard__stat">
-                                    <dt>{{ $t("Events") }}</dt>
-                                    <dd class="ui-pcard__mono">{{ item.events }}</dd>
-                                </div>
-                                <div class="ui-pcard__stat">
-                                    <dt>{{ $t("Last event") }}</dt>
-                                    <dd>{{ item.lastSeen ? ago(item.lastSeen) : $t("errorNoEventYet") }}</dd>
-                                </div>
-                            </dl>
-                        </template>
-
-                        <!-- Uptime monitor / group metrics -->
-                        <template v-else-if="item.kind === 'uptime'">
-                            <dl class="ui-pcard__stats">
-                                <div v-if="item.isGroup" class="ui-pcard__stat">
-                                    <dt>{{ $t("Monitor List") }}</dt>
-                                    <dd class="ui-pcard__mono">{{ item.childUpCount }} / {{ item.childCount }}</dd>
-                                </div>
-                                <div class="ui-pcard__stat">
-                                    <dt>{{ $t("Uptime (24h)") }}</dt>
-                                    <dd class="ui-pcard__mono">
-                                        {{ item.uptime24h !== null ? formatPercent(item.uptime24h) : "--" }}
-                                    </dd>
-                                </div>
-                                <div v-if="!item.isGroup" class="ui-pcard__stat">
-                                    <dt>{{ $t("Avg. Ping") }}</dt>
-                                    <dd class="ui-pcard__mono">
-                                        {{ item.avgPing !== null ? `${item.avgPing} ms` : "--" }}
-                                    </dd>
-                                </div>
-                            </dl>
-                        </template>
-
-                        <!-- Associated links across subsystems -->
-                        <div v-if="hasCrossLinks(item)" class="ui-pcard__links">
-                            <router-link
-                                v-if="item.monitorId"
-                                :to="`/dashboard/${item.monitorId}`"
-                                class="ui-pcard__link"
-                            >
-                                <font-awesome-icon icon="heartbeat" aria-hidden="true" />
-                                <span>{{ item.monitorName || $t("Uptime monitor") }}</span>
-                            </router-link>
-                            <router-link
-                                v-if="item.errorProjectId"
-                                :to="`/errors?project=${item.errorProjectId}`"
-                                class="ui-pcard__link"
-                            >
-                                <font-awesome-icon icon="bug" aria-hidden="true" />
-                                <span>{{ item.errorProjectName || $t("Errors") }}</span>
-                            </router-link>
-                            <router-link
-                                v-for="srv in item.linkedServers"
-                                :key="`ls-${srv.serverId}-${srv.projectId}`"
-                                :to="`/servers/${srv.serverId}/projects/${srv.projectId}`"
-                                class="ui-pcard__link"
-                            >
-                                <ProjectIcon
-                                    :url="srv.iconUrl || null"
-                                    :name="srv.projectName"
-                                    size="sm"
-                                />
-                                <span>{{ srv.serverName }} / {{ srv.projectName }}</span>
-                            </router-link>
-                            <router-link
-                                v-for="ep in item.linkedErrorProjects || []"
-                                :key="`lep-${ep.id}`"
-                                :to="`/errors?project=${ep.id}`"
-                                class="ui-pcard__link"
-                            >
-                                <font-awesome-icon icon="bug" aria-hidden="true" />
-                                <span>{{ ep.name }}</span>
-                            </router-link>
-                            <router-link
-                                v-if="item.kind === 'errors' && item.setupTo"
-                                :to="item.setupTo"
-                                class="ui-pcard__link"
-                            >
-                                <font-awesome-icon icon="file" aria-hidden="true" />
-                                <span>{{ $t("Setup guide") }}</span>
-                            </router-link>
-                        </div>
-                    </article>
-                </div>
+                            </span>
+                        </router-link>
+                    </li>
+                </ul>
             </template>
         </div>
     </transition>
 </template>
 
 <script>
-import PlatformIcon from "../components/errors/PlatformIcon.vue";
-import ErrorSparkline from "../components/errors/Sparkline.vue";
 import ProjectIcon from "../components/servers/ProjectIcon.vue";
-import Sparkline from "../components/servers/Sparkline.vue";
 import StatusPill from "../components/servers/StatusPill.vue";
-import { getResBaseURL } from "../util-frontend";
-import { buildAllProjects, filterAllProjects, sortAllProjects } from "../util-projects";
-import { formatBytes, formatPercent, serverTone, shareOfHost } from "../util-servers";
+import projectsSource from "../mixins/projects-source";
+import { UNGROUPED_ID } from "../util-brands";
 
-const RELOAD_DEBOUNCE_MS = 400;
-const SOCKET_TIMEOUT_MS = 8000;
+const PROBLEM_NAME_LIMIT = 2;
 
 export default {
     name: "AllProjects",
     components: {
-        ErrorSparkline,
-        PlatformIcon,
         ProjectIcon,
-        Sparkline,
         StatusPill,
     },
+    mixins: [ projectsSource ],
     data() {
         return {
-            fleetLoading: true,
-            errorsLoading: true,
-            fleetError: "",
-            errorsError: "",
-            failedServerNames: [],
-            fleetServers: [],
-            serverDetailsById: new Map(),
-            errorProjects: [],
             search: "",
-            kindFilter: "all",
             statusFilter: "all",
-            serverFilter: "all",
-            reloadTimer: null,
+            ungroupedId: UNGROUPED_ID,
         };
     },
     computed: {
         /**
-         * True only while both initial remote fetches are still in flight.
-         * @returns {boolean} Loading flag
-         */
-        initialLoading() {
-            return (this.fleetLoading && this.errorsLoading) || !this.$root.statusPageListLoaded;
-        },
-
-        /**
-         * Unified project list and server options built from live product sources.
-         * @returns {{projects: Array<object>, servers: Array<object>}} Built aggregate data
-         */
-        built() {
-            return buildAllProjects({
-                fleetServers: this.fleetServers,
-                serverDetailsById: this.serverDetailsById,
-                errorProjects: this.errorProjects,
-                monitorList: this.$root.monitorList,
-                heartbeatList: this.$root.heartbeatList,
-                uptimeList: this.$root.uptimeList,
-                avgPingList: this.$root.avgPingList,
-                statusPageList: this.$root.statusPageList,
-            });
-        },
-
-        /**
-         * All deduplicated projects across the product.
-         * @returns {Array<object>} Unified projects
-         */
-        allProjects() {
-            return this.built.projects;
-        },
-
-        /**
-         * Filtered and sorted projects matching the active toolbar controls.
-         * @returns {Array<object>} Visible projects
-         */
-        visibleProjects() {
-            const filtered = filterAllProjects(this.allProjects, {
-                search: this.search,
-                kind: this.kindFilter,
-                serverId: this.serverFilter,
-                status: this.statusFilter,
-            });
-            return sortAllProjects(filtered);
-        },
-
-        /**
-         * Options for the source SegmentedControl.
-         * @returns {Array<{value: string, label: string}>} Source filter options
-         */
-        kindOptions() {
-            return [
-                { value: "all", label: this.$t("All") },
-                { value: "server", label: this.$t("Servers") },
-                { value: "errors", label: this.$t("Errors") },
-                { value: "uptime", label: this.$t("Uptime") },
-                { value: "status-page", label: this.$t("Status Pages") },
-            ];
-        },
-
-        /**
-         * Options for the status AppSelect.
-         * @returns {Array<{value: string, label: string}>} Status filter options
+         * Options for the status SegmentedControl.
+         * @returns {Array<{value: string, label: string}>} Filter options
          */
         statusOptions() {
             return [
-                { value: "all", label: this.$t("allProjectsAllStatuses") },
-                { value: "down", label: this.$t("Down") },
-                { value: "degraded", label: this.$t("Degraded") },
-                { value: "up", label: this.$t("Up") },
-                { value: "maintenance", label: this.$t("Maintenance") },
-                { value: "unknown", label: this.$t("allProjectsInactive") },
+                { value: "all", label: this.$t("All") },
+                { value: "attention", label: this.$t("Needs attention") },
             ];
         },
 
         /**
-         * Options for the server AppSelect, keyed strictly by numeric server ID.
-         * Duplicate server names are disambiguated with `#id`.
-         * @returns {Array<{value: string, label: string}>} Server filter options
+         * Brands then the ungrouped bucket, filtered by search and status.
+         * @returns {Array<object>} Rows to show
          */
-        serverOptions() {
-            const nameCounts = new Map();
-            for (const s of this.built.servers) {
-                nameCounts.set(s.name, (nameCounts.get(s.name) || 0) + 1);
-            }
-            const opts = [ { value: "all", label: this.$t("allProjectsAllServers") } ];
-            for (const s of this.built.servers) {
-                const label = nameCounts.get(s.name) > 1 ? `${s.name} (#${s.id})` : s.name;
-                opts.push({ value: String(s.id), label });
-            }
-            return opts;
+        visibleRows() {
+            const { brands, ungrouped } = this.brandResult;
+            const rows = ungrouped ? [ ...brands, ungrouped ] : brands;
+            const needle = this.search.trim().toLowerCase();
+            return rows.filter((brand) => {
+                if (this.statusFilter === "attention" && brand.attentionCount === 0) {
+                    return false;
+                }
+                if (!needle) {
+                    return true;
+                }
+                return (
+                    brand.name.toLowerCase().includes(needle) ||
+                    brand.items.some((it) => String(it.name || "").toLowerCase().includes(needle))
+                );
+            });
         },
 
-        /**
-         * Per-source error banners rendered without hiding healthy sources.
-         * @returns {Array<{key: string, message: string}>} Active source error messages
-         */
-        sourceErrors() {
-            const list = [];
-            if (this.fleetError) {
-                list.push({
-                    key: "fleet",
-                    message: this.$t("allProjectsFleetFailed", { msg: this.fleetError }),
-                });
-            }
-            if (this.errorsError) {
-                list.push({
-                    key: "errors",
-                    message: this.$t("allProjectsErrorsFailed", { msg: this.errorsError }),
-                });
-            }
-            if (this.failedServerNames.length > 0) {
-                list.push({
-                    key: "partial-servers",
-                    message: this.$t("allProjectsServerMetricsPartial", {
-                        servers: this.failedServerNames.join(", "),
-                    }),
-                });
-            }
-            return list;
+        attentionBrands() {
+            return this.brandResult.brands.filter((b) => b.attentionCount > 0).length;
         },
 
-        downCount() {
-            return this.allProjects.filter((p) => p.status === "down").length;
-        },
-
-        attentionCount() {
-            return this.allProjects.filter((p) => p.status === "down" || p.status === "degraded").length;
+        downBrands() {
+            return this.brandResult.brands.filter((b) => b.downCount > 0).length;
         },
 
         totalUnresolved() {
             return this.errorProjects.reduce((sum, ep) => sum + Number(ep.unresolved ?? 0), 0);
         },
-
-        serversDownCount() {
-            return this.built.servers.filter((s) => s.status === "down").length;
-        },
-
-        serversOnlineValue() {
-            const total = this.built.servers.length;
-            if (total === 0) {
-                return "0 / 0";
-            }
-            const online = this.built.servers.filter((s) => s.status === "up").length;
-            return `${online} / ${total}`;
-        },
-    },
-    mounted() {
-        this.$root.emitter.on("serversChanged", this.scheduleReload);
-        this.$root.emitter.on("errorsChanged", this.scheduleReload);
-        this.loadAll();
-    },
-    beforeUnmount() {
-        this.$root.emitter.off("serversChanged", this.scheduleReload);
-        this.$root.emitter.off("errorsChanged", this.scheduleReload);
-        clearTimeout(this.reloadTimer);
     },
     methods: {
-        formatBytes,
-        formatPercent,
-
         /**
-         * Emit a socket request with a timeout so unavailable backends fail cleanly.
-         * @param {string} event Socket event name
-         * @param {...unknown} args Arguments
-         * @returns {Promise<object>} Server reply
-         */
-        emitRequest(event, ...args) {
-            return new Promise((resolve, reject) => {
-                const socket = this.$root.getSocket();
-                if (!socket) {
-                    reject(new Error("Socket unavailable"));
-                    return;
-                }
-                let settled = false;
-                const timer = setTimeout(() => {
-                    if (!settled) {
-                        settled = true;
-                        reject(new Error("Request timed out"));
-                    }
-                }, SOCKET_TIMEOUT_MS);
-
-                socket.emit(event, ...args, (res) => {
-                    if (settled) {
-                        return;
-                    }
-                    settled = true;
-                    clearTimeout(timer);
-                    if (res?.ok) {
-                        resolve(res);
-                    } else {
-                        reject(new Error(res?.msg || "Request failed"));
-                    }
-                });
-            });
-        },
-
-        /**
-         * Load fleet, per-server project details, and error projects independently.
-         * @returns {void}
-         */
-        loadAll() {
-            this.loadServers();
-            this.loadErrorProjects();
-        },
-
-        /**
-         * Load fleet servers and fan out getServerProjects for resource details.
-         * @returns {Promise<void>}
-         */
-        async loadServers() {
-            this.fleetLoading = true;
-            this.fleetError = "";
-            this.failedServerNames = [];
-            try {
-                const fleetRes = await this.emitRequest("getFleet");
-                const servers = Array.isArray(fleetRes.servers) ? fleetRes.servers : [];
-                this.fleetServers = servers;
-
-                const results = await Promise.allSettled(
-                    servers.map((srv) => this.emitRequest("getServerProjects", srv.id))
-                );
-                const nextMap = new Map();
-                const failedNames = [];
-                results.forEach((res, idx) => {
-                    const srv = servers[idx];
-                    if (res.status === "fulfilled") {
-                        nextMap.set(srv.id, res.value);
-                    } else {
-                        failedNames.push(srv.name || `#${srv.id}`);
-                    }
-                });
-                this.serverDetailsById = nextMap;
-                this.failedServerNames = failedNames;
-            } catch (err) {
-                this.fleetError = err.message || "Failed to load servers";
-            } finally {
-                this.fleetLoading = false;
-            }
-        },
-
-        /**
-         * Load error tracking projects independently.
-         * @returns {Promise<void>}
-         */
-        async loadErrorProjects() {
-            this.errorsLoading = true;
-            this.errorsError = "";
-            try {
-                const res = await this.emitRequest("getErrorProjects");
-                this.errorProjects = Array.isArray(res.projects) ? res.projects : [];
-            } catch (err) {
-                this.errorsError = err.message || "Failed to load error projects";
-            } finally {
-                this.errorsLoading = false;
-            }
-        },
-
-        /**
-         * Debounce live push refreshes when servers or errors change.
-         * @returns {void}
-         */
-        scheduleReload() {
-            clearTimeout(this.reloadTimer);
-            this.reloadTimer = setTimeout(() => {
-                this.loadAll();
-            }, RELOAD_DEBOUNCE_MS);
-        },
-
-        /**
-         * Reset all active search and filter controls.
+         * Reset the search and status filter.
          * @returns {void}
          */
         clearFilters() {
             this.search = "";
-            this.kindFilter = "all";
             this.statusFilter = "all";
-            this.serverFilter = "all";
         },
 
         /**
-         * Relative timestamp label matching error and server pages.
-         * @param {string|number} time Stored timestamp
-         * @returns {string} Relative time text
+         * "5 services" style label for a brand row.
+         * @param {object} brand Brand
+         * @returns {string} Label
          */
-        ago(time) {
-            if (!time) {
-                return "";
-            }
-            if (typeof time === "number") {
-                const ms = Math.abs(time) < 1e12 ? time * 1000 : time;
-                return this.$root.toDayjs(new Date(ms)).fromNow();
-            }
-            return this.$root.toDayjs(time).fromNow();
-        },
-
-        kindIcon(kind) {
-            switch (kind) {
-                case "server":
-                    return "server";
-                case "errors":
-                    return "bug";
-                case "uptime":
-                    return "heartbeat";
-                case "status-page":
-                    return "stream";
-                default:
-                    return "folder";
-            }
-        },
-
-        kindLabel(kind) {
-            switch (kind) {
-                case "server":
-                    return this.$t("Server");
-                case "errors":
-                    return this.$t("Errors");
-                case "uptime":
-                    return this.$t("Uptime");
-                case "status-page":
-                    return this.$t("Status Page");
-                default:
-                    return "";
-            }
-        },
-
-        primaryActionLabel(item) {
-            if (item.kind === "errors") {
-                return this.$t("View issues");
-            }
-            if (item.kind === "uptime") {
-                return this.$t("Open monitor");
-            }
-            return this.$t("serverOpenProjectLabel");
-        },
-
-        serverSparkTone(item) {
-            if (item.status === "down") {
-                return "down";
-            }
-            if (item.status === "degraded") {
-                return "warn";
-            }
-            const share = shareOfHost(item.cpu, item.hostCpu);
-            const tone = serverTone(share);
-            return tone === "ok" ? "neutral" : tone;
-        },
-
-        formatProjectCpu(item) {
-            const value = item.cpu;
-            if (!Number.isFinite(value) || value <= 0) {
-                return this.$t("serverCores", { count: "0" });
-            }
-            const cores = value / 1000;
-            const formatted = cores < 1 ? cores.toFixed(2) : cores.toFixed(1);
-            if (formatted === "1.0") {
-                return this.$t("serverCoresOne", { count: "1" });
-            }
-            return this.$t("serverCores", { count: formatted });
-        },
-
-        formatShare(item) {
-            if (!Number.isFinite(item.hostCpu) || item.hostCpu <= 0) {
-                return "--";
-            }
-            return formatPercent(shareOfHost(item.cpu, item.hostCpu));
-        },
-
-        hasCrossLinks(item) {
-            return Boolean(
-                item.monitorId ||
-                item.errorProjectId ||
-                (item.kind === "errors" && item.setupTo) ||
-                (item.linkedServers && item.linkedServers.length > 0) ||
-                (item.linkedErrorProjects && item.linkedErrorProjects.length > 0)
-            );
+        serviceCountLabel(brand) {
+            return this.$t("brandServices", brand.items.length);
         },
 
         /**
-         * Resolve the icon URL passed to ProjectIcon for a unified project card.
-         * @param {object} item Unified project entry
-         * @returns {string|null} Resolved icon URL or null for fallback badge
+         * Short line naming what is wrong inside a brand.
+         * @param {object} brand Brand
+         * @returns {string} Text such as "Platform, Console and 2 more"
          */
-        cardIconUrl(item) {
-            if (!item) {
-                return null;
-            }
-            if (item.kind === "server") {
-                return item.iconUrl || null;
-            }
-            if (item.kind === "status-page" && item.icon) {
-                const raw = String(item.icon).trim();
-                if (!raw) {
-                    return null;
-                }
-                if (raw === "/icon.svg" || /^https?:\/\/|^data:/i.test(raw)) {
-                    return raw;
-                }
-                return getResBaseURL() + raw;
-            }
-            return null;
+        problemLabel(brand) {
+            const names = brand.items
+                .filter((it) => it.status === "down" || it.status === "degraded")
+                .map((it) => it.name);
+            const shown = [ ...new Set(names) ].slice(0, PROBLEM_NAME_LIMIT).join(", ");
+            const rest = names.length - PROBLEM_NAME_LIMIT;
+            return rest > 0 ? this.$t("brandProblemMore", { names: shown, count: rest }) : shown;
         },
     },
 };
 </script>
 
 <style scoped>
-.ui-all-projects {
+.ui-brands {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
     min-width: 0;
 }
 
-.ui-all-projects :deep(.ui-page-header) {
+.ui-brands :deep(.ui-page-header) {
     margin-bottom: 0;
 }
 
-.ui-all-projects__toolbar {
+.ui-brands__toolbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2) var(--space-3);
 }
 
-.ui-all-projects__search {
+.ui-brands__search {
     flex: 1 1 15rem;
     max-width: 22rem;
 }
 
-.ui-all-projects__kind {
-    flex-shrink: 0;
-}
-
-.ui-all-projects__selects {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin-left: auto;
-}
-
-.ui-all-projects__select {
-    min-width: 9.5rem;
-}
-
-.ui-all-projects__alerts {
+.ui-brands__alerts {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
 }
 
-.ui-all-projects__alert {
+.ui-brands__alert {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -958,291 +320,165 @@ export default {
     color: var(--text-primary);
 }
 
-.ui-all-projects__alert-text {
+.ui-brands__alert-text {
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
 }
 
-.ui-all-projects__tiles {
+.ui-brands__tiles {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-3);
 }
 
-.ui-all-projects__tiles :deep(.ui-tile__value) {
+.ui-brands__tiles :deep(.ui-tile__value) {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
 }
 
-.ui-all-projects__grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
-    gap: var(--space-3);
-}
-
-.ui-pcard {
+/* One bordered list, rows split by hairlines: a brand row is a destination, not a card */
+.ui-brands__list {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
-    min-width: 0;
-    padding: var(--space-3) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-panel);
     background-color: var(--surface-raised);
+    overflow: hidden;
 }
 
-.ui-pcard__head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-2);
+.ui-brands__item + .ui-brands__item {
+    border-top: 1px solid var(--border-subtle);
 }
 
-.ui-pcard__head-actions {
-    display: inline-flex;
+.ui-brand-row {
+    display: grid;
+    grid-template-columns: minmax(11rem, 1fr) minmax(0, 1.5fr) 20rem;
     align-items: center;
-    gap: var(--space-1);
-    flex-shrink: 0;
+    gap: var(--space-3) var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    color: inherit;
+    text-decoration: none;
+    transition: background-color var(--duration-fast) var(--ease-out);
 }
 
-.ui-pcard__icon-btn,
-.ui-pcard__open-btn {
-    width: 1.5rem;
-    height: 1.5rem;
-    padding: 0;
+.ui-brand-row:hover,
+.ui-brand-row:focus-visible {
+    background-color: color-mix(in srgb, var(--color-accent-500) 5%, var(--surface-raised));
 }
 
-.ui-pcard__open-chevron {
-    flex-shrink: 0;
-    font-size: 0.65rem;
-    color: var(--text-tertiary);
-    transition: color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+.ui-brand-row:focus-visible {
+    outline: 2px solid var(--color-accent-500);
+    outline-offset: -2px;
 }
 
-.ui-pcard__open-btn:hover .ui-pcard__open-chevron,
-.ui-pcard__open-btn:focus-visible .ui-pcard__open-chevron {
-    color: var(--color-accent-400);
-    transform: translateX(1px);
+.ui-brand-row--muted .ui-brand-row__name {
+    color: var(--text-secondary);
 }
 
-.ui-pcard__title-wrap {
+.ui-brand-row__identity {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.ui-brand-row__text {
     display: flex;
     flex-direction: column;
-    gap: 0.375rem;
     min-width: 0;
-    flex: 1;
 }
 
-.ui-pcard__kind-row {
+.ui-brand-row__name {
+    overflow: hidden;
+    font-weight: 600;
+    color: var(--text-primary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ui-brand-row__sub {
+    font-size: var(--text-size-caption);
+    color: var(--text-tertiary);
+}
+
+.ui-brand-row__facts {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-1) var(--space-4);
+    min-width: 0;
+    font-size: var(--text-size-body-sm);
+    color: var(--text-secondary);
 }
 
-.ui-pcard__server-chip {
+.ui-brand-row__fact {
     display: inline-flex;
     align-items: center;
-    gap: 0.375rem;
-    padding: 0.125rem 0.5rem;
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-pill);
-    background-color: var(--surface-base);
-    font-size: var(--text-size-caption);
-    font-weight: 500;
-    color: var(--text-secondary);
-    text-decoration: none;
-    max-width: 100%;
+    gap: var(--space-2);
+    min-width: 0;
 }
 
-.ui-pcard__server-chip:hover {
-    color: var(--text-primary);
-    border-color: var(--border-default);
+.ui-brand-row__fact :deep(svg) {
+    color: var(--text-tertiary);
 }
 
-.ui-pcard__dot {
-    width: 0.45rem;
-    height: 0.45rem;
-    border-radius: 50%;
-    background-color: var(--text-tertiary);
-    flex-shrink: 0;
-}
-
-.ui-pcard__dot--up {
-    background-color: var(--color-up);
-}
-
-.ui-pcard__dot--down {
-    background-color: var(--color-down);
-}
-
-.ui-pcard__stale {
-    font-size: var(--text-size-caption);
+.ui-brand-row__fact--warn {
     color: var(--color-pending);
 }
 
-.ui-pcard__subtag {
-    font-size: var(--text-size-caption);
-    color: var(--text-tertiary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+.ui-brand-row__fact--warn :deep(svg) {
+    color: inherit;
 }
 
-.ui-pcard__name {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-width: 0;
-    font-size: var(--text-size-section);
-    font-weight: 600;
-    line-height: 1.3;
-    color: var(--text-primary);
-    text-decoration: none;
-}
-
-.ui-pcard__name span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.ui-pcard__name:hover {
-    color: var(--color-accent-400);
-}
-
-.ui-pcard__name:focus-visible,
-.ui-pcard__server-chip:focus-visible,
-.ui-pcard__link:focus-visible {
-    outline: 2px solid var(--color-accent-500);
-    outline-offset: 2px;
-    border-radius: var(--radius-control);
-}
-
-.ui-pcard__reason,
-.ui-pcard__unavailable {
-    margin: 0;
-    font-size: var(--text-size-caption);
-    line-height: 1.4;
-    color: var(--text-secondary);
-    overflow-wrap: anywhere;
-}
-
-.ui-pcard__unavailable {
-    color: var(--text-tertiary);
-    font-style: italic;
-}
-
-.ui-pcard__mono {
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-}
-
-.ui-pcard__stats {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-2);
-    margin: 0;
-    padding-top: var(--space-2);
-    border-top: 1px solid var(--border-subtle);
-}
-
-.ui-pcard__stat {
+.ui-brand-row__state {
     display: flex;
-    flex-direction: column;
-    gap: 0.125rem;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-3);
     min-width: 0;
 }
 
-.ui-pcard__stat dt {
-    font-size: var(--text-size-caption);
-    font-weight: 500;
-    color: var(--text-tertiary);
-}
-
-.ui-pcard__stat dd {
-    margin: 0;
-    font-size: var(--text-size-body-sm);
-    font-weight: 500;
-    color: var(--text-primary);
+.ui-brand-row__problem {
+    max-width: 14rem;
     overflow: hidden;
+    font-size: var(--text-size-caption);
+    color: var(--color-down);
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.ui-pcard__badges {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-}
-
-.ui-pcard__links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-3);
-    padding-top: var(--space-2);
-    border-top: 1px solid var(--border-subtle);
-}
-
-.ui-pcard__link {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
+.ui-brand-row__chevron {
+    color: var(--text-tertiary);
     font-size: var(--text-size-caption);
-    font-weight: 500;
-    color: var(--color-accent-400);
-    text-decoration: none;
-}
-
-.ui-pcard__link:hover {
-    text-decoration: underline;
-    text-underline-offset: 2px;
 }
 
 @media (max-width: 900px) {
-    .ui-all-projects__tiles {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+    .ui-brand-row {
+        grid-template-columns: minmax(0, 1fr) auto;
     }
 
-    .ui-all-projects__selects {
-        margin-left: 0;
-        width: 100%;
+    .ui-brand-row__facts {
+        grid-column: 1 / -1;
+        grid-row: 2;
     }
 }
 
 @media (max-width: 640px) {
-    .ui-all-projects__toolbar {
-        flex-direction: column;
-        align-items: stretch;
+    .ui-brands__tiles {
+        grid-template-columns: 1fr;
     }
 
-    .ui-all-projects__search {
-        max-width: none;
-    }
-
-    .ui-all-projects__kind {
-        width: 100%;
-        overflow-x: auto;
-    }
-
-    .ui-all-projects__select {
-        flex: 1 1 0;
-    }
-
-    .ui-all-projects__grid {
-        grid-template-columns: minmax(0, 1fr);
+    .ui-brand-row__problem {
+        display: none;
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .ui-pcard__open-chevron {
+    .ui-brand-row {
         transition: none;
-    }
-
-    .ui-pcard__open-btn:hover .ui-pcard__open-chevron,
-    .ui-pcard__open-btn:focus-visible .ui-pcard__open-chevron {
-        transform: none;
     }
 }
 </style>

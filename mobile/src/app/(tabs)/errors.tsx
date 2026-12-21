@@ -7,6 +7,7 @@ import { messageOf } from "@/core/errors";
 import { listIssues, listProjects, updateIssues } from "@/core/errors/api";
 import type { ErrorProject, Issue, IssueAction } from "@/core/errors/types";
 import { ConnectionBanner } from "@/features/ConnectionBanner";
+import { DrawerMenuButton } from "@/features/navigation/DrawerMenuButton";
 import { FilterChip } from "@/features/errors/FilterChip";
 import { IssueRow } from "@/features/errors/IssueRow";
 import { createLatestGate, DEFAULT_FILTER, HOURS_OPTIONS, listFilter, SORT_OPTIONS, STATUS_OPTIONS, type ListFilterState } from "@/features/errors/logic";
@@ -153,6 +154,7 @@ export default function ErrorsScreen() {
     const header = (
         <View style={styles.header}>
             <View style={styles.titleRow}>
+                <DrawerMenuButton />
                 <Text variant="largeTitle" weight="medium" style={styles.title}>
                     Errors
                 </Text>
@@ -273,7 +275,7 @@ export default function ErrorsScreen() {
 
 const styles = StyleSheet.create({
     header: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md, gap: space.md },
-    titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+    titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md },
     title: { flex: 1 },
     action: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
     chips: { gap: space.sm, paddingRight: space.lg },

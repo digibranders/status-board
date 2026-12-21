@@ -4,6 +4,8 @@ import type { Requester } from "../api/socketClient";
 import type { Session, SessionStorage } from "../auth/sessionStorage";
 import { emptyAlarmState, type AlarmState } from "../alarm/alarmState";
 import { parseChannels, type Channel } from "../store/channels";
+import { parseMaintenanceList } from "../maintenance/api";
+import type { MaintenanceSummary } from "../maintenance/types";
 import {
     applyHeartbeat,
     applyHeartbeatList,
@@ -29,6 +31,7 @@ export interface AppState {
     monitorState: MonitorState;
     channels: Channel[];
     statusPages: StatusPageSummary[];
+    maintenances: MaintenanceSummary[];
     /** 24 hour uptime as a fraction from 0 to 1, by monitor id */
     uptime24: Record<number, number>;
     alarm: AlarmState;
@@ -56,6 +59,7 @@ const emptyData = () => ({
     monitorState: emptyMonitorState(),
     channels: [] as Channel[],
     statusPages: [] as StatusPageSummary[],
+    maintenances: [] as MaintenanceSummary[],
     uptime24: {} as Record<number, number>,
     alarm: emptyAlarmState(),
 });
@@ -87,6 +91,7 @@ export function createAppStore(deps: AppDeps): StoreApi<AppState> {
                         set((s) => ({ monitorState: applyHeartbeatList(s.monitorState, id, list, overwrite) })),
                     onNotificationList: (list) => set({ channels: parseChannels(list) }),
                     onStatusPageList: (list) => set({ statusPages: Object.values(list) }),
+                    onMaintenanceList: (list) => set({ maintenances: parseMaintenanceList(list) }),
                     onUptime: (id, window, value) => {
                         if (window === 24) {
                             set((s) => ({ uptime24: { ...s.uptime24, [id]: value } }));

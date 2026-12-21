@@ -6,6 +6,25 @@ const { series } = require("./stats");
 const { PLATFORM_IDS } = require("../../src/util-error-platforms");
 
 const ALERT_MODES = ["new", "off"];
+const REPO_SEGMENT = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
+
+/**
+ * @param {?string} value owner/repo, or a pasted github.com URL
+ * @returns {string} owner/repo, or "" when empty
+ * @throws {Error} When the value is not a GitHub repository
+ */
+function normaliseRepo(value) {
+    const text = String(value ?? "").trim();
+    if (!text) {
+        return "";
+    }
+    const path = text.replace(/^https:\/\/github\.com\//i, "").replace(/\/+$/, "").replace(/\.git$/i, "");
+    const parts = path.split("/");
+    if (parts.length !== 2 || !parts.every((part) => REPO_SEGMENT.test(part) && part !== "." && part !== "..")) {
+        throw new Error("GitHub repository must be owner/repo");
+    }
+    return path;
+}
 
 /**
  * @param {string} token Upload token
@@ -65,6 +84,7 @@ function publicProject(row) {
         unresolved: Number(row.unresolved ?? 0),
         platform: row.platform,
         alertMode: row.alert_mode,
+        githubRepo: row.github_repo || "",
         events: Number(row.events ?? 0),
         lastSeen: row.last_seen ?? null,
     };
@@ -92,6 +112,8 @@ async function columnsFrom(userId, input) {
 
     return {
         name,
+        // Only when sent: a client that does not know the field (the mobile app) must not blank it
+        ...(input.githubRepo !== undefined && { github_repo: normaliseRepo(input.githubRepo) }),
         platform: PLATFORM_IDS.includes(input.platform) ? input.platform : "",
         alert_mode: ALERT_MODES.includes(input.alertMode) ? input.alertMode : "new",
         monitor_id: monitorId,
@@ -159,7 +181,7 @@ async function createProject(userId, input) {
 /**
  * @param {string} userId Owner
  * @param {number} projectId Project
- * @param {object} input name, monitorId and notificationIds
+ * @param {object} input name, monitorId, notificationIds and githubRepo
  * @returns {Promise<object>} Updated project
  */
 async function updateProject(userId, projectId, input) {
@@ -224,6 +246,7 @@ async function findByToken(token) {
 }
 
 module.exports = {
+    normaliseRepo,
     listProjects,
     getProject,
     createProject,

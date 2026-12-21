@@ -609,6 +609,7 @@ async function triggerAutofixDispatch(userId, { issueId, monitorId, notification
             issueId: issue.id,
             monitorId: null,
             monitorName: issue.projectName,
+            repo: (await R.knex("error_project").where({ id: issue.projectId }).first("github_repo"))?.github_repo || "",
             manualTrigger: true,
             instructions: instructions ? String(instructions).slice(0, 1000) : "",
             error: {

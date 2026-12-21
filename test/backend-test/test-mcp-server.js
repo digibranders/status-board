@@ -508,6 +508,61 @@ describe("Status Board MCP server, OAuth 2.1, v1 REST API, and stdio bridges", (
         }
     });
 
+    test("trigger_autofix_dispatch for an issue fires the project's repository", async () => {
+        Notification.init();
+        const fired = [];
+        const routine = express();
+        routine.use(express.json());
+        routine.post("/", (req, res) => {
+            fired.push(req.body.text);
+            res.json({ claude_code_session_url: "https://claude.ai/code/session_repo" });
+        });
+        let routineServer;
+        await new Promise((resolve) => {
+            routineServer = routine.listen(0, resolve);
+        });
+        try {
+            const [channelId] = await R.knex("notification").insert({
+                name: "repo-routine",
+                user_id: alice.id,
+                active: true,
+                config: JSON.stringify({
+                    name: "repo-routine",
+                    type: "aiAgentAutofix",
+                    autofixMode: "claude_routine",
+                    autofixEndpointUrl: `http://127.0.0.1:${routineServer.address().port}/`,
+                    autofixBearerToken: "routine-secret",
+                    autofixGithubRepo: "chan/fallback",
+                }),
+            });
+            const [issueId] = await R.knex("error_issue").insert({
+                project_id: aliceProjectId,
+                fingerprint: "manual-repo",
+                title: "Manual repo",
+                first_seen: "2026-12-18 10:00:00",
+                last_seen: "2026-12-18 10:00:00",
+                event_count: 1,
+            });
+            const call = (id) =>
+                mcpRpc(base, aliceApiKey, "tools/call", { name: "trigger_autofix_dispatch", arguments: { issueId, notificationId: channelId } }, id).then(
+                    (r) => r.body.result
+                );
+
+            await R.knex("error_project").where({ id: aliceProjectId }).update({ github_repo: "proj/own" });
+            const own = await call(70);
+            assert.strictEqual(own.structuredContent.ok, true);
+            assert.ok(fired[0].includes("proj/own") && !fired[0].includes("chan/fallback"));
+
+            await R.knex("error_project").where({ id: aliceProjectId }).update({ github_repo: "" });
+            const fallback = await call(71);
+            assert.strictEqual(fallback.structuredContent.ok, true);
+            assert.ok(fired[1].includes("chan/fallback"));
+        } finally {
+            await R.knex("error_project").where({ id: aliceProjectId }).update({ github_repo: "" });
+            await new Promise((resolve) => routineServer.close(resolve));
+        }
+    });
+
     test("plugin stdio-bridge.mjs and standalone status-board-mcp CLI both work over stdio", async () => {
         const bridgeScript = path.resolve(__dirname, "../../plugins/status-board/mcp/stdio-bridge.mjs");
         const bridgeOut = await runStdioChild(
