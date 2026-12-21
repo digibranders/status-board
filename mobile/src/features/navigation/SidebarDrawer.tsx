@@ -301,7 +301,7 @@ export function SidebarDrawer() {
                             </View>
                             <View style={styles.brandText}>
                                 <Text variant="headline" weight="medium" numberOfLines={1}>
-                                    Status Board
+                                    Statusboard
                                 </Text>
                                 <View style={styles.connRow}>
                                     <View style={[styles.connDot, { backgroundColor: connColor }]} />

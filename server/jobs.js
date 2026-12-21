@@ -1,4 +1,4 @@
-const { StatusBoardServer } = require("./status-board-server");
+const { StatusboardServer } = require("./statusboard-server");
 const { clearOldData } = require("./jobs/clear-old-data");
 const { incrementalVacuum } = require("./jobs/incremental-vacuum");
 const { rollupServerMetrics } = require("./jobs/rollup-server-metrics");
@@ -30,7 +30,7 @@ const jobs = [
  * @returns {Promise<void>}
  */
 const initBackgroundJobs = async function () {
-    const timezone = await StatusBoardServer.getInstance().getTimezone();
+    const timezone = await StatusboardServer.getInstance().getTimezone();
 
     for (const job of jobs) {
         const cornerJob = new Cron(

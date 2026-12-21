@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Deploys a Status Board image to this host and rolls back if it does not become healthy.
+# Deploys a Statusboard image to this host and rolls back if it does not become healthy.
 #
-# Installed at /opt/status-board/deploy.sh (owned by root, not writable by the deploy user) and
+# Installed at /opt/statusboard/deploy.sh (owned by root, not writable by the deploy user) and
 # run over SSH through a forced command, see docs/deploy.md. Input:
 #   - the image tag, in SSH_ORIGINAL_COMMAND (or as the first argument), for example sha-<40 hex>
 #   - a registry token on stdin, used only to pull. It is kept in a temporary Docker config that is
@@ -11,9 +11,9 @@
 # On failure the old data and the old image are restored and the script exits non-zero.
 set -euo pipefail
 
-BASE_DIR="${SB_DEPLOY_DIR:-/opt/status-board}"
-IMAGE_REPO="${SB_IMAGE_REPO:-ghcr.io/digibranders/status-board}"
-CONTAINER="${SB_CONTAINER:-status-board}"
+BASE_DIR="${SB_DEPLOY_DIR:-/opt/statusboard}"
+IMAGE_REPO="${SB_IMAGE_REPO:-ghcr.io/digibranders/statusboard}"
+CONTAINER="${SB_CONTAINER:-statusboard}"
 HEALTH_URL="${SB_HEALTH_URL:-http://127.0.0.1:3001/api/entry-page}"
 HEALTH_TIMEOUT="${SB_HEALTH_TIMEOUT:-180}"
 KEEP_BACKUPS="${SB_KEEP_BACKUPS:-5}"
@@ -96,14 +96,14 @@ fi
 stamp="$(date -u +%Y%m%d-%H%M%S)"
 backup="data.bak-deploy-$stamp"
 if [ -n "$old_id" ]; then
-    docker tag "$old_id" status-board:previous
+    docker tag "$old_id" statusboard:previous
 fi
 
 log "stopping $CONTAINER and backing up data to $backup"
 compose stop "$CONTAINER"
 cp -a data "$backup"
 
-docker tag "$IMAGE" status-board:local
+docker tag "$IMAGE" statusboard:local
 log "starting $TAG"
 compose up -d "$CONTAINER"
 
@@ -123,7 +123,7 @@ compose stop "$CONTAINER" || true
 mv data "data.failed-$stamp"
 cp -a "$backup" data
 if [ -n "$old_id" ]; then
-    docker tag status-board:previous status-board:local
+    docker tag statusboard:previous statusboard:local
 fi
 compose up -d "$CONTAINER"
 if wait_healthy; then

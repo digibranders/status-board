@@ -25,7 +25,7 @@ class TurboSMTP extends NotificationProvider {
             let data = {
                 from: notification.turbosmtpFromEmail.trim(),
                 to: notification.turbosmtpToEmail,
-                subject: notification.turbosmtpSubject || "Notification from Your Status Board",
+                subject: notification.turbosmtpSubject || "Notification from Your Statusboard",
                 content: msg,
             };
 

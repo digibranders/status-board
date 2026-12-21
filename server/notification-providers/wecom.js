@@ -38,12 +38,12 @@ class WeCom extends NotificationProvider {
      * @returns {object} Message
      */
     composeMessage(notification, heartbeatJSON, msg) {
-        let title = "StatusBoard Message";
+        let title = "Statusboard Message";
         if (msg != null && heartbeatJSON != null && heartbeatJSON["status"] === UP) {
-            title = "StatusBoard Monitor Up";
+            title = "Statusboard Monitor Up";
         }
         if (msg != null && heartbeatJSON != null && heartbeatJSON["status"] === DOWN) {
-            title = "StatusBoard Monitor Down";
+            title = "Statusboard Monitor Down";
         }
 
         let textObj = {

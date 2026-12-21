@@ -12,7 +12,7 @@ import { playRingTone } from "./tonePlayer";
 import { wakeSpecFor } from "./wake";
 import { showWakeNotification } from "./wakeNotification";
 
-export const ALERT_TASK = "status-board-alerts";
+export const ALERT_TASK = "statusboard-alerts";
 
 /** The REST client of the signed in user, or null when nobody is signed in. Built here because React is not loaded. */
 async function signedInRest(): Promise<MobileRest | null> {

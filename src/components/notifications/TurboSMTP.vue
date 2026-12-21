@@ -81,7 +81,7 @@ export default {
             this.notificationForm.notification.turbosmtpRegion = "us";
         }
         if (typeof this.notificationForm.notification.turbosmtpSubject === "undefined") {
-            this.notificationForm.notification.turbosmtpSubject = "Notification from Your Status Board";
+            this.notificationForm.notification.turbosmtpSubject = "Notification from Your Statusboard";
         }
     },
 };

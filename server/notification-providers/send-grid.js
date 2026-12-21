@@ -37,7 +37,7 @@ class SendGrid extends NotificationProvider {
             let data = {
                 personalizations: [personalizations],
                 from: { email: notification.sendgridFromEmail.trim() },
-                subject: notification.sendgridSubject || "Notification from Your Status Board",
+                subject: notification.sendgridSubject || "Notification from Your Statusboard",
                 content: [
                     {
                         type: "text/plain",

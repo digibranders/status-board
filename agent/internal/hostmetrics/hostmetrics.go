@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/digibranders/status-board/agent/internal/wire"
+	"github.com/digibranders/statusboard/agent/internal/wire"
 )
 
 var wholeDiskPattern = regexp.MustCompile(`^(sd[a-z]+|vd[a-z]+|hd[a-z]+|xvd[a-z]+|nvme\d+n\d+|mmcblk\d+)$`)

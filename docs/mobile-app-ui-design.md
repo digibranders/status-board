@@ -1,4 +1,4 @@
-# Status Board mobile app: v1 scope and UI design
+# Statusboard mobile app: v1 scope and UI design
 
 Companion to `docs/mobile-app-architecture.md`. That file covers backend changes, push delivery and the technical layers. This file covers what the app does in v1, how it looks, and how each screen maps to the existing backend.
 

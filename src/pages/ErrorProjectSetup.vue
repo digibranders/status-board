@@ -104,7 +104,7 @@ export default {
         uploadSettings() {
             return [
                 `SENTRY_URL=${this.values.baseUrl}`,
-                "SENTRY_ORG=status-board",
+                "SENTRY_ORG=statusboard",
                 `SENTRY_PROJECT=${this.values.slug}`,
                 "SENTRY_AUTH_TOKEN=<upload token>",
             ].join("\n");

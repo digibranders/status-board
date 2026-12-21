@@ -38,14 +38,14 @@ exit 0
  */
 function makeSandbox() {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "sb-deploy-"));
-    const dir = path.join(root, "status-board");
+    const dir = path.join(root, "statusboard");
     const bin = path.join(root, "bin");
     const state = path.join(root, "state");
     for (const d of [dir, bin, state, path.join(dir, "data")]) {
         fs.mkdirSync(d, { recursive: true });
     }
     fs.writeFileSync(path.join(dir, "compose.yml"), "services: {}\n");
-    fs.writeFileSync(path.join(dir, "data", "kuma.db"), "original");
+    fs.writeFileSync(path.join(dir, "data", "statusboard.db"), "original");
     fs.writeFileSync(path.join(bin, "docker"), DOCKER_STUB, { mode: 0o755 });
     fs.writeFileSync(path.join(bin, "curl"), "#!/usr/bin/env bash\nexit 0\n", { mode: 0o755 });
     fs.writeFileSync(path.join(bin, "sleep"), "#!/usr/bin/env bash\nexit 0\n", { mode: 0o755 });
@@ -105,7 +105,7 @@ describe("deploy/deploy.sh", { skip: process.platform === "win32" }, () => {
             assert.notStrictEqual(res.status, 0, bad);
         }
         assert.deepStrictEqual(dockerCalls(box), []);
-        assert.strictEqual(fs.readFileSync(path.join(box.dir, "data", "kuma.db"), "utf8"), "original");
+        assert.strictEqual(fs.readFileSync(path.join(box.dir, "data", "statusboard.db"), "utf8"), "original");
     });
 
     test("requires a registry token on stdin", () => {
@@ -123,15 +123,15 @@ describe("deploy/deploy.sh", { skip: process.platform === "win32" }, () => {
         const calls = dockerCalls(box).map((c) => c.replace(/\s+/g, " "));
         const index = (needle) => calls.findIndex((c) => c.includes(needle));
         assert.ok(index("login ghcr.io") >= 0);
-        assert.ok(index("login") < index("pull ghcr.io/digibranders/status-board:" + TAG));
-        assert.ok(index("pull") < index(" stop status-board"));
-        assert.ok(index(" stop status-board") < index("tag ghcr.io/digibranders/status-board:" + TAG + " status-board:local"));
-        assert.ok(index("status-board:local") < index(" up -d status-board"));
-        assert.ok(calls.some((c) => c.endsWith("tag sha256:old status-board:previous")));
+        assert.ok(index("login") < index("pull ghcr.io/digibranders/statusboard:" + TAG));
+        assert.ok(index("pull") < index(" stop statusboard"));
+        assert.ok(index(" stop statusboard") < index("tag ghcr.io/digibranders/statusboard:" + TAG + " statusboard:local"));
+        assert.ok(index("statusboard:local") < index(" up -d statusboard"));
+        assert.ok(calls.some((c) => c.endsWith("tag sha256:old statusboard:previous")));
 
         const backups = fs.readdirSync(box.dir).filter((n) => n.startsWith("data.bak-deploy-"));
         assert.strictEqual(backups.length, 1);
-        assert.strictEqual(fs.readFileSync(path.join(box.dir, backups[0], "kuma.db"), "utf8"), "original");
+        assert.strictEqual(fs.readFileSync(path.join(box.dir, backups[0], "statusboard.db"), "utf8"), "original");
         assert.ok(fs.existsSync(path.join(box.dir, "data", "migrated.flag")), "new version keeps its data");
 
         const leaked = [fs.readFileSync(box.log, "utf8"), fs.readFileSync(path.join(box.dir, "deploy.log"), "utf8"), res.stdout, res.stderr];
@@ -157,14 +157,14 @@ describe("deploy/deploy.sh", { skip: process.platform === "win32" }, () => {
         assert.match(res.stderr, /rolled back/);
 
         assert.ok(!fs.existsSync(path.join(box.dir, "data", "migrated.flag")), "restored data has no migration from the failed version");
-        assert.strictEqual(fs.readFileSync(path.join(box.dir, "data", "kuma.db"), "utf8"), "original");
+        assert.strictEqual(fs.readFileSync(path.join(box.dir, "data", "statusboard.db"), "utf8"), "original");
         const failed = fs.readdirSync(box.dir).filter((n) => n.startsWith("data.failed-"));
         assert.strictEqual(failed.length, 1, "failed data is kept for inspection");
         assert.ok(fs.existsSync(path.join(box.dir, failed[0], "migrated.flag")));
 
         const calls = dockerCalls(box).map((c) => c.replace(/\s+/g, " "));
-        assert.ok(calls.some((c) => c.endsWith("tag status-board:previous status-board:local")));
-        assert.strictEqual(calls.filter((c) => c.includes(" up -d status-board")).length, 2);
+        assert.ok(calls.some((c) => c.endsWith("tag statusboard:previous statusboard:local")));
+        assert.strictEqual(calls.filter((c) => c.includes(" up -d statusboard")).length, 2);
     });
 
     test("refuses to run while another deploy holds the lock and leaves that lock alone", () => {

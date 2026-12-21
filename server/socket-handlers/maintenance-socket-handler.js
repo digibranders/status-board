@@ -2,9 +2,9 @@ const { checkLogin } = require("../util-server");
 const { log } = require("../../src/util");
 const { R } = require("redbean-node");
 const apicache = require("../modules/apicache");
-const { StatusBoardServer } = require("../status-board-server");
+const { StatusboardServer } = require("../statusboard-server");
 const Maintenance = require("../model/maintenance");
-const server = StatusBoardServer.getInstance();
+const server = StatusboardServer.getInstance();
 
 /**
  * Handlers for Maintenance

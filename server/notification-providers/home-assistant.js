@@ -25,13 +25,13 @@ class HomeAssistant extends NotificationProvider {
             await axios.post(
                 `${notification.homeAssistantUrl.trim().replace(/\/*$/, "")}/api/services/notify/${notificationService}`,
                 {
-                    title: "Status Board",
+                    title: "Statusboard",
                     message: msg,
                     ...(notificationService !== "persistent_notification" && {
                         data: {
                             name: monitorJSON?.name,
                             status: heartbeatJSON?.status,
-                            channel: "Status Board",
+                            channel: "Statusboard",
                             icon_url: "https://statusboard.fynix.digital/icon.png",
                         },
                     }),

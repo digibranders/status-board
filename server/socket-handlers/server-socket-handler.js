@@ -1,6 +1,6 @@
 const { checkLogin } = require("../util-server");
 const { log } = require("../../src/util");
-const { StatusBoardServer } = require("../status-board-server");
+const { StatusboardServer } = require("../statusboard-server");
 const servers = require("../servers/servers");
 const projects = require("../servers/projects");
 const apps = require("../servers/apps");
@@ -13,10 +13,10 @@ const metrics = require("../servers/metrics");
  * @returns {Promise<void>}
  */
 async function notifyMonitorList(socket, monitorId) {
-    if (!monitorId || !StatusBoardServer.instance) {
+    if (!monitorId || !StatusboardServer.instance) {
         return;
     }
-    await StatusBoardServer.instance.sendUpdateMonitorIntoList(socket, monitorId);
+    await StatusboardServer.instance.sendUpdateMonitorIntoList(socket, monitorId);
 }
 
 /**

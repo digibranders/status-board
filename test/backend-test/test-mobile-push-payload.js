@@ -137,7 +137,7 @@ describe("describeAlert()", () => {
     test("falls back to monitor id 0 and the product name", () => {
         const desc = describeAlert({ msg: "m", monitorJSON: null, heartbeatJSON: null, meta: { kind: "test" } });
         assert.strictEqual(desc.monitorId, 0);
-        assert.strictEqual(desc.monitorName, "Status Board");
+        assert.strictEqual(desc.monitorName, "Statusboard");
     });
 
     test("measures downSeconds on an up beat", () => {

@@ -138,11 +138,11 @@ function extractCredential(req) {
 }
 
 /**
- * Verify a legacy/Status-Board `uk<id>_<secret>` API key against the `api_key` table.
+ * Verify a legacy/Statusboard `uk<id>_<secret>` API key against the `api_key` table.
  * @param {string} key Raw API key
  * @returns {Promise<?{userId: string, method: string, keyId: number, scopes: string[]}>} Auth context or null
  */
-async function verifyStatusBoardApiKey(key) {
+async function verifyStatusboardApiKey(key) {
     if (typeof key !== "string" || !key.startsWith("uk")) {
         return null;
     }
@@ -245,8 +245,8 @@ async function verifyOAuthAccessToken(token, req) {
 }
 
 /**
- * Resolve the authenticated Status Board user from an HTTP request.
- * Supports: disableAuth, Status Board API keys (`uk...`), BetterAuth API keys, OAuth 2.1 tokens,
+ * Resolve the authenticated Statusboard user from an HTTP request.
+ * Supports: disableAuth, Statusboard API keys (`uk...`), BetterAuth API keys, OAuth 2.1 tokens,
  * BetterAuth Bearer session tokens, and BetterAuth HTTP-only session cookies.
  * @param {import("express").Request} req Express request
  * @returns {Promise<?{userId: string, method: string, scopes: string[], clientId?: string, keyId?: number}>} Auth context or null
@@ -275,7 +275,7 @@ async function resolveRequestAuth(req) {
             return oauthAuth;
         }
 
-        const apiKeyAuth = await verifyStatusBoardApiKey(credential);
+        const apiKeyAuth = await verifyStatusboardApiKey(credential);
         if (apiKeyAuth) {
             return apiKeyAuth;
         }
@@ -314,7 +314,7 @@ async function resolveRequestAuth(req) {
 }
 
 /**
- * Express middleware requiring an authenticated Status Board context and emitting RFC 9728 challenges on 401.
+ * Express middleware requiring an authenticated Statusboard context and emitting RFC 9728 challenges on 401.
  * @param {object} options Options
  * @param {string} options.requiredScope Optional scope required for OAuth tokens
  * @returns {import("express").RequestHandler} Express middleware
@@ -360,7 +360,7 @@ module.exports = {
     ensureOAuthTables,
     resetOAuthTableCache,
     extractCredential,
-    verifyStatusBoardApiKey,
+    verifyStatusboardApiKey,
     verifyOAuthAccessToken,
     resolveRequestAuth,
     requireMcpAuth,

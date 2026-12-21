@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/digibranders/status-board/agent/internal/wire"
+	"github.com/digibranders/statusboard/agent/internal/wire"
 )
 
 func setupFakeRoots(t *testing.T) (procRoot string, cgroupRoot string) {
@@ -187,18 +187,18 @@ func TestRunBuffersWhileServerDown(t *testing.T) {
 }
 
 func TestUnitFileHasLimits(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("dist", "status-board-agent.service"))
+	data, err := os.ReadFile(filepath.Join("dist", "statusboard-agent.service"))
 	if err != nil {
 		t.Fatalf("read unit file: %v", err)
 	}
 	text := string(data)
 	for _, want := range []string{
-		"User=status-board-agent",
+		"User=statusboard-agent",
 		"MemoryMax=40M",
 		"CPUQuota=10%",
 		"NoNewPrivileges=yes",
 		"ProtectSystem=strict",
-		"ReadWritePaths=/var/lib/status-board-agent",
+		"ReadWritePaths=/var/lib/statusboard-agent",
 		"Restart=always",
 	} {
 		if !strings.Contains(text, want) {

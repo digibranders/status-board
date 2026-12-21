@@ -74,8 +74,8 @@
                         : {{ $t("halopsa_field_timestamp") }}
                     </li>
                     <li>
-                        <b>status_board_version</b>
-                        : {{ $t("halopsa_field_status_board_version") }}
+                        <b>statusboard_version</b>
+                        : {{ $t("halopsa_field_statusboard_version") }}
                     </li>
                 </ul>
                 <p class="ui-notif__paragraph">

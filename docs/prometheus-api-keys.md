@@ -8,7 +8,7 @@ Metrics are exposed at `/metrics` and are protected with HTTP Basic authenticati
 
 ```yaml
 scrape_configs:
-  - job_name: status-board
+  - job_name: statusboard
     scheme: https
     static_configs:
       - targets: ["status.example.com"]

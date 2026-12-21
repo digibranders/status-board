@@ -671,7 +671,7 @@ export default function ServerDetailScreen() {
                                 Rotate agent token
                             </Text>
                             <Text variant="caption" tone="secondary">
-                                Replaces the current token. Update `/etc/status-board-agent/env` on the server after rotating.
+                                Replaces the current token. Update `/etc/statusboard-agent/env` on the server after rotating.
                             </Text>
                             {rotatedToken ? <CodeBlock title="New agent token (shown once)" code={rotatedToken} /> : null}
                             <Button variant="danger" label="Rotate token" loading={rotating} onPress={confirmRotateToken} />

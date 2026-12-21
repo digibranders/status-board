@@ -1,6 +1,6 @@
 services:
-  status-board:
-    container_name: status-board-dev
+  statusboard:
+    container_name: statusboard-dev
     build:
       context: ..
       dockerfile: docker/dockerfile

@@ -1,5 +1,5 @@
 /**
- * Prettier Configuration for Status Board
+ * Prettier Configuration for Statusboard
  *
  * Usage:
  *   npm run fmt              - Format all files (auto-runs in CI via autofix workflow)

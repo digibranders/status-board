@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "statusboard": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/mcp/stdio-bridge.mjs"],
+      "env": {
+        "STATUSBOARD_URL": "${STATUSBOARD_URL:-http://localhost:3000}",
+        "STATUSBOARD_API_KEY": "${STATUSBOARD_API_KEY:-}"
+      }
+    }
+  }
+}

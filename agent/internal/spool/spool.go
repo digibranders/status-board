@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/digibranders/status-board/agent/internal/wire"
+	"github.com/digibranders/statusboard/agent/internal/wire"
 )
 
 type entry struct {

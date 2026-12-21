@@ -2,7 +2,7 @@ node_modules
 .DS_Store
 dist
 !/agent/dist/
-/agent/dist/status-board-agent-linux-*
+/agent/dist/statusboard-agent-linux-*
 dist-ssr
 *.local
 .idea

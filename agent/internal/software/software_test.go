@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/digibranders/status-board/agent/internal/wire"
+	"github.com/digibranders/statusboard/agent/internal/wire"
 )
 
 func TestParseVersionNginx(t *testing.T) {

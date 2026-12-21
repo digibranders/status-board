@@ -124,7 +124,7 @@ describe("AIAgentAutofix cloud PR notification provider", () => {
             id: 1,
             autofixMode: "github_dispatch",
             autofixGithubApiBase: base,
-            autofixGithubRepo: "digibranders/status-board",
+            autofixGithubRepo: "digibranders/statusboard",
             autofixGithubToken: "ghp_test_token",
             autofixPreferredAgent: "claude",
             autofixCooldownMinutes: 60,
@@ -149,13 +149,13 @@ describe("AIAgentAutofix cloud PR notification provider", () => {
 
         const beforeCount = received.length;
         const msg1 = await provider.send(notif, "[web-api] New error", null, null, meta);
-        assert.match(msg1, /Dispatched 'status-board-alert'/);
+        assert.match(msg1, /Dispatched 'statusboard-alert'/);
         assert.strictEqual(received.length, beforeCount + 1);
 
         const req1 = received.at(-1);
-        assert.strictEqual(req1.path, "/repos/digibranders/status-board/dispatches");
+        assert.strictEqual(req1.path, "/repos/digibranders/statusboard/dispatches");
         assert.strictEqual(req1.headers.authorization, "Bearer ghp_test_token");
-        assert.strictEqual(req1.body.event_type, "status-board-alert");
+        assert.strictEqual(req1.body.event_type, "statusboard-alert");
         assert.ok(Object.keys(req1.body.client_payload).length <= 10);
         assert.strictEqual(req1.body.client_payload.error.issueId, meta.issueId);
 
@@ -440,6 +440,6 @@ describe("AIAgentAutofix cloud PR notification provider", () => {
         const req = received.at(-1);
         const expectedSig = "sha256=" + crypto.createHmac("sha256", secret).update(req.rawBody).digest("hex");
         assert.strictEqual(req.headers["x-statusboard-signature-256"], expectedSig);
-        assert.strictEqual(req.body.event, "status_board_alert");
+        assert.strictEqual(req.body.event, "statusboard_alert");
     });
 });

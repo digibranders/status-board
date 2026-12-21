@@ -12,15 +12,15 @@ class SpugPush extends NotificationProvider {
         let okMsg = "Sent Successfully.";
         try {
             let formData = {
-                title: "Status Board Message",
+                title: "Statusboard Message",
                 content: msg,
             };
             if (heartbeatJSON) {
                 if (heartbeatJSON["status"] === UP) {
-                    formData.title = `StatusBoard 「${monitorJSON["name"]}」 is Up`;
+                    formData.title = `Statusboard 「${monitorJSON["name"]}」 is Up`;
                     formData.content = `[✅ Up] ${heartbeatJSON["msg"]}`;
                 } else if (heartbeatJSON["status"] === DOWN) {
-                    formData.title = `StatusBoard 「${monitorJSON["name"]}」 is Down`;
+                    formData.title = `Statusboard 「${monitorJSON["name"]}」 is Down`;
                     formData.content = `[🔴 Down] ${heartbeatJSON["msg"]}`;
                 }
             }

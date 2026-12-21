@@ -147,7 +147,7 @@ export default {
 
             const { data, error } = await authClient.twoFactor.enable({
                 password: this.currentPassword!,
-                issuer: "Status Board",
+                issuer: "Statusboard",
             });
 
             this.processing = false;

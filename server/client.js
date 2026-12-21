@@ -3,8 +3,8 @@
  */
 const { TimeLogger } = require("../src/util");
 const { R } = require("redbean-node");
-const { StatusBoardServer } = require("./status-board-server");
-const server = StatusBoardServer.getInstance();
+const { StatusboardServer } = require("./statusboard-server");
+const server = StatusboardServer.getInstance();
 const io = server.io;
 const { setting } = require("./util-server");
 const checkVersion = require("./check-version");
@@ -151,7 +151,7 @@ async function sendInfo(socket, hideVersion = false) {
     if (!hideVersion) {
         info.version = checkVersion.version;
         info.latestVersion = checkVersion.latestVersion;
-        info.isContainer = process.env.STATUS_BOARD_IS_CONTAINER === "1";
+        info.isContainer = process.env.STATUSBOARD_IS_CONTAINER === "1";
         info.dbType = Database.dbConfig.type;
         info.runtime = {
             platform: process.platform, // linux or win32
@@ -212,7 +212,7 @@ async function sendRemoteBrowserList(socket) {
  * @returns {Promise<void>}
  */
 async function sendMonitorTypeList(socket) {
-    const result = Object.entries(StatusBoardServer.monitorTypeList).map(([key, type]) => {
+    const result = Object.entries(StatusboardServer.monitorTypeList).map(([key, type]) => {
         return [
             key,
             {

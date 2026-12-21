@@ -43,11 +43,11 @@ describe("defaultValues()", () => {
         expect(defaultValues("Brevo")).toEqual({
             brevoApiKey: "",
             brevoFromEmail: "",
-            brevoFromName: "Status Board",
+            brevoFromName: "Statusboard",
             brevoToEmail: "",
             brevoCcEmail: "",
             brevoBccEmail: "",
-            brevoSubject: "Notification from Your Status Board",
+            brevoSubject: "Notification from Your Statusboard",
         });
         expect(defaultValues("smtp")).toEqual({
             smtpHost: "",
@@ -97,7 +97,7 @@ describe("valuesFromConfig()", () => {
 });
 
 describe("validateChannel()", () => {
-    const smtp = { ...defaultValues("smtp"), smtpHost: "mail.internal", smtpFrom: "Status Board <alerts@shop.example>", smtpTo: "oncall@shop.example" };
+    const smtp = { ...defaultValues("smtp"), smtpHost: "mail.internal", smtpFrom: "Statusboard <alerts@shop.example>", smtpTo: "oncall@shop.example" };
     const brevo = { ...defaultValues("Brevo"), brevoApiKey: "xkeysib-1", brevoFromEmail: "alerts@shop.example", brevoToEmail: "oncall@shop.example" };
     const teams = { ...defaultValues("teams"), webhookUrl: "https://outlook.office.com/webhook/abc" };
     const webhook = { ...defaultValues("webhook"), webhookURL: "https://hooks.shop.example/alerts" };

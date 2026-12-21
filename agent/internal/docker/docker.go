@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/digibranders/status-board/agent/internal/wire"
+	"github.com/digibranders/statusboard/agent/internal/wire"
 )
 
 // Info holds container metadata read from the Docker Engine API.

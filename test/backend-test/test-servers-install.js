@@ -28,7 +28,7 @@ describe("agent distribution and installer", () => {
             ["amd64", amd64Bytes],
             ["arm64", arm64Bytes],
         ]) {
-            const filename = `status-board-agent-linux-${arch}`;
+            const filename = `statusboard-agent-linux-${arch}`;
             fs.writeFileSync(path.join(tempDist, filename), bytes);
             const hash = crypto.createHash("sha256").update(bytes).digest("hex");
             fs.writeFileSync(path.join(tempDist, `${filename}.sha256`), `${hash}  ${filename}\n`);
@@ -62,11 +62,11 @@ describe("agent distribution and installer", () => {
         assert.ok(script.includes(token), "script should include token");
         assert.match(script, /access logs/i);
         assert.match(script, /rotat/i);
-        assert.ok(script.includes("User=status-board-agent"));
+        assert.ok(script.includes("User=statusboard-agent"));
         assert.ok(script.includes("MemoryMax=40M"));
         assert.ok(script.includes("CPUQuota=10%"));
         assert.ok(script.includes("/sys/fs/cgroup/cgroup.controllers"));
-        assert.ok(script.includes("chmod 600 /etc/status-board-agent.env"));
+        assert.ok(script.includes("chmod 600 /etc/statusboard-agent.env"));
         assert.strictEqual(/\beval\b/.test(script), false);
         execFileSync("sh", ["-n"], { input: script });
     });
@@ -137,7 +137,7 @@ describe("agent distribution and installer", () => {
             });
             const textWithout = fs.readFileSync(unitWithout, "utf8");
             assert.strictEqual(textWithout.includes("SupplementaryGroups="), false);
-            assert.ok(textWithout.includes("User=status-board-agent"));
+            assert.ok(textWithout.includes("User=statusboard-agent"));
 
             const fakeSock = path.join(sandbox, "docker.sock");
             fs.writeFileSync(fakeSock, "");

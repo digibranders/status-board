@@ -1,6 +1,6 @@
 services:
-  status-board:
-    image: ghcr.io/digibranders/status-board:latest
+  statusboard:
+    image: ghcr.io/digibranders/statusboard:latest
     # To build the image from this checkout instead: docker compose up -d --build
     build:
       context: .

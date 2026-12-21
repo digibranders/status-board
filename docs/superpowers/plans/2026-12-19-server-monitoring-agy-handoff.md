@@ -4,7 +4,7 @@ Read this file first, then the plan. It tells you how to work in this repository
 
 ## What you are building
 
-Status Board (an Uptime Kuma fork: Node server, SQLite, Vue frontend) gets server and per-project resource monitoring. A small Go agent runs on each VPS and pushes metrics over HTTPS. Status Board stores the history, groups workloads into projects, derives project status, and exposes it through two new monitor types.
+Statusboard (an Statusboard fork: Node server, SQLite, Vue frontend) gets server and per-project resource monitoring. A small Go agent runs on each VPS and pushes metrics over HTTPS. Statusboard stores the history, groups workloads into projects, derives project status, and exposes it through two new monitor types.
 
 Your scope is **Part A (the Go agent, Tasks 1 to 8) and Part B (the server side, Tasks 9 to 18)** of `docs/superpowers/plans/2026-12-19-server-monitoring-phase-1.md`. The design it implements is `docs/superpowers/specs/2026-12-19-server-monitoring-design.md`. Read both in full before you write anything.
 
@@ -45,7 +45,7 @@ Follow the codebase's existing patterns. These files show them.
 | `db/knex_migrations/2026-12-10-0000-error-tracking.js` | Migration style, foreign keys, cascades |
 | `test/backend-test/test-errors.js` and `test/mock-testdb.js` | How tests create a throwaway SQLite database and an Express app |
 | `server/monitor-types/group.js`, `monitor-type.js` | How a monitor type implements `check(monitor, heartbeat, server)` (throw for DOWN, set `heartbeat.status` for others) |
-| `server/status-board-server.js` around line 108 | Where monitor types are registered |
+| `server/statusboard-server.js` around line 108 | Where monitor types are registered |
 | `server/server.js` lines 205 to 215, 480 to 505, 1434, 1577 to 1620 | Where ingest routers are mounted (before `express.json()`), how a monitor row is created, where socket handlers register, the private `startMonitor` function |
 | `server/model/monitor.js` `deleteMonitor` (around line 1990) | The existing way to stop and delete a monitor |
 | `server/jobs.js`, `server/jobs/clear-old-data.js` | How cron jobs are registered |
@@ -90,9 +90,9 @@ Do the tasks in the order 1 to 18. Do not start a task before the previous one i
 - **Ordering.** `server.last_seq` stores the newest sample `ts` already stored for that server. Samples with `ts <= last_seq` are skipped. This is what makes replayed backlogs safe.
 - **Registry.** Every workload seen is upserted into `server_workload`. "Required" means: registered, not retired, and assigned to the project by the current rules. Retiring is the only way to stop requiring one.
 - **Hooks, not globals.** `startMonitor` lives privately in `server/server.js`. Pass it down as `hooks = {startMonitor}` to the functions that create monitors (see Task 15 in the plan). Tests pass a recording stub, so no running server is needed.
-- **Monitor types.** Register `server-agent` and `server-project` in `StatusBoardServer.monitorTypeList`. They have no new `monitor` table columns. They find their row through `server.monitor_id` or `server_project.monitor_id`.
+- **Monitor types.** Register `server-agent` and `server-project` in `StatusboardServer.monitorTypeList`. They have no new `monitor` table columns. They find their row through `server.monitor_id` or `server_project.monitor_id`.
 - **Ingest mounting.** Mount `createServerAgentRouter` next to `createErrorIngestRouter`, before `app.use(express.json())`. Read the body yourself (gzip aware) like the error router does.
-- **Dockerfile (Task 18).** Add a stage `build_agent` (`FROM --platform=$BUILDPLATFORM golang:1-trixie`) that cross-compiles `agent/` for `linux/amd64` and `linux/arm64` with `CGO_ENABLED=0 -ldflags="-s -w"`, writes `status-board-agent-linux-amd64`, `status-board-agent-linux-arm64` and matching `.sha256` files, and copy them into the `build` stage at `/app/agent/dist/`. The router reads that folder, overridable with the env var `SB_AGENT_DIST` (tests use a temp dir). Only change `.dockerignore` if it currently excludes `agent/` (it does not at the time of writing). You cannot build the image here; say so in your report.
+- **Dockerfile (Task 18).** Add a stage `build_agent` (`FROM --platform=$BUILDPLATFORM golang:1-trixie`) that cross-compiles `agent/` for `linux/amd64` and `linux/arm64` with `CGO_ENABLED=0 -ldflags="-s -w"`, writes `statusboard-agent-linux-amd64`, `statusboard-agent-linux-arm64` and matching `.sha256` files, and copy them into the `build` stage at `/app/agent/dist/`. The router reads that folder, overridable with the env var `SB_AGENT_DIST` (tests use a temp dir). Only change `.dockerignore` if it currently excludes `agent/` (it does not at the time of writing). You cannot build the image here; say so in your report.
 - **Install script.** POSIX `sh`, `set -eu`, idempotent, no `eval`, no piping into another shell inside the script, refuses non-Linux and non-cgroup-v2, prints what it does. The token and base URL are inserted with strict escaping (the token is validated against `^sbs_[A-Za-z0-9_-]{20,}$` before it goes into the script; anything else returns 400).
 - **Agent defaults.** Interval 30s, spool 120 samples, facts and software every 10 minutes. No Docker socket unless `--docker-socket` is set. The agent never runs `sudo`, never writes outside its spool directory, never opens a listening port.
 - **Security.** Compare tokens by hash lookup, not string compare of the raw token. Never log tokens or request bodies. Every server and project query includes `user_id` (directly or through the server). A request with a bad token gets the same 401 whether the token is unknown or malformed.
@@ -117,7 +117,7 @@ Stop, commit what is green, and write the question into the progress log and you
 ## The prompt to paste into the Antigravity app
 
 ```
-You are working in a git worktree of the Status Board repository (an Uptime Kuma fork). Read docs/superpowers/plans/2026-12-19-server-monitoring-agy-handoff.md first and follow it exactly. It sets the ground rules (no push, no em-dashes, light machine load, one test file at a time), orientation, and decisions already made.
+You are working in a git worktree of the Statusboard repository (an Statusboard fork). Read docs/superpowers/plans/2026-12-19-server-monitoring-agy-handoff.md first and follow it exactly. It sets the ground rules (no push, no em-dashes, light machine load, one test file at a time), orientation, and decisions already made.
 
 Then read docs/superpowers/specs/2026-12-19-server-monitoring-design.md and docs/superpowers/plans/2026-12-19-server-monitoring-phase-1.md in full.
 

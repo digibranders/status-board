@@ -26,7 +26,7 @@ class OneBot extends NotificationProvider {
                 },
             };
             config = this.getAxiosConfigWithProxy(config);
-            let pushText = "StatusBoard Alert: " + msg;
+            let pushText = "Statusboard Alert: " + msg;
             let data = {
                 auto_escape: true,
                 message: pushText,

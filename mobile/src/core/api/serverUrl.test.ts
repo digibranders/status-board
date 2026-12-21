@@ -8,7 +8,7 @@ describe("normalizeServerUrl()", () => {
     });
 
     it("keeps a path prefix and a port", () => {
-        expect(normalizeServerUrl("https://example.com:8443/status-board/")).toBe("https://example.com:8443/status-board");
+        expect(normalizeServerUrl("https://example.com:8443/statusboard/")).toBe("https://example.com:8443/statusboard");
     });
 
     it("allows plain http only for local and private network servers", () => {

@@ -25,10 +25,10 @@ class Brevo extends NotificationProvider {
             let data = {
                 sender: {
                     email: notification.brevoFromEmail.trim(),
-                    name: notification.brevoFromName || "Status Board",
+                    name: notification.brevoFromName || "Statusboard",
                 },
                 to: to,
-                subject: notification.brevoSubject || "Notification from Your Status Board",
+                subject: notification.brevoSubject || "Notification from Your Statusboard",
                 htmlContent: `<html><head></head><body><p>${msg.replace(/\n/g, "<br>")}</p></body></html>`,
             };
 

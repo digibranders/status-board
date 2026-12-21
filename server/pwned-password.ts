@@ -12,13 +12,13 @@ const PWNED_TIMEOUT_MS = 5000;
  * The check is best effort. Self-hosted instances are often offline or behind a restricted proxy, and must still be
  * able to create the admin account, so a failed lookup only logs a warning. Only a confirmed breach is rejected.
  *
- * Set STATUS_BOARD_DISABLE_PWNED_CHECK=1 to skip the lookup entirely.
+ * Set STATUSBOARD_DISABLE_PWNED_CHECK=1 to skip the lookup entirely.
  * @param password Plain-text password to check
  * @returns Resolves when the password is acceptable
  * @throws {APIError} BAD_REQUEST if the password is known to be compromised
  */
 export async function checkPwnedPassword(password: unknown): Promise<void> {
-    if (typeof password !== "string" || password === "" || process.env.STATUS_BOARD_DISABLE_PWNED_CHECK === "1") {
+    if (typeof password !== "string" || password === "" || process.env.STATUSBOARD_DISABLE_PWNED_CHECK === "1") {
         return;
     }
 
@@ -31,7 +31,7 @@ export async function checkPwnedPassword(password: unknown): Promise<void> {
         const res = await fetch(PWNED_RANGE_URL + prefix, {
             headers: {
                 "Add-Padding": "true",
-                "User-Agent": "Status Board Password Checker",
+                "User-Agent": "Statusboard Password Checker",
             },
             signal: AbortSignal.timeout(PWNED_TIMEOUT_MS),
         });

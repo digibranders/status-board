@@ -18,7 +18,7 @@ class Squadcast extends NotificationProvider {
                 description: "",
                 tags: {},
                 heartbeat: heartbeatJSON,
-                source: "status-board",
+                source: "statusboard",
             };
 
             if (heartbeatJSON !== null) {

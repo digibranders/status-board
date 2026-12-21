@@ -1,7 +1,7 @@
-# Status Board mobile app
+# Statusboard mobile app
 
-React Native app (Expo SDK 58, Expo Router, TypeScript strict) that gives Status Board push alerts with sound and
-vibration, and lets you watch and manage monitors from a phone. It talks to the existing Status Board server over
+React Native app (Expo SDK 58, Expo Router, TypeScript strict) that gives Statusboard push alerts with sound and
+vibration, and lets you watch and manage monitors from a phone. It talks to the existing Statusboard server over
 Socket.IO, plus a few REST routes under `/api/mobile`. See `docs/mobile-app-architecture.md` and
 `docs/mobile-app-ui-design.md` in the repo root for the design.
 
@@ -39,7 +39,7 @@ Socket.IO, plus a few REST routes under `/api/mobile`. See `docs/mobile-app-arch
 - Node 20 or newer and npm.
 - A development build, not Expo Go: the app uses push notifications and secure storage with native code.
   Local builds need Xcode (iOS) or Android Studio (Android). Or use EAS: `npx eas-cli@latest build --profile development`.
-- A Status Board server with the mobile backend (bearer login, `/api/mobile` routes). Open its Settings, Mobile app
+- A Statusboard server with the mobile backend (bearer login, `/api/mobile` routes). Open its Settings, Mobile app
   page and paste a Firebase service account key so it can send push.
 
 ## Setup

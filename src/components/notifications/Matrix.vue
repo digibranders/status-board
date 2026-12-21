@@ -83,7 +83,7 @@ export default {
         matrixTemplatedTextareaPlaceholder() {
             return this.$t("Example:", [
                 `
-Status Board Alert{% if monitorJSON %} - {{ monitorJSON['name'] }}{% endif %}
+Statusboard Alert{% if monitorJSON %} - {{ monitorJSON['name'] }}{% endif %}
 
 {{ msg }}
                 `,

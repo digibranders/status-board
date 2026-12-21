@@ -12,7 +12,7 @@ const { UptimeCalculator } = require("./uptime-calculator");
 const dayjs = require("dayjs");
 const { SimpleMigrationServer } = require("./utils/simple-migration-server");
 const BetterSqlite3Database = require("better-sqlite3");
-const StatusBoardColumnCompiler = require("./utils/knex/lib/dialects/mysql2/schema/mysql2-columncompiler");
+const StatusboardColumnCompiler = require("./utils/knex/lib/dialects/mysql2/schema/mysql2-columncompiler");
 const SqlString = require("sqlstring");
 const { auth } = require("./better-auth");
 
@@ -24,7 +24,7 @@ class Database {
      * Bootstrap database for SQLite
      * @type {string}
      */
-    static templatePath = "./db/status-board.db";
+    static templatePath = "./db/statusboard.db";
 
     /**
      * Data Dir (Default: ./data)
@@ -45,7 +45,7 @@ class Database {
     static screenshotDir;
 
     /**
-     * SQLite file path (Default: ./data/status-board.db)
+     * SQLite file path (Default: ./data/statusboard.db)
      * @type {string}
      */
     static sqlitePath;
@@ -151,7 +151,7 @@ class Database {
         // Data Directory (must be end with "/")
         Database.dataDir = process.env.DATA_DIR || args["data-dir"] || Database.getDevDataDir() || "./data/";
 
-        Database.sqlitePath = path.join(Database.dataDir, "status-board.db");
+        Database.sqlitePath = path.join(Database.dataDir, "statusboard.db");
         if (!fs.existsSync(Database.dataDir)) {
             fs.mkdirSync(Database.dataDir, { recursive: true });
         }
@@ -255,7 +255,7 @@ class Database {
         const { getDialectByNameOrAlias } = require("knex/lib/dialects");
         const mysql2 = getDialectByNameOrAlias("mysql2");
         mysql2.prototype.columnCompiler = function () {
-            return new StatusBoardColumnCompiler(this, ...arguments);
+            return new StatusboardColumnCompiler(this, ...arguments);
         };
 
         const acquireConnectionTimeout = 120 * 1000;
@@ -272,20 +272,20 @@ class Database {
 
         let config = {};
 
-        let parsedMaxPoolConnections = parseInt(process.env.STATUS_BOARD_DB_POOL_MAX_CONNECTIONS);
+        let parsedMaxPoolConnections = parseInt(process.env.STATUSBOARD_DB_POOL_MAX_CONNECTIONS);
 
-        if (!process.env.STATUS_BOARD_DB_POOL_MAX_CONNECTIONS) {
+        if (!process.env.STATUSBOARD_DB_POOL_MAX_CONNECTIONS) {
             parsedMaxPoolConnections = 10;
         } else if (Number.isNaN(parsedMaxPoolConnections)) {
             log.warn(
                 "db",
-                "Max database connections defaulted to 10 because STATUS_BOARD_DB_POOL_MAX_CONNECTIONS was invalid."
+                "Max database connections defaulted to 10 because STATUSBOARD_DB_POOL_MAX_CONNECTIONS was invalid."
             );
             parsedMaxPoolConnections = 10;
         } else if (parsedMaxPoolConnections < 1) {
             log.warn(
                 "db",
-                "Max database connections defaulted to 10 because STATUS_BOARD_DB_POOL_MAX_CONNECTIONS was less than 1."
+                "Max database connections defaulted to 10 because STATUSBOARD_DB_POOL_MAX_CONNECTIONS was less than 1."
             );
             parsedMaxPoolConnections = 10;
         } else if (parsedMaxPoolConnections > 100) {
@@ -323,7 +323,7 @@ class Database {
 
             // Default is still single connection.
             // Multiple connection could run into "SQLITE_BUSY: database is locked" error.
-            if (process.env.STATUS_BOARD_SQLITE_SINGLE_CONNECTION !== "false") {
+            if (process.env.STATUSBOARD_SQLITE_SINGLE_CONNECTION !== "false") {
                 log.info("db", "Using single connection for SQLite");
                 poolConfig = {
                     min: 1,
@@ -412,7 +412,7 @@ class Database {
                 connection: {
                     socketPath: embeddedMariaDB.socketPath,
                     user: embeddedMariaDB.username,
-                    database: "status_board",
+                    database: "statusboard",
                     timezone: "Z",
                     typeCast: function (field, next) {
                         if (field.type === "DATETIME") {
@@ -511,7 +511,7 @@ class Database {
      * @returns {Promise<void>}
      */
     static async patch(port = undefined, hostname = undefined) {
-        // Still need to keep this for old versions of Status Board
+        // Still need to keep this for old versions of Statusboard
         if (Database.dbConfig.type === "sqlite") {
             await this.patchSqlite();
         }
@@ -540,7 +540,7 @@ class Database {
             // Allow missing patch files for downgrade or testing pr.
             if (e.message.includes("the following files are missing:")) {
                 log.warn("db", e.message);
-                log.warn("db", "Database migration failed, you may be downgrading Status Board.");
+                log.warn("db", "Database migration failed, you may be downgrading Statusboard.");
             } else {
                 log.error("db", "Database migration failed");
                 throw e;
@@ -571,7 +571,7 @@ class Database {
             database = mysql.createPool({
                 socketPath: embeddedMariaDB.socketPath,
                 user: embeddedMariaDB.username,
-                database: "status_board",
+                database: "statusboard",
                 timezone: "Z",
             });
             Database.authMariaDB = database;
@@ -626,10 +626,10 @@ class Database {
                 await Database.close();
 
                 log.error("db", ex);
-                log.error("db", "Start Status-Board failed due to issue patching the database");
+                log.error("db", "Start Statusboard failed due to issue patching the database");
                 log.error(
                     "db",
-                    "Please submit a bug report if you still encounter the problem after restart: https://github.com/digibranders/status-board/issues"
+                    "Please submit a bug report if you still encounter the problem after restart: https://github.com/digibranders/statusboard/issues"
                 );
 
                 process.exit(1);
@@ -670,10 +670,10 @@ class Database {
             await Database.close();
 
             log.error("db", ex);
-            log.error("db", "Start Status-Board failed due to issue patching the database");
+            log.error("db", "Start Statusboard failed due to issue patching the database");
             log.error(
                 "db",
-                "Please submit the bug report if you still encounter the problem after restart: https://github.com/digibranders/status-board/issues"
+                "Please submit the bug report if you still encounter the problem after restart: https://github.com/digibranders/statusboard/issues"
             );
 
             process.exit(1);

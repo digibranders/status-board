@@ -18,7 +18,7 @@
                 "buildType": "apk"
             },
             "env": {
-                "STATUS_BOARD_SERVER_URL": "https://statusboard.fynix.digital"
+                "STATUSBOARD_SERVER_URL": "https://statusboard.fynix.digital"
             }
         }
     }

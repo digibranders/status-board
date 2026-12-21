@@ -560,7 +560,7 @@
                 <!-- eslint-enable vue/no-v-html-->
 
                 <p v-if="config.showPoweredBy" data-testid="powered-by">
-                    {{ $t("Powered by") }} Status Board
+                    {{ $t("Powered by") }} Statusboard
                 </p>
 
                 <div class="refresh-info mb-2">

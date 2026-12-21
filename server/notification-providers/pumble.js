@@ -17,7 +17,7 @@ class Pumble extends NotificationProvider {
                 let data = {
                     attachments: [
                         {
-                            title: "Status Board Alert",
+                            title: "Statusboard Alert",
                             text: msg,
                             color: "#5BDD8B",
                         },

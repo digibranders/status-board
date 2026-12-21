@@ -13,7 +13,7 @@ class FlashDuty extends NotificationProvider {
     async send(notification, msg, monitorJSON = null, heartbeatJSON = null) {
         try {
             if (heartbeatJSON == null) {
-                const title = "Status Board Alert";
+                const title = "Statusboard Alert";
                 const monitor = {
                     type: "ping",
                     url: msg,
@@ -23,13 +23,13 @@ class FlashDuty extends NotificationProvider {
             }
 
             if (heartbeatJSON.status === UP) {
-                const title = "Status Board Monitor ✅ Up";
+                const title = "Statusboard Monitor ✅ Up";
 
                 return this.postNotification(notification, title, heartbeatJSON.msg, monitorJSON, "Ok");
             }
 
             if (heartbeatJSON.status === DOWN) {
-                const title = "Status Board Monitor 🔴 Down";
+                const title = "Statusboard Monitor 🔴 Down";
                 return this.postNotification(
                     notification,
                     title,
@@ -95,7 +95,7 @@ class FlashDuty extends NotificationProvider {
 
         const baseURL = await Settings.get("primaryBaseURL");
         if (baseURL && monitorInfo) {
-            options.client = "Status Board";
+            options.client = "Statusboard";
             options.client_url = baseURL + getMonitorRelativeURL(monitorInfo.id);
         }
 

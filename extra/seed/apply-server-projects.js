@@ -1,6 +1,6 @@
 "use strict";
 /**
- * Idempotently apply extra/seed/server-projects.json to connected servers in the Status Board database.
+ * Idempotently apply extra/seed/server-projects.json to connected servers in the Statusboard database.
  * Matches servers by name, projects by name, and apps by name. Creates missing items, fills missing icons/URLs, and never deletes.
  *
  *   node --import=tsx extra/seed/apply-server-projects.js [--data-dir=./data] [--user=<id>] [--icons=extra/seed/icons.json] [--dry-run]

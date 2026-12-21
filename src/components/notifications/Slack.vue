@@ -59,7 +59,7 @@
                 {{ $t("aboutChannelName", ["slack"]) }}
             </p>
             <p style="margin-top: 8px">
-                {{ $t("aboutStatusBoardURL") }}
+                {{ $t("aboutStatusboardURL") }}
             </p>
             <i18n-t tag="p" keypath="emojiCheatSheet" style="margin-top: 8px">
                 <a href="https://www.webfx.com/tools/emoji-cheat-sheet/" target="_blank">
@@ -89,7 +89,7 @@ export default {
         slackTemplatedTextareaPlaceholder() {
             return this.$t("Example:", [
                 `
-Status Board Alert{% if monitorJSON %} - {{ monitorJSON['name'] }}{% endif %}
+Statusboard Alert{% if monitorJSON %} - {{ monitorJSON['name'] }}{% endif %}
 {% if monitorJSON and monitorJSON.path and monitorJSON.path.length > 1 %}_{{ monitorJSON.path.slice(0, -1).join(' / ') }}_\n{% endif %}
 {{ msg }}
                 `,

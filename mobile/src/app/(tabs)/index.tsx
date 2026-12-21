@@ -104,7 +104,7 @@ export default function MonitorsScreen() {
                             <Skeleton height={56} />
                         </View>
                     ) : summary.total === 0 ? (
-                        <EmptyState icon={Pulse} title="Watch your first site" description="Add a monitor and Status Board checks it around the clock.">
+                        <EmptyState icon={Pulse} title="Watch your first site" description="Add a monitor and Statusboard checks it around the clock.">
                             <Button label="Add monitor" onPress={() => router.push("/monitor/new")} />
                         </EmptyState>
                     ) : (

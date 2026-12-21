@@ -1,21 +1,21 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
-  "name": "status-board-marketplace",
+  "name": "statusboard-marketplace",
   "version": "1.0.0",
-  "description": "Official Status Board MCP & Auto-Fix plugins for Claude Code: live uptime monitoring, error stack-trace triage, and autonomous cloud PR fixes.",
+  "description": "Official Statusboard MCP & Auto-Fix plugins for Claude Code: live uptime monitoring, error stack-trace triage, and autonomous cloud PR fixes.",
   "owner": {
     "name": "Digibranders",
-    "url": "https://github.com/digibranders/status-board"
+    "url": "https://github.com/digibranders/statusboard"
   },
   "plugins": [
     {
-      "name": "status-board",
-      "description": "Connect Claude Code to Status Board to inspect uptime monitors, outages, and Sentry-compatible error stack traces, fix bugs with tests, and automate cloud PRs.",
+      "name": "statusboard",
+      "description": "Connect Claude Code to Statusboard to inspect uptime monitors, outages, and Sentry-compatible error stack traces, fix bugs with tests, and automate cloud PRs.",
       "category": "monitoring",
       "tags": ["uptime", "monitoring", "error-tracking", "mcp", "autofix", "pr"],
-      "source": "./plugins/status-board",
+      "source": "./plugins/statusboard",
       "strict": true,
-      "homepage": "https://github.com/digibranders/status-board"
+      "homepage": "https://github.com/digibranders/statusboard"
     }
   ]
 }

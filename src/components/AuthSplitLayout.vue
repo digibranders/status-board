@@ -5,7 +5,7 @@
             <div class="ui-auth__brand-content">
                 <div class="ui-auth__logo">
                     <img width="34" height="34" src="/icon.svg" alt="" />
-                    <span>{{ $t("Status Board") }}</span>
+                    <span>{{ $t("Statusboard") }}</span>
                 </div>
 
                 <div class="ui-auth__copy">

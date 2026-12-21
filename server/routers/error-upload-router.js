@@ -114,7 +114,7 @@ function createErrorUploadRouter() {
     });
 
     router.use("/api/0", (_request, response) => {
-        response.status(404).json({ detail: "Not supported by Status Board" });
+        response.status(404).json({ detail: "Not supported by Statusboard" });
     });
 
     return router;

@@ -5,7 +5,7 @@ type FetchLike = typeof fetch;
 export type SignInResult = { status: "signed-in"; token: string } | { status: "two-factor" };
 
 const UNREACHABLE = "Can't reach the server. Check the address and your connection.";
-const NO_TOKEN = "This server does not support the mobile app yet. Update Status Board.";
+const NO_TOKEN = "This server does not support the mobile app yet. Update Statusboard.";
 
 async function post(fetchImpl: FetchLike, url: string, body: unknown): Promise<Response> {
     try {

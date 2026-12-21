@@ -40,7 +40,7 @@ export function UpdatePopup() {
                         Update available
                     </Text>
                     <Text tone="secondary" style={styles.body}>
-                        Status Board {info.version} is ready. This phone runs {installed}.
+                        Statusboard {info.version} is ready. This phone runs {installed}.
                     </Text>
                     {status !== null && (
                         <Text variant="caption" tone={phase === "failed" ? "down" : "secondary"} style={styles.body}>

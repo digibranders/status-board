@@ -69,7 +69,7 @@ class Teams extends NotificationProvider {
         if (dashboardUrl) {
             actions.push({
                 type: "Action.OpenUrl",
-                title: "Visit Status Board",
+                title: "Visit Statusboard",
                 url: dashboardUrl,
             });
         }
@@ -127,7 +127,7 @@ class Teams extends NotificationProvider {
                                         width: "32px",
                                         style: "Person",
                                         url: "https://statusboard.fynix.digital/icon.png",
-                                        altText: "Status Board Logo",
+                                        altText: "Statusboard Logo",
                                     },
                                 ],
                             },
@@ -145,7 +145,7 @@ class Teams extends NotificationProvider {
                                         type: "TextBlock",
                                         size: "Small",
                                         weight: "Default",
-                                        text: "Status Board Alert",
+                                        text: "Statusboard Alert",
                                         isSubtle: true,
                                         spacing: "None",
                                     },

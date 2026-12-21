@@ -1,4 +1,4 @@
-console.log("== Status Board Reset Password Tool ==");
+console.log("== Statusboard Reset Password Tool ==");
 
 import { loadEnvFile } from "node:process";
 import { auth } from "../server/better-auth";

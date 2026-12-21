@@ -109,7 +109,7 @@ function describeAlert({ msg, monitorJSON, heartbeatJSON, meta = null }) {
     const kind = resolveKind(heartbeatJSON, meta);
     const severity = SEVERITIES.includes(monitorJSON?.severity) ? monitorJSON.severity : "normal";
     const monitorId = monitorJSON?.id ?? meta?.monitorId ?? 0;
-    const monitorName = monitorJSON?.name ?? meta?.monitorName ?? "Status Board";
+    const monitorName = monitorJSON?.name ?? meta?.monitorName ?? "Statusboard";
 
     let type;
     if (kind === "test") {
@@ -354,7 +354,7 @@ function buildUpdateSpec(version) {
         ring: false,
         stage: 1,
         tag: `notice-update-${version}`,
-        title: "Status Board update available",
+        title: "Statusboard update available",
         message: `Version ${version} is ready to install.`,
         payload: { v: PAYLOAD_VERSION, type: "notice", ring: false, kind: "update", version },
     };

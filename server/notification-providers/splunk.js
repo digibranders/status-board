@@ -13,21 +13,21 @@ class Splunk extends NotificationProvider {
     async send(notification, msg, monitorJSON = null, heartbeatJSON = null) {
         try {
             if (heartbeatJSON == null) {
-                const title = "Status Board Alert";
+                const title = "Statusboard Alert";
                 const monitor = {
                     type: "ping",
-                    url: "Status Board Test Button",
+                    url: "Statusboard Test Button",
                 };
                 return this.postNotification(notification, title, msg, monitor, "trigger");
             }
 
             if (heartbeatJSON.status === UP) {
-                const title = "Status Board Monitor ✅ Up";
+                const title = "Statusboard Monitor ✅ Up";
                 return this.postNotification(notification, title, heartbeatJSON.msg, monitorJSON, "recovery");
             }
 
             if (heartbeatJSON.status === DOWN) {
-                const title = "Status Board Monitor 🔴 Down";
+                const title = "Statusboard Monitor 🔴 Down";
                 return this.postNotification(notification, title, heartbeatJSON.msg, monitorJSON, "trigger");
             }
         } catch (error) {
@@ -88,15 +88,15 @@ class Splunk extends NotificationProvider {
             data: {
                 message_type: eventAction,
                 state_message: `[${title}] [${monitorUrl}] ${body}`,
-                entity_display_name: "Status Board Alert: " + monitorInfo.name,
+                entity_display_name: "Statusboard Alert: " + monitorInfo.name,
                 routing_key: notification.pagerdutyIntegrationKey,
-                entity_id: "Status Board/" + monitorInfo.id,
+                entity_id: "Statusboard/" + monitorInfo.id,
             },
         };
 
         const baseURL = await Settings.get("primaryBaseURL");
         if (baseURL && monitorInfo) {
-            options.client = "Status Board";
+            options.client = "Statusboard";
             options.client_url = baseURL + getMonitorRelativeURL(monitorInfo.id);
         }
 

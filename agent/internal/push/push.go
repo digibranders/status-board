@@ -11,7 +11,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/digibranders/status-board/agent/internal/wire"
+	"github.com/digibranders/statusboard/agent/internal/wire"
 )
 
 var (
@@ -21,7 +21,7 @@ var (
 	ErrRejected = errors.New("rejected")
 )
 
-// Client pushes gzipped JSON payloads to Status Board over HTTP(S).
+// Client pushes gzipped JSON payloads to Statusboard over HTTP(S).
 type Client struct {
 	url        string
 	token      string

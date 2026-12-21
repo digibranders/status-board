@@ -321,7 +321,7 @@ export function fleetAttention(fleet) {
 }
 
 /**
- * Build the one-line shell command that installs the Status Board server agent.
+ * Build the one-line shell command that installs the Statusboard server agent.
  * Strips trailing slashes from baseUrl and URL-encodes the token so it appears once.
  * @param {{baseUrl: string, token: string, docker?: boolean}} options Install command options
  * @returns {string} Shell command string

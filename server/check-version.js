@@ -8,7 +8,7 @@ exports.latestVersion = null;
 
 // How much time in ms to wait between update checks
 const UPDATE_CHECKER_INTERVAL_MS = 1000 * 60 * 60 * 48;
-const UPDATE_CHECKER_RELEASES_URL = "https://api.github.com/repos/digibranders/status-board/releases?per_page=20";
+const UPDATE_CHECKER_RELEASES_URL = "https://api.github.com/repos/digibranders/statusboard/releases?per_page=20";
 
 let interval;
 

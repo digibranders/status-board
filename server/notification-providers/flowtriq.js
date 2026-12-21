@@ -24,7 +24,7 @@ class Flowtriq extends NotificationProvider {
             }
 
             let data = {
-                source: "status-board",
+                source: "statusboard",
                 status: status,
                 monitor: monitorName,
                 msg: msg,

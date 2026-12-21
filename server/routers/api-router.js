@@ -12,7 +12,7 @@ const Monitor = require("../model/monitor");
 const dayjs = require("dayjs");
 const { UP, MAINTENANCE, DOWN, PENDING, flipStatus, log, badgeConstants } = require("../../src/util");
 const StatusPage = require("../model/status_page");
-const { StatusBoardServer } = require("../status-board-server");
+const { StatusboardServer } = require("../statusboard-server");
 const { makeBadge } = require("badge-maker");
 const { Prometheus } = require("../prometheus");
 const Database = require("../database");
@@ -22,7 +22,7 @@ const { Settings } = require("../settings");
 let router = express.Router();
 
 let cache = apicache.middleware;
-const server = StatusBoardServer.getInstance();
+const server = StatusboardServer.getInstance();
 let io = server.io;
 
 router.get("/api/entry-page", async (request, response) => {

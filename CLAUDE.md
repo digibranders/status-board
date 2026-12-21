@@ -1,28 +1,28 @@
-# Status Board
+# Statusboard
 
 ## Production
 
 - SSH host: `oyechats-vps` (16 GB RAM, shared with the CleanStart portal and its Postgres, and other services). Do not touch their containers.
 - Live at https://statusboard.fynix.digital: nginx (443, websocket upgrade, certbot Let's Encrypt) proxies to `127.0.0.1:3001`. DNS is the `statusboard` A record in the Cloudflare account of admin@digibranders.com, zone `fynix.digital`, DNS only, pointing at 201.18.204.36.
-- Compose project in `/opt/status-board`: `compose.yml`, `status-board.env` (Brevo key and addresses, mode 600), `seed-projects.js`, `src/` (rsynced repo), `data/` (SQLite `status-board.db`), `data.bak-*` (backups). The container is capped at 1 GB of RAM and uses about 250 MB.
-- nginx files: `/etc/nginx/sites-available/status-board` and `/etc/nginx/conf.d/connection-upgrade.conf`.
-- Image `status-board:local` is built on the box from `/opt/status-board/src`. The `ghcr.io` images are private: only the deploy workflow pulls them, with a short-lived token (see `docs/deploy.md`). Do not pull them by hand. Check with the owner before a manual deploy.
+- Compose project in `/opt/statusboard`: `compose.yml`, `statusboard.env` (Brevo key and addresses, mode 600), `seed-projects.js`, `src/` (rsynced repo), `data/` (SQLite `statusboard.db`), `data.bak-*` (backups). The container is capped at 1 GB of RAM and uses about 250 MB.
+- nginx files: `/etc/nginx/sites-available/statusboard` and `/etc/nginx/conf.d/connection-upgrade.conf`.
+- Image `statusboard:local` is built on the box from `/opt/statusboard/src`. The `ghcr.io` images are private: only the deploy workflow pulls them, with a short-lived token (see `docs/deploy.md`). Do not pull them by hand. Check with the owner before a manual deploy.
 - Maintenance: a weekly cron (user `portaldeploy`, Sunday 03:30) prunes Docker build cache older than 7 days and untagged images, logging to `/opt/cleanstart/docker-prune.log`.
 
 ### Rebuild and deploy
 
 Once the pipeline in `docs/deploy.md` is set up, a merge to `main` deploys by itself (Docker Publish, then Deploy, with a data backup and automatic rollback). The steps below are the manual route and the fallback.
 
-1. `rsync -az` the repo to `/opt/status-board/src/`, leaving out `node_modules`, `.git`, `data`, `dist`, `tmp`, `private` and the top level `mobile` app. Keep `server/mobile`: the server needs it at runtime, so never exclude `mobile` by bare name.
-2. On the box, with `nice -n 15` (needs `docker-buildx`): build the base once with `docker build -f docker/debian-base.dockerfile --target base3 -t status-board-base:base3 .`, then `docker build -f docker/dockerfile --target release --build-arg BASE_IMAGE=status-board-base:base3 -t status-board:local .`.
+1. `rsync -az` the repo to `/opt/statusboard/src/`, leaving out `node_modules`, `.git`, `data`, `dist`, `tmp`, `private` and the top level `mobile` app. Keep `server/mobile`: the server needs it at runtime, so never exclude `mobile` by bare name.
+2. On the box, with `nice -n 15` (needs `docker-buildx`): build the base once with `docker build -f docker/debian-base.dockerfile --target base3 -t statusboard-base:base3 .`, then `docker build -f docker/dockerfile --target release --build-arg BASE_IMAGE=statusboard-base:base3 -t statusboard:local .`.
 3. Stop the container, copy `data` to `data.bak-<date>`, `docker compose up -d`, and check `/api/entry-page` returns 200.
 4. Do not mount `custom-brevo.js`: the repo already has the Brevo provider and a mounted copy would override it.
 
 ### Admin, monitors and notifications
 
-- Admin: username `admin` (usernames cannot contain `@`), email admin@fynix.digital, role `admin` in `better_auth_user` (without it Settings, Mobile app answers "Permission denied"). Set a password on the box with `docker exec -it status-board node --import=tsx extra/reset-password.mts`.
-- Monitors and pages come from `extra/seed/seed-projects.js` (see `extra/seed/README.md`): 45 monitors and 14 status pages. To run it, stop the container, back up `data`, then `docker run --rm --entrypoint node -e NODE_PATH=/app/node_modules -v $PWD/data:/app/data -v $PWD/seed-projects.js:/seed.js:ro status-board:local /seed.js --db=/app/data/status-board.db`, then start the container. It needs exactly one user, overwrites monitors by name, and never edits an existing status page (delete the page and its groups to rebuild it). Attach the channels below to any monitor it adds.
-- Channels (both default, attached to every monitor): `Phone push` (type MobilePush) and `Email (Brevo)`, whose values come from `status-board.env`. Brevo must allow `201.18.204.36` in its authorised IPs, otherwise email fails with 401.
+- Admin: username `admin` (usernames cannot contain `@`), email admin@fynix.digital, role `admin` in `better_auth_user` (without it Settings, Mobile app answers "Permission denied"). Set a password on the box with `docker exec -it statusboard node --import=tsx extra/reset-password.mts`.
+- Monitors and pages come from `extra/seed/seed-projects.js` (see `extra/seed/README.md`): 45 monitors and 14 status pages. To run it, stop the container, back up `data`, then `docker run --rm --entrypoint node -e NODE_PATH=/app/node_modules -v $PWD/data:/app/data -v $PWD/seed-projects.js:/seed.js:ro statusboard:local /seed.js --db=/app/data/statusboard.db`, then start the container. It needs exactly one user, overwrites monitors by name, and never edits an existing status page (delete the page and its groups to rebuild it). Attach the channels below to any monitor it adds.
+- Channels (both default, attached to every monitor): `Phone push` (type MobilePush) and `Email (Brevo)`, whose values come from `statusboard.env`. Brevo must allow `201.18.204.36` in its authorised IPs, otherwise email fails with 401.
 - Push: the Firebase service account for project `status-board-1` is saved in Settings, Mobile app (stored encrypted, do not keep the JSON on disk). Android phones register by signing in to the app. The iPhone (APNs) key is not set.
 
 ### Error projects

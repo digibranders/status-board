@@ -1,10 +1,10 @@
-# Error monitoring in Status Board: research and scope
+# Error monitoring in Statusboard: research and scope
 
 Date: 10 December 2026. Status: approved and built, source maps included. See [error-tracking.md](error-tracking.md) for setup and limits.
 
 ## Summary
 
-- Build error tracking inside Status Board and keep the official Sentry SDKs in every app. Each app changes its DSN (the URL that says where to send events) and little else.
+- Build error tracking inside Statusboard and keep the official Sentry SDKs in every app. Each app changes its DSN (the URL that says where to send events) and little else.
 - Build errors, grouping, issue states, alerts, releases and source maps.
 - Skip tracing, session replay, profiling, logs, cron monitors and custom dashboards. The account shows little or no use of them.
 - Your volume is small: about 250 errors in 30 days. SQLite can hold that.
@@ -52,7 +52,7 @@ OyeChats' observability doc records that on the free plan, profile hours ran out
 | States | New, ongoing, escalating, regressed, archived, resolved | Unresolved, resolved, ignored, plus "new" and "regressed" labels |
 | Regression | A resolved issue that happens again reopens | Reopen and alert |
 | Environments | Production, preview, development | Filter, and alert on production only by default |
-| Alerts | Rules with triggers, filters and actions | Alert on new and regressed issues through the notification channels Status Board already has. A cooldown stops floods |
+| Alerts | Rules with triggers, filters and actions | Alert on new and regressed issues through the notification channels Statusboard already has. A cooldown stops floods |
 | Server-side scrubbing | Removes secrets before storage | Strip authorisation headers, cookies, passwords and tokens |
 | Noise filters | Drops browser extension and bot errors | A short ignore list. `window.ethereum` errors on PhotonMatters are an example |
 | Retention | Events expire by plan | Delete old events with the existing cleanup job. Keep issue totals |
@@ -63,7 +63,7 @@ OyeChats' observability doc records that on the free plan, profile hours ran out
 |---|---|---|
 | Source maps | The build adds a Debug ID to each minified file and its map, uploads the maps, and the server matches them by ID | The upload endpoints the Sentry build plugins call, then translate stack traces back to your source. The hardest part of the project |
 | Releases | Each event carries a release, usually the git commit | Show release per event and the release an issue was first seen in |
-| Phone alerts | Not a Sentry feature you configure today | Push to the Status Board mobile app. Its alerts are built around monitors, so this needs new code |
+| Phone alerts | Not a Sentry feature you configure today | Push to the Statusboard mobile app. Its alerts are built around monitors, so this needs new code |
 | Issues on status pages and monitors | Sentry does not link these to your uptime data | Show errors next to the outage window on the monitor page |
 
 ### Build in version 3, only if wanted
@@ -73,7 +73,7 @@ OyeChats' observability doc records that on the free plan, profile hours ran out
 | API and MCP server so Claude can read and resolve errors | Replaces the Sentry connector, if you use it |
 | User feedback widget | No use found in your code |
 | GitHub issue creation | No evidence you need it |
-| Cron check-ins | None set up today. Status Board's push monitor already covers this |
+| Cron check-ins | None set up today. Statusboard's push monitor already covers this |
 
 ### Do not build
 
@@ -98,8 +98,8 @@ Other tools (Rollbar, Bugsnag, Honeybadger, Raygun) add things such as crash-fre
 
 | Approach | Gain | Cost |
 |---|---|---|
-| **A. Inside Status Board (recommended)** | One login, one app, one alert setup, errors beside uptime | We write and maintain ingest, grouping and source maps |
-| B. Run Bugsink or GlitchTip next to Status Board | Working in a day. Both accept Sentry SDKs | A second app and login, not inside your product |
+| **A. Inside Statusboard (recommended)** | One login, one app, one alert setup, errors beside uptime | We write and maintain ingest, grouping and source maps |
+| B. Run Bugsink or GlitchTip next to Statusboard | Working in a day. Both accept Sentry SDKs | A second app and login, not inside your product |
 | C. Self-host Sentry | Every feature | A large multi-service stack, far beyond what you use |
 
 Bugsink is source-available under PolyForm Shield, which forbids competing products (from third-party summaries, not checked in the repository). GlitchTip's licence is reported as MIT and not checked. We should write our own code and copy none from Sentry or Bugsink. The Sentry SDKs are open source, so keeping them in your apps is fine.
@@ -109,8 +109,8 @@ Bugsink is source-available under PolyForm Shield, which forbids competing produ
 1. Keep the official SDKs. We write no SDK.
 2. Ingest is a public endpoint. It needs its own body parser (browsers send `text/plain`, often compressed), CORS, a size cap and a per project rate limit.
 3. Ingest shares a process and database with uptime checks. The limits above protect monitoring. If an error storm still slows it, move ingest to its own process.
-4. Status Board must be reachable over HTTPS from your visitors' browsers.
-5. If Status Board is down, errors from that period are mostly lost, and you lose uptime and error alerts together.
+4. Statusboard must be reachable over HTTPS from your visitors' browsers.
+5. If Statusboard is down, errors from that period are mostly lost, and you lose uptime and error alerts together.
 
 ### Moving the apps
 
@@ -131,7 +131,7 @@ Third-party sites report: free Developer plan (1 user, 5,000 errors, 5 million s
 ## Open questions
 
 1. Do you open anything in Sentry besides the issue list and alert emails, such as performance pages?
-2. Where does Status Board run, and is it public over HTTPS?
+2. Where does Statusboard run, and is it public over HTTPS?
 3. Which Sentry plan do you pay for?
 
 ## Sources

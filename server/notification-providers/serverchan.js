@@ -42,12 +42,12 @@ class ServerChan extends NotificationProvider {
      * @returns {string} Formatted title
      */
     checkStatus(heartbeatJSON, monitorJSON) {
-        let title = "StatusBoard Message";
+        let title = "Statusboard Message";
         if (heartbeatJSON != null && heartbeatJSON["status"] === UP) {
-            title = "StatusBoard Monitor Up " + monitorJSON["name"];
+            title = "Statusboard Monitor Up " + monitorJSON["name"];
         }
         if (heartbeatJSON != null && heartbeatJSON["status"] === DOWN) {
-            title = "StatusBoard Monitor Down " + monitorJSON["name"];
+            title = "Statusboard Monitor Down " + monitorJSON["name"];
         }
         return title;
     }

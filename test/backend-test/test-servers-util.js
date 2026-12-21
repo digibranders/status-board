@@ -421,14 +421,14 @@ describe("servers utilities", () => {
 
     test("projectSlug lowercases and collapses non-alphanumeric runs to hyphens", () => {
         assert.strictEqual(projectSlug("Social publisher"), "social-publisher");
-        assert.strictEqual(projectSlug("  Status Board! "), "status-board");
+        assert.strictEqual(projectSlug("  Statusboard! "), "statusboard");
         assert.strictEqual(projectSlug(""), "");
     });
 
     test("suggestedIconUrl builds png address under baseUrl", () => {
         assert.strictEqual(
-            suggestedIconUrl("https://cdn.oyechats.com/status-board/icons/", "Status Board"),
-            "https://cdn.oyechats.com/status-board/icons/status-board.png"
+            suggestedIconUrl("https://cdn.oyechats.com/status-board/icons/", "Statusboard"),
+            "https://cdn.oyechats.com/status-board/icons/statusboard.png"
         );
     });
 
@@ -447,8 +447,8 @@ describe("servers utilities", () => {
     });
 
     test("iconColor maps names stably into series colors 1 to 8", () => {
-        const first = iconColor("Status Board");
-        const second = iconColor("Status Board");
+        const first = iconColor("Statusboard");
+        const second = iconColor("Statusboard");
         assert.strictEqual(first, second);
         assert.match(first, /^var\(--series-[1-8]\)$/);
         assert.match(iconColor(""), /^var\(--series-[1-8]\)$/);

@@ -28,7 +28,7 @@ async function signUpAndIn(username) {
     let user;
     try {
         user = await auth().api.createUser({
-            body: { name: username, email: `${username}@noreply.status-board.internal`, password, role: "admin", data: { username } },
+            body: { name: username, email: `${username}@noreply.statusboard.internal`, password, role: "admin", data: { username } },
         });
     } finally {
         globalThis.fetch = realFetch;

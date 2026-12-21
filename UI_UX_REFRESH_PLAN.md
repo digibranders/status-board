@@ -1,4 +1,4 @@
-# Status Board UI and UX refresh plan
+# Statusboard UI and UX refresh plan
 
 Reviewed on 2026-10-05. Reference product: Better Stack Uptime (free plan account, dark theme, 1440x900). Our app: local build on a clean test instance (port 3401) with two seeded monitors, one up and one down, plus one status page. Screens I could not see live (the deployed instance needs a login) were read from source.
 
@@ -23,7 +23,7 @@ This plan covers the whole app, not only the dashboard. It builds on the design 
 
 What not to copy: plan gating labels sprinkled through every dropdown, the billing redirect on a plain "Create monitor" click, upsell cards, the pushy card-on-file prompt.
 
-## 2. Status Board audit, screen by screen
+## 2. Statusboard audit, screen by screen
 
 Severity: **H** blocks understanding or trust, **M** slows people down, **L** polish.
 

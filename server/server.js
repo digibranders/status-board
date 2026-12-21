@@ -1,5 +1,5 @@
 /*
- * Status Board Server
+ * Statusboard Server
  * node "server/server.js"
  * DO NOT require("./server") in other modules, it likely creates circular dependency!
  */
@@ -10,7 +10,7 @@ import { betterAuthSocketHandler } from "./socket-handlers/better-auth-socket-ha
 import { loadEnvFile } from "node:process";
 import * as fs from "node:fs";
 
-console.log("Welcome to Status Board");
+console.log("Welcome to Statusboard");
 
 // As the log function need to use dayjs, it should be very top
 const dayjs = require("dayjs");
@@ -37,7 +37,7 @@ const requiredNodeVersionsComma = requiredNodeVersions
     .map((version) => version.trim())
     .join(", ");
 
-// Exit Status Board immediately if the Node.js version is banned
+// Exit Statusboard immediately if the Node.js version is banned
 if (semver.satisfies(nodeVersion, bannedNodeVersions)) {
     console.error(
         "\x1b[31m%s\x1b[0m",
@@ -57,7 +57,7 @@ if (!semver.satisfies(nodeVersion, requiredNodeVersions)) {
 const args = require("args-parser")(process.argv);
 const config = require("./config");
 
-process.title = "status-board";
+process.title = "statusboard";
 
 log.debug("server", "Arguments");
 log.debug("server", args);
@@ -66,25 +66,25 @@ if (!process.env.NODE_ENV) {
     process.env.NODE_ENV = "production";
 }
 
-if (!process.env.STATUS_BOARD_WS_ORIGIN_CHECK) {
-    process.env.STATUS_BOARD_WS_ORIGIN_CHECK = "cors-like";
+if (!process.env.STATUSBOARD_WS_ORIGIN_CHECK) {
+    process.env.STATUSBOARD_WS_ORIGIN_CHECK = "cors-like";
 }
 
 log.info("server", "Env: " + process.env.NODE_ENV);
-log.debug("server", "Inside Container: " + (process.env.STATUS_BOARD_IS_CONTAINER === "1"));
+log.debug("server", "Inside Container: " + (process.env.STATUSBOARD_IS_CONTAINER === "1"));
 
-if (process.env.STATUS_BOARD_WS_ORIGIN_CHECK === "bypass") {
-    log.warn("server", "WebSocket Origin Check: " + process.env.STATUS_BOARD_WS_ORIGIN_CHECK);
+if (process.env.STATUSBOARD_WS_ORIGIN_CHECK === "bypass") {
+    log.warn("server", "WebSocket Origin Check: " + process.env.STATUSBOARD_WS_ORIGIN_CHECK);
 }
 
-if (isDev || process.env.STATUS_BOARD_DEBUG_INSPECTOR === "1") {
+if (isDev || process.env.STATUSBOARD_DEBUG_INSPECTOR === "1") {
     const inspector = require("inspector");
     let inspectorHost = "127.0.0.1";
 
     log.warn("server", "Node.js Inspector is enabled. You can connect to it via Chrome DevTools or VSCode.");
     log.warn("server", "Node.js Inspector is listening on:", inspector.url());
 
-    if (process.env.STATUS_BOARD_IS_CONTAINER === "1") {
+    if (process.env.STATUSBOARD_IS_CONTAINER === "1") {
         log.warn(
             "server",
             "You need to expose the port 9229:9229 in your docker command or docker compose, and ssh tunneling in order to connect to it."
@@ -96,7 +96,7 @@ if (isDev || process.env.STATUS_BOARD_DEBUG_INSPECTOR === "1") {
 }
 
 const checkVersion = require("./check-version");
-log.info("server", "Status Board Version:", checkVersion.version);
+log.info("server", "Statusboard Version:", checkVersion.version);
 
 log.info("server", "Loading modules");
 
@@ -110,8 +110,8 @@ const gracefulShutdown = require("http-graceful-shutdown");
 log.debug("server", "Importing prometheus-api-metrics");
 const prometheusAPIMetrics = require("prometheus-api-metrics");
 
-const { StatusBoardServer } = require("./status-board-server");
-const server = StatusBoardServer.getInstance();
+const { StatusboardServer } = require("./statusboard-server");
+const server = StatusboardServer.getInstance();
 const io = (module.exports.io = server.io);
 const app = server.app;
 
@@ -153,8 +153,8 @@ if (hostname) {
 const port = config.port;
 
 const disableFrameSameOrigin =
-    !!process.env.STATUS_BOARD_DISABLE_FRAME_SAMEORIGIN || args["disable-frame-sameorigin"] || false;
-const cloudflaredToken = args["cloudflared-token"] || process.env.STATUS_BOARD_CLOUDFLARED_TOKEN || undefined;
+    !!process.env.STATUSBOARD_DISABLE_FRAME_SAMEORIGIN || args["disable-frame-sameorigin"] || false;
+const cloudflaredToken = args["cloudflared-token"] || process.env.STATUSBOARD_CLOUDFLARED_TOKEN || undefined;
 
 /**
  * Run unit test after the server is ready
@@ -296,14 +296,14 @@ app.use(function (req, res, next) {
 
         log.debug("entry", `Request Domain: ${hostname}`);
 
-        const uptimeStatusBoardEntryPage = server.entryPage;
+        const uptimeStatusboardEntryPage = server.entryPage;
         if (hostname in StatusPage.domainMappingList) {
             log.debug("entry", "This is a status page domain");
 
             let slug = StatusPage.domainMappingList[hostname];
             await StatusPage.handleStatusPageResponse(response, server.indexHTML, slug);
-        } else if (uptimeStatusBoardEntryPage && uptimeStatusBoardEntryPage.startsWith("statusPage-")) {
-            response.redirect("/status/" + uptimeStatusBoardEntryPage.replace("statusPage-", ""));
+        } else if (uptimeStatusboardEntryPage && uptimeStatusboardEntryPage.startsWith("statusPage-")) {
+            response.redirect("/status/" + uptimeStatusboardEntryPage.replace("statusPage-", ""));
         } else {
             response.redirect("/dashboard");
         }
@@ -1702,8 +1702,8 @@ gracefulShutdown(server.httpServer, {
 // Catch unexpected errors here
 let unexpectedErrorHandler = (error, promise) => {
     console.trace(error);
-    StatusBoardServer.errorLog(error, false);
-    console.error("If you keep encountering errors, please report to https://github.com/digibranders/status-board/issues");
+    StatusboardServer.errorLog(error, false);
+    console.error("If you keep encountering errors, please report to https://github.com/digibranders/statusboard/issues");
 };
 process.addListener("unhandledRejection", unexpectedErrorHandler);
 process.addListener("uncaughtException", unexpectedErrorHandler);

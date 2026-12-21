@@ -7,7 +7,7 @@ const { log } = require("../../src/util");
 const { TOKEN_PATTERN } = require("../servers/token");
 const { findByToken } = require("../servers/servers");
 const { PayloadError, parsePayload } = require("../servers/payload");
-const { StatusBoardServer } = require("../status-board-server");
+const { StatusboardServer } = require("../statusboard-server");
 
 const gunzip = promisify(zlib.gunzip);
 
@@ -17,10 +17,10 @@ const DEFAULT_REQUESTS_PER_MINUTE = 30;
 const MAX_FAILED_AUTH_PER_MINUTE = 60;
 const HOST_HEADER_PATTERN = /^(\[[0-9a-fA-F:]+\]|[A-Za-z0-9.-]+)(:\d+)?$/;
 const DOWNLOAD_FILES = new Map([
-    ["amd64", { file: "status-board-agent-linux-amd64", type: "application/octet-stream" }],
-    ["arm64", { file: "status-board-agent-linux-arm64", type: "application/octet-stream" }],
-    ["amd64.sha256", { file: "status-board-agent-linux-amd64.sha256", type: "text/plain; charset=utf-8" }],
-    ["arm64.sha256", { file: "status-board-agent-linux-arm64.sha256", type: "text/plain; charset=utf-8" }],
+    ["amd64", { file: "statusboard-agent-linux-amd64", type: "application/octet-stream" }],
+    ["arm64", { file: "statusboard-agent-linux-arm64", type: "application/octet-stream" }],
+    ["amd64.sha256", { file: "statusboard-agent-linux-amd64.sha256", type: "text/plain; charset=utf-8" }],
+    ["arm64.sha256", { file: "statusboard-agent-linux-arm64.sha256", type: "text/plain; charset=utf-8" }],
 ]);
 
 /**
@@ -62,12 +62,12 @@ function buildInstallScript(baseUrl, token) {
 set -eu
 
 if [ "$(uname -s)" != "Linux" ]; then
-    echo "Status Board agent requires Linux." >&2
+    echo "Statusboard agent requires Linux." >&2
     exit 1
 fi
 
 if [ ! -f /sys/fs/cgroup/cgroup.controllers ]; then
-    echo "Status Board agent requires cgroup v2." >&2
+    echo "Statusboard agent requires cgroup v2." >&2
     exit 1
 fi
 
@@ -83,9 +83,9 @@ esac
 
 BASE_URL='${baseUrl}'
 TOKEN='${token}'
-BIN_PATH="/usr/local/bin/status-board-agent"
-UNIT_PATH="/etc/systemd/system/status-board-agent.service"
-SPOOL_DIR="/var/lib/status-board-agent"
+BIN_PATH="/usr/local/bin/statusboard-agent"
+UNIT_PATH="/etc/systemd/system/statusboard-agent.service"
+SPOOL_DIR="/var/lib/statusboard-agent"
 
 TMP_DIR="$(mktemp -d)"
 cleanup() {
@@ -93,7 +93,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-echo "Downloading status-board-agent for linux/$ARCH..."
+echo "Downloading statusboard-agent for linux/$ARCH..."
 curl -fsSL "$BASE_URL/agent/download/$ARCH" -o "$TMP_DIR/agent"
 curl -fsSL "$BASE_URL/agent/download/$ARCH.sha256" -o "$TMP_DIR/agent.sha256"
 
@@ -106,16 +106,16 @@ fi
 
 install -m 0755 "$TMP_DIR/agent" "$BIN_PATH"
 
-if ! id -u status-board-agent >/dev/null 2>&1; then
-    echo "Creating status-board-agent user..."
-    useradd --system --no-create-home --shell /usr/sbin/nologin status-board-agent
+if ! id -u statusboard-agent >/dev/null 2>&1; then
+    echo "Creating statusboard-agent user..."
+    useradd --system --no-create-home --shell /usr/sbin/nologin statusboard-agent
 fi
 
 mkdir -p "$SPOOL_DIR"
-chown status-board-agent:status-board-agent "$SPOOL_DIR"
+chown statusboard-agent:statusboard-agent "$SPOOL_DIR"
 chmod 0750 "$SPOOL_DIR"
 
-echo "Writing /etc/status-board-agent.env..."
+echo "Writing /etc/statusboard-agent.env..."
 umask 077
 {
     printf 'SB_URL=%s/api/agent/v1/ingest\\n' "$BASE_URL"
@@ -123,8 +123,8 @@ umask 077
     if [ -n "\${SB_DOCKER_SOCKET:-}" ]; then
         printf 'SB_DOCKER_SOCKET=%s\\n' "$SB_DOCKER_SOCKET"
     fi
-} > /etc/status-board-agent.env
-chmod 600 /etc/status-board-agent.env
+} > /etc/statusboard-agent.env
+chmod 600 /etc/statusboard-agent.env
 
 echo "Installing systemd unit..."
 DOCKER_GROUP_LINE=""
@@ -139,27 +139,27 @@ if [ -n "\${SB_DOCKER_SOCKET:-}" ]; then
     fi
     if [ -n "$DOCKER_GROUP" ]; then
         DOCKER_GROUP_LINE="SupplementaryGroups=$DOCKER_GROUP"
-        echo "Note: SB_DOCKER_SOCKET grants status-board-agent read access to the Docker API via group $DOCKER_GROUP."
+        echo "Note: SB_DOCKER_SOCKET grants statusboard-agent read access to the Docker API via group $DOCKER_GROUP."
     fi
 fi
 {
     cat <<'EOF'
 [Unit]
-Description=Status Board monitoring agent
+Description=Statusboard monitoring agent
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=status-board-agent
-Group=status-board-agent
+User=statusboard-agent
+Group=statusboard-agent
 EOF
     if [ -n "$DOCKER_GROUP_LINE" ]; then
         printf '%s\\n' "$DOCKER_GROUP_LINE"
     fi
     cat <<'EOF'
-EnvironmentFile=/etc/status-board-agent.env
-ExecStart=/usr/local/bin/status-board-agent
+EnvironmentFile=/etc/statusboard-agent.env
+ExecStart=/usr/local/bin/statusboard-agent
 Restart=always
 RestartSec=5
 MemoryMax=40M
@@ -168,7 +168,7 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
-ReadWritePaths=/var/lib/status-board-agent
+ReadWritePaths=/var/lib/statusboard-agent
 
 [Install]
 WantedBy=multi-user.target
@@ -177,9 +177,9 @@ EOF
 chmod 0644 "$UNIT_PATH"
 
 systemctl daemon-reload
-systemctl enable --now status-board-agent
-systemctl restart status-board-agent
-echo "Status Board agent installed and running."
+systemctl enable --now statusboard-agent
+systemctl restart statusboard-agent
+echo "Statusboard agent installed and running."
 echo "Note: the install URL token appears in access logs and can be rotated in the UI."
 `;
 }
@@ -294,7 +294,7 @@ function createServerAgentRouter({ ingest, requestsPerMinute = DEFAULT_REQUESTS_
      */
     async function resolveClientIp(req) {
         const rawIp = (req.connection && req.connection.remoteAddress) || (req.socket && req.socket.remoteAddress) || req.ip || "";
-        const target = StatusBoardServer.instance || StatusBoardServer.prototype;
+        const target = StatusboardServer.instance || StatusboardServer.prototype;
         const resolved = await target.getClientIPwithProxy(rawIp, req.headers);
         return resolved || "unknown";
     }

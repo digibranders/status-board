@@ -1,0 +1,23 @@
+[Unit]
+Description=Statusboard monitoring agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=statusboard-agent
+Group=statusboard-agent
+EnvironmentFile=/etc/statusboard-agent.env
+ExecStart=/usr/local/bin/statusboard-agent
+Restart=always
+RestartSec=5
+MemoryMax=40M
+CPUQuota=10%
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/statusboard-agent
+
+[Install]
+WantedBy=multi-user.target

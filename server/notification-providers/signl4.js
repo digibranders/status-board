@@ -17,7 +17,7 @@ class SIGNL4 extends NotificationProvider {
                 monitor: monitorJSON,
                 msg,
                 // Source system
-                "X-S4-SourceSystem": "StatusBoard",
+                "X-S4-SourceSystem": "Statusboard",
                 monitorUrl: this.extractAddress(monitorJSON),
             };
 
@@ -30,15 +30,15 @@ class SIGNL4 extends NotificationProvider {
 
             if (heartbeatJSON == null) {
                 // Test alert
-                data.title = "Status Board Alert";
+                data.title = "Statusboard Alert";
                 data.message = msg;
             } else if (heartbeatJSON.status === UP) {
-                data.title = "Status Board Monitor ✅ Up";
-                data["X-S4-ExternalID"] = "StatusBoard-" + monitorJSON.monitorID;
+                data.title = "Statusboard Monitor ✅ Up";
+                data["X-S4-ExternalID"] = "Statusboard-" + monitorJSON.monitorID;
                 data["X-S4-Status"] = "resolved";
             } else if (heartbeatJSON.status === DOWN) {
-                data.title = "Status Board Monitor 🔴 Down";
-                data["X-S4-ExternalID"] = "StatusBoard-" + monitorJSON.monitorID;
+                data.title = "Statusboard Monitor 🔴 Down";
+                data["X-S4-ExternalID"] = "Statusboard-" + monitorJSON.monitorID;
                 data["X-S4-Status"] = "new";
             }
 

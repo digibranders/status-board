@@ -52,7 +52,7 @@ const { Proxy } = require("../proxy");
 const { demoMode } = require("../config");
 const version = require("../../package.json").version;
 const apicache = require("../modules/apicache");
-const { StatusBoardServer } = require("../status-board-server");
+const { StatusboardServer } = require("../statusboard-server");
 const { DockerHost } = require("../docker");
 const crypto = require("crypto");
 const { UptimeCalculator } = require("../uptime-calculator");
@@ -588,7 +588,7 @@ class Monitor extends BeanModel {
                         const randomFloatString = Math.random().toString(36);
                         const cacheBust = randomFloatString.substring(2);
                         options.params = {
-                            status_board_cachebuster: cacheBust,
+                            statusboard_cachebuster: cacheBust,
                         };
                     }
 
@@ -680,7 +680,7 @@ class Monitor extends BeanModel {
                     }
 
                     // eslint-disable-next-line eqeqeq
-                    if (process.env.STATUS_BOARD_LOG_RESPONSE_BODY_MONITOR_ID == this.id) {
+                    if (process.env.STATUSBOARD_LOG_RESPONSE_BODY_MONITOR_ID == this.id) {
                         log.info("monitor", res.data);
                     }
 
@@ -872,10 +872,10 @@ class Monitor extends BeanModel {
                     bean.msg = resp.code;
                     bean.status = UP;
                     bean.ping = dayjs().valueOf() - startTime;
-                } else if (this.type in StatusBoardServer.monitorTypeList) {
+                } else if (this.type in StatusboardServer.monitorTypeList) {
                     let startTime = dayjs().valueOf();
-                    const monitorType = StatusBoardServer.monitorTypeList[this.type];
-                    await monitorType.check(this, bean, StatusBoardServer.getInstance());
+                    const monitorType = StatusboardServer.monitorTypeList[this.type];
+                    await monitorType.check(this, bean, StatusboardServer.getInstance());
 
                     if (!monitorType.allowCustomStatus && bean.status !== UP) {
                         throw new Error(
@@ -896,7 +896,7 @@ class Monitor extends BeanModel {
                         {
                             allowAutoTopicCreation: this.kafkaProducerAllowAutoTopicCreation,
                             ssl: this.kafkaProducerSsl,
-                            clientId: `Status-Board/${version}`,
+                            clientId: `Statusboard/${version}`,
                             interval: this.interval,
                             connectionTimeout: this.timeout,
                         },
@@ -988,7 +988,7 @@ class Monitor extends BeanModel {
                 log.debug("monitor", `[${this.name}] apicache clear`);
                 apicache.clear();
 
-                await StatusBoardServer.getInstance().sendMaintenanceListByUserID(this.user_id);
+                await StatusboardServer.getInstance().sendMaintenanceListByUserID(this.user_id);
             } else {
                 bean.important = false;
 
@@ -1027,7 +1027,7 @@ class Monitor extends BeanModel {
                     ) {
                         log.warn(
                             "domain_expiry",
-                            `Domain expiry unsupported for '.${error.meta.publicSuffix}' because it lacks an RDAP endpoint in the IANA database. This isn’t an Status Board bug, a limitation of your registry. If an RDAP server exists, ask your registrar politely to submit it to IANA so expiry checks can work.`
+                            `Domain expiry unsupported for '.${error.meta.publicSuffix}' because it lacks an RDAP endpoint in the IANA database. This isn’t an Statusboard bug, a limitation of your registry. If an RDAP server exists, ask your registrar politely to submit it to IANA so expiry checks can work.`
                         );
                     }
                 }
@@ -1099,8 +1099,8 @@ class Monitor extends BeanModel {
                 await beat();
             } catch (e) {
                 console.trace(e);
-                StatusBoardServer.errorLog(e, false);
-                log.error("monitor", "Please report to https://github.com/digibranders/status-board/issues");
+                StatusboardServer.errorLog(e, false);
+                log.error("monitor", "Please report to https://github.com/digibranders/statusboard/issues");
 
                 if (!this.isStop) {
                     log.info("monitor", "Try to restart the monitor");
@@ -1477,8 +1477,8 @@ class Monitor extends BeanModel {
             }
 
             // Also provide the time in server timezone
-            heartbeatJSON["timezone"] = await StatusBoardServer.getInstance().getTimezone();
-            heartbeatJSON["timezoneOffset"] = StatusBoardServer.getInstance().getTimezoneOffset();
+            heartbeatJSON["timezone"] = await StatusboardServer.getInstance().getTimezone();
+            heartbeatJSON["timezoneOffset"] = StatusboardServer.getInstance().getTimezoneOffset();
             heartbeatJSON["localDateTime"] = dayjs
                 .utc(heartbeatJSON["time"])
                 .tz(heartbeatJSON["timezone"])
@@ -1601,7 +1601,7 @@ class Monitor extends BeanModel {
         );
 
         for (const maintenanceID of maintenanceIDList) {
-            const maintenance = await StatusBoardServer.getInstance().getMaintenance(maintenanceID);
+            const maintenance = await StatusboardServer.getInstance().getMaintenance(maintenanceID);
             if (maintenance && (await maintenance.isUnderMaintenance())) {
                 return true;
             }
@@ -1988,7 +1988,7 @@ class Monitor extends BeanModel {
      * @returns {Promise<void>}
      */
     static async deleteMonitor(monitorID, userID) {
-        const server = StatusBoardServer.getInstance();
+        const server = StatusboardServer.getInstance();
 
         // Stop the monitor if it's running
         if (monitorID in server.monitorList) {

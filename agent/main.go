@@ -14,14 +14,14 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/digibranders/status-board/agent/internal/cgroups"
-	"github.com/digibranders/status-board/agent/internal/docker"
-	"github.com/digibranders/status-board/agent/internal/hostmetrics"
-	"github.com/digibranders/status-board/agent/internal/push"
-	"github.com/digibranders/status-board/agent/internal/software"
-	"github.com/digibranders/status-board/agent/internal/spool"
-	"github.com/digibranders/status-board/agent/internal/systemdstate"
-	"github.com/digibranders/status-board/agent/internal/wire"
+	"github.com/digibranders/statusboard/agent/internal/cgroups"
+	"github.com/digibranders/statusboard/agent/internal/docker"
+	"github.com/digibranders/statusboard/agent/internal/hostmetrics"
+	"github.com/digibranders/statusboard/agent/internal/push"
+	"github.com/digibranders/statusboard/agent/internal/software"
+	"github.com/digibranders/statusboard/agent/internal/spool"
+	"github.com/digibranders/statusboard/agent/internal/systemdstate"
+	"github.com/digibranders/statusboard/agent/internal/wire"
 )
 
 //go:embed VERSION
@@ -29,7 +29,7 @@ var versionText string
 
 const (
 	defaultInterval  = 30 * time.Second
-	defaultSpoolDir  = "/var/lib/status-board-agent"
+	defaultSpoolDir  = "/var/lib/statusboard-agent"
 	spoolCapacity    = 120
 	inventoryRefresh = 10 * time.Minute
 )
@@ -63,7 +63,7 @@ func main() {
 	}
 
 	var cfg Config
-	flag.StringVar(&cfg.URL, "url", envOr("SB_URL", ""), "Status Board ingest URL")
+	flag.StringVar(&cfg.URL, "url", envOr("SB_URL", ""), "Statusboard ingest URL")
 	flag.StringVar(&cfg.Token, "token", envOr("SB_TOKEN", ""), "Server ingest token")
 	flag.DurationVar(&cfg.Interval, "interval", intervalDefault, "Collection interval")
 	flag.StringVar(&cfg.DockerSocket, "docker-socket", envOr("SB_DOCKER_SOCKET", ""), "Optional Docker socket path")

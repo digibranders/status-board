@@ -35,7 +35,7 @@ async function signUpAndIn(username) {
     let user;
     try {
         user = await auth().api.createUser({
-            body: { name: username, email: `${username}@noreply.status-board.internal`, password, role: "admin", data: { username } },
+            body: { name: username, email: `${username}@noreply.statusboard.internal`, password, role: "admin", data: { username } },
         });
     } finally {
         globalThis.fetch = realFetch;
@@ -109,7 +109,7 @@ function runStdioChild(command, args, env, messages) {
     });
 }
 
-describe("Status Board MCP server, OAuth 2.1, v1 REST API, and stdio bridges", () => {
+describe("Statusboard MCP server, OAuth 2.1, v1 REST API, and stdio bridges", () => {
     let server;
     let base;
     let alice;
@@ -126,7 +126,7 @@ describe("Status Board MCP server, OAuth 2.1, v1 REST API, and stdio bridges", (
         alice = await signUpAndIn("alice_mcp");
         bob = await signUpAndIn("bob_mcp");
 
-        // Create a Status Board uk<id>_<clear> API key for Alice
+        // Create a Statusboard uk<id>_<clear> API key for Alice
         const clear = nanoid(32);
         const hashed = await passwordHash.generate(clear);
         const [keyId] = await R.knex("api_key").insert({
@@ -218,8 +218,8 @@ describe("Status Board MCP server, OAuth 2.1, v1 REST API, and stdio bridges", (
     });
 
     after(async () => {
-        const { StatusBoardServer } = require("../../server/status-board-server");
-        const sb = StatusBoardServer.getInstance();
+        const { StatusboardServer } = require("../../server/statusboard-server");
+        const sb = StatusboardServer.getInstance();
         for (const m of Object.values(sb?.monitorList || {})) {
             await m.stop?.();
         }
@@ -237,14 +237,14 @@ describe("Status Board MCP server, OAuth 2.1, v1 REST API, and stdio bridges", (
         assert.strictEqual(resRest.status, 401);
     });
 
-    test("MCP initialize, tools/list, resources/list, and prompts/list work with Status Board API key", async () => {
+    test("MCP initialize, tools/list, resources/list, and prompts/list work with Statusboard API key", async () => {
         const initRes = await mcpRpc(base, aliceApiKey, "initialize", {
             protocolVersion: "2025-03-26",
             capabilities: {},
             clientInfo: { name: "test-client", version: "1.0.0" },
         });
         assert.strictEqual(initRes.status, 200);
-        assert.strictEqual(initRes.body.result.serverInfo.name, "status-board");
+        assert.strictEqual(initRes.body.result.serverInfo.name, "statusboard");
 
         const toolsRes = await mcpRpc(base, aliceApiKey, "tools/list", {}, 2);
         assert.strictEqual(toolsRes.status, 200);
@@ -255,10 +255,10 @@ describe("Status Board MCP server, OAuth 2.1, v1 REST API, and stdio bridges", (
         assert.ok(toolNames.includes("trigger_autofix_dispatch"));
 
         const overviewTool = toolsRes.body.result.tools.find((t) => t.name === "get_status_overview");
-        assert.strictEqual(overviewTool._meta.ui.resourceUri, "ui://status-board/dashboard.html");
+        assert.strictEqual(overviewTool._meta.ui.resourceUri, "ui://statusboard/dashboard.html");
         assert.ok(overviewTool._meta["com.google.antigravity/ui"].entrypoints.length === 2);
 
-        const uiRes = await mcpRpc(base, aliceApiKey, "resources/read", { uri: "ui://status-board/dashboard.html" }, 3);
+        const uiRes = await mcpRpc(base, aliceApiKey, "resources/read", { uri: "ui://statusboard/dashboard.html" }, 3);
         assert.strictEqual(uiRes.status, 200);
         assert.strictEqual(uiRes.body.result.contents[0].mimeType, "text/html;profile=mcp-app");
         assert.ok(uiRes.body.result.contents[0].text.includes("ui/initialize"));
@@ -563,12 +563,12 @@ describe("Status Board MCP server, OAuth 2.1, v1 REST API, and stdio bridges", (
         }
     });
 
-    test("plugin stdio-bridge.mjs and standalone status-board-mcp CLI both work over stdio", async () => {
-        const bridgeScript = path.resolve(__dirname, "../../plugins/status-board/mcp/stdio-bridge.mjs");
+    test("plugin stdio-bridge.mjs and standalone statusboard-mcp CLI both work over stdio", async () => {
+        const bridgeScript = path.resolve(__dirname, "../../plugins/statusboard/mcp/stdio-bridge.mjs");
         const bridgeOut = await runStdioChild(
             process.execPath,
             [bridgeScript],
-            { STATUS_BOARD_URL: base, STATUS_BOARD_API_KEY: aliceApiKey },
+            { STATUSBOARD_URL: base, STATUSBOARD_API_KEY: aliceApiKey },
             [
                 { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "stdio-test", version: "1.0.0" } } },
                 { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "list_error_projects", arguments: {} } },
@@ -578,7 +578,7 @@ describe("Status Board MCP server, OAuth 2.1, v1 REST API, and stdio bridges", (
         assert.strictEqual(bridgeOut.lines.length, 2);
         assert.strictEqual(bridgeOut.lines[1].result.structuredContent.projects[0].name, "Checkout API");
 
-        const cliScript = path.resolve(__dirname, "../../packages/status-board-mcp/bin/status-board-mcp.js");
+        const cliScript = path.resolve(__dirname, "../../packages/statusboard-mcp/bin/statusboard-mcp.js");
         const cliOut = await runStdioChild(
             process.execPath,
             [cliScript, `--url=${base}`, `--api-key=${aliceApiKey}`],

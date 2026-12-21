@@ -1,20 +1,20 @@
 "use strict";
 /**
- * Seeds HTTP monitors and public status pages into a Status Board SQLite database.
+ * Seeds HTTP monitors and public status pages into a Statusboard SQLite database.
  *
  * Idempotent: a monitor is matched by name (and updated), a status page by slug (and left alone when it exists).
  * Run it while the server is stopped. Monitors start the next time the server starts.
  *
- *   node seed-projects.js --db=/app/data/status-board.db [--dry-run] [--user=<better_auth_user id>]
+ *   node seed-projects.js --db=/app/data/statusboard.db [--dry-run] [--user=<better_auth_user id>]
  *
- * Needs the `knex` and `better-sqlite3` packages (the Status Board image has them: use NODE_PATH=/app/node_modules).
+ * Needs the `knex` and `better-sqlite3` packages (the Statusboard image has them: use NODE_PATH=/app/node_modules).
  */
 const knex = require("knex");
 
 const args = process.argv.slice(2);
 const DRY_RUN = args.includes("--dry-run");
 const argValue = (name) => (args.find((a) => a.startsWith(`--${name}=`)) || "").slice(name.length + 3);
-const DB_FILE = argValue("db") || "/app/data/status-board.db";
+const DB_FILE = argValue("db") || "/app/data/statusboard.db";
 
 const FAST_INTERVAL_SECONDS = 120; // APIs and critical apps
 const SLOW_INTERVAL_SECONDS = 300; // everything else
@@ -27,7 +27,7 @@ const TIMEOUT_SECONDS = 48; // set explicitly so a hung site cannot stall a chec
  * monitor is listed on public status pages. `codes` overrides the accepted status codes.
  */
 const MONITORS = [
-    ["Status Board", "Production", "https://statusboard.fynix.digital/api/entry-page", "critical", "app", true],
+    ["Statusboard", "Production", "https://statusboard.fynix.digital/api/entry-page", "critical", "app", true],
 
     ["Checknext", "Website", "https://checknext.io/", "critical", "website", true],
     ["Checknext", "App", "https://app.checknext.io/login", "critical", "app", true],
@@ -108,7 +108,7 @@ const PRODUCT_PAGES = [
     ["photonmatters", "Photonmatters", "Photonmatters"],
     ["gkrhospitality", "GKR Hospitality", "GKR Hospitality"],
     ["alfecofoundation", "Alfeco Foundation", "Alfeco Foundation"],
-    ["statusboard", "Status Board", "Status Board"],
+    ["statusboard", "Statusboard", "Statusboard"],
 ];
 const KIND_GROUPS = [
     ["website", "Websites"],

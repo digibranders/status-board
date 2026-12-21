@@ -115,8 +115,8 @@ describe("getAppUpdate()", () => {
         const { rest, calls } = client(200, {
             ok: true,
             version: "1.4.0",
-            apkUrl: "https://example.test/status-board-1.4.0.apk",
-            sha256Url: "https://example.test/status-board-1.4.0.apk.sha256",
+            apkUrl: "https://example.test/statusboard-1.4.0.apk",
+            sha256Url: "https://example.test/statusboard-1.4.0.apk.sha256",
             releaseUrl: "https://example.test/releases/app-v1.4.0",
             notes: "Faster alerts",
         });
@@ -125,7 +125,7 @@ describe("getAppUpdate()", () => {
 
         expect(calls[0]?.url).toBe(`${server}/api/mobile/app-update`);
         expect(info?.version).toBe("1.4.0");
-        expect(info?.apkUrl).toBe("https://example.test/status-board-1.4.0.apk");
+        expect(info?.apkUrl).toBe("https://example.test/statusboard-1.4.0.apk");
     });
 
     it("returns null when the server has no release", async () => {

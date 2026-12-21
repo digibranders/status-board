@@ -38,13 +38,13 @@ class HaloPSA extends NotificationProvider {
              * @type {object}
              */
             const payload = {
-                title: "Status Board Alert",
+                title: "Statusboard Alert",
                 status: status,
                 monitor: monitorJSON?.name || "No Monitor",
                 monitor_id: monitorJSON?.id || null,
                 message: msg,
                 timestamp: new Date().toISOString(),
-                status_board_version: process.env.npm_package_version || "unknown",
+                statusboard_version: process.env.npm_package_version || "unknown",
             };
 
             // Send POST request to Halo PSA webhook

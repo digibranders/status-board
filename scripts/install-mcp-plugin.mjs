@@ -9,7 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..");
 
 function parseArgs(argv) {
-    const opts = { target: "all", url: process.env.STATUS_BOARD_URL || "http://localhost:3000", apiKey: process.env.STATUS_BOARD_API_KEY || "" };
+    const opts = { target: "all", url: process.env.STATUSBOARD_URL || "http://localhost:3000", apiKey: process.env.STATUSBOARD_API_KEY || "" };
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
         if (a.startsWith("--target=")) opts.target = a.slice(9);
@@ -41,13 +41,13 @@ function mergeJsonMcpServer(filePath, serverKey, entry) {
 
 const opts = parseArgs(process.argv.slice(2));
 if (opts.help) {
-    console.log(`Install Status Board MCP & Plugin into coding agents
+    console.log(`Install Statusboard MCP & Plugin into coding agents
 
 Usage:
-  node scripts/install-mcp-plugin.mjs --target=<target> --url=<STATUS_BOARD_URL> --api-key=<API_KEY>
+  node scripts/install-mcp-plugin.mjs --target=<target> --url=<STATUSBOARD_URL> --api-key=<API_KEY>
 
 Targets:
-  antigravity   Install plugin to ~/.gemini/config/plugins/status-board
+  antigravity   Install plugin to ~/.gemini/config/plugins/statusboard
   cursor        Add MCP entry to ~/.cursor/mcp.json
   windsurf      Add MCP entry to ~/.codeium/windsurf/mcp_config.json
   claude-desktop Add MCP entry to Claude Desktop config
@@ -58,13 +58,13 @@ Targets:
 }
 
 const cleanUrl = opts.url.replace(/\/+$/, "");
-const bridgePath = path.join(repoRoot, "plugins", "status-board", "mcp", "stdio-bridge.mjs");
+const bridgePath = path.join(repoRoot, "plugins", "statusboard", "mcp", "stdio-bridge.mjs");
 const stdioEntry = {
     command: "node",
     args: [bridgePath],
     env: {
-        STATUS_BOARD_URL: cleanUrl,
-        STATUS_BOARD_API_KEY: opts.apiKey,
+        STATUSBOARD_URL: cleanUrl,
+        STATUSBOARD_API_KEY: opts.apiKey,
     },
 };
 
@@ -73,23 +73,23 @@ const targets = opts.target === "all" ? ["antigravity", "cursor", "windsurf", "c
 
 for (const t of targets) {
     if (t === "antigravity") {
-        const dest = path.join(home, ".gemini", "config", "plugins", "status-board");
-        fs.cpSync(path.join(repoRoot, "plugins", "antigravity-status-board"), dest, { recursive: true });
-        mergeJsonMcpServer(path.join(dest, "mcp_config.json"), "status-board", {
+        const dest = path.join(home, ".gemini", "config", "plugins", "statusboard");
+        fs.cpSync(path.join(repoRoot, "plugins", "antigravity-statusboard"), dest, { recursive: true });
+        mergeJsonMcpServer(path.join(dest, "mcp_config.json"), "statusboard", {
             command: "node",
             args: ["${PLUGIN_ROOT}/mcp/stdio-bridge.mjs"],
             env: {
-                STATUS_BOARD_URL: cleanUrl,
-                STATUS_BOARD_API_KEY: opts.apiKey,
+                STATUSBOARD_URL: cleanUrl,
+                STATUSBOARD_API_KEY: opts.apiKey,
             },
         });
         console.log(`Installed Antigravity plugin to ${dest}`);
     } else if (t === "cursor") {
-        mergeJsonMcpServer(path.join(home, ".cursor", "mcp.json"), "status-board", stdioEntry);
+        mergeJsonMcpServer(path.join(home, ".cursor", "mcp.json"), "statusboard", stdioEntry);
     } else if (t === "windsurf") {
-        mergeJsonMcpServer(path.join(home, ".codeium", "windsurf", "mcp_config.json"), "status-board", stdioEntry);
+        mergeJsonMcpServer(path.join(home, ".codeium", "windsurf", "mcp_config.json"), "statusboard", stdioEntry);
     } else if (t === "gemini-cli") {
-        mergeJsonMcpServer(path.join(home, ".gemini", "settings.json"), "status-board", stdioEntry);
+        mergeJsonMcpServer(path.join(home, ".gemini", "settings.json"), "statusboard", stdioEntry);
     } else if (t === "claude-desktop") {
         const cfgPath =
             process.platform === "darwin"
@@ -97,7 +97,7 @@ for (const t of targets) {
                 : process.platform === "win32"
                   ? path.join(process.env.APPDATA || home, "Claude", "claude_desktop_config.json")
                   : path.join(home, ".config", "Claude", "claude_desktop_config.json");
-        mergeJsonMcpServer(cfgPath, "status-board", stdioEntry);
+        mergeJsonMcpServer(cfgPath, "statusboard", stdioEntry);
     } else {
         console.error(`Unknown target: ${t}`);
         process.exitCode = 1;

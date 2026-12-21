@@ -1,6 +1,6 @@
 # Reverse proxy
 
-Status Board uses WebSockets, so the proxy must forward the `Upgrade` header. Then enable
+Statusboard uses WebSockets, so the proxy must forward the `Upgrade` header. Then enable
 **Settings → Reverse Proxy → Trust Proxy**, so client IPs and the `X-Forwarded-*` headers are read correctly.
 
 ## nginx
@@ -55,6 +55,6 @@ Route to port `3001` of the container. Traefik forwards WebSocket upgrades autom
 
 - **Login works but the dashboard never loads, or the page keeps reconnecting:** the proxy is not forwarding the
   WebSocket upgrade.
-- **"Origin (...) does not match host (...)" in the server log:** the `Host` seen by Status Board differs from the
+- **"Origin (...) does not match host (...)" in the server log:** the `Host` seen by Statusboard differs from the
   browser's origin. Make sure the proxy passes the original `Host` header.
-- Set `STATUS_BOARD_WS_ORIGIN_CHECK=bypass` only as a last resort, as it disables the WebSocket origin check.
+- Set `STATUSBOARD_WS_ORIGIN_CHECK=bypass` only as a last resort, as it disables the WebSocket origin check.

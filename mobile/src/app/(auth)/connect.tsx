@@ -47,7 +47,7 @@ export default function ConnectScreen() {
                 <Text variant="largeTitle" weight="medium">
                     Connect to your server
                 </Text>
-                <Text tone="secondary">Enter the address you use to open Status Board in a browser.</Text>
+                <Text tone="secondary">Enter the address you use to open Statusboard in a browser.</Text>
             </View>
             <Field
                 label="Server address"

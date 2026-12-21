@@ -1,4 +1,4 @@
-# Status Board mobile app: alarms, alerts and popups
+# Statusboard mobile app: alarms, alerts and popups
 
 Design for the alert system of the mobile app. Written on 2026-12-03, before any of it is wired. It builds on
 `docs/mobile-app-architecture.md` and `docs/mobile-app-ui-design.md` and replaces their alarm sections where they

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** Implement this plan task by task, in order. Steps use checkbox (`- [ ]`) syntax for tracking. Pure logic is test-driven: write the listed tests, run them and see them fail, then implement. Native glue and screens cannot be unit tested here; they must pass typecheck and lint.
 
-**Goal:** Make the Status Board app receive the server's typed alerts, ring emergencies through alarm-routed Android channels, act on Acknowledge and Snooze, and show the alarm inside the app.
+**Goal:** Make the Statusboard app receive the server's typed alerts, ring emergencies through alarm-routed Android channels, act on Acknowledge and Snooze, and show the alarm inside the app.
 
 **Architecture:** Pure TypeScript modules under `mobile/src/core/` parse the payload, hold the alarm state and decide what a button press means. Thin native glue in `mobile/src/core/push/` (channels, category, background task, foreground handler) calls those modules. Two small components show the alarm above the tabs, and a new incident screen is the target of every notification tap.
 
@@ -14,7 +14,7 @@
 
 ## Ground rules (read first)
 
-- Work only inside `/Users/a12345/Desktop/AI/Uptime-Monitoring-Project/uptime-kuma-source/mobile`. Do not touch `server/`, `src/` (the repo root one), `db/`, `test/` or `docs/`. **Do not commit, push, stash or switch branches.**
+- Work only inside `/Users/a12345/Desktop/AI/Uptime-Monitoring-Project/statusboard/mobile`. Do not touch `server/`, `src/` (the repo root one), `db/`, `test/` or `docs/`. **Do not commit, push, stash or switch branches.**
 - Read `mobile/AGENTS.md`. It is binding: add Expo packages with `npx expo install <package>` only, and check every Expo API you use against the installed type definitions in `node_modules/<package>/build/*.d.ts` before writing code. Do not trust memory for Expo APIs.
 - **Machine load rules:** do not start `expo start`, a simulator, an emulator, a build (`expo run`, `expo export`, `eas`) or any long-running process. Allowed checks, run from `mobile/`:
   ```bash
@@ -293,7 +293,7 @@ Read the Expo 58 documentation for background notification tasks before writing 
 
 `src/core/push/task.ts`:
 
-- `export const ALERT_TASK = "status-board-alerts";`
+- `export const ALERT_TASK = "statusboard-alerts";`
 - At module top level: `TaskManager.defineTask<Notifications.NotificationTaskPayload>(ALERT_TASK, async ({ data, error }) => { ... })`. The handler must never throw: wrap its body in try/catch and return the "no data" result the Expo example returns.
 - If `error` is set or `data` is missing: return.
 - **A button press** (`"actionIdentifier" in data`): `payload = parseAlertPayload(data.notification.request.content.data)`; `action = planAction(data.actionIdentifier, payload)`; load the session with `sessionStorage.load()` from `@/core/app/useApp`... do not import `useApp` here (it pulls in React). Instead build the storage directly: `createSessionStorage(secureStore).load()`. If there is a session, `await performAction(action, createMobileRest(session))`, then `await Notifications.dismissNotificationAsync(data.notification.request.identifier)`.

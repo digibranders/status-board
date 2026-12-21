@@ -5,7 +5,7 @@ Adds an optional icon to each server project, loaded from the owner's CDN. Exten
 ## Decision (owner, 2026-12-19)
 
 - Icons are hosted on the Cloudflare R2 bucket `oyechats-cdn`, served at `https://cdn.oyechats.com`, under the folder `status-board/icons/`.
-- The owner uploads icons by hand. Status Board never writes to the bucket and never fetches icon files itself. The browser loads the image directly.
+- The owner uploads icons by hand. Statusboard never writes to the bucket and never fetches icon files itself. The browser loads the image directly.
 - Chart colours stay. The icon is shown next to the project name and next to the colour swatch, not instead of it.
 
 ## Rules for an icon URL
@@ -48,7 +48,7 @@ Where it shows: before the name in fleet card project chips, in `ProjectCard` he
 
 Rules editor: an "Icon URL" field under the name with a short hint ("Upload the image to the CDN folder first"), a "Use suggested address" button that fills `suggestedIconUrl(iconBaseUrl, name)`, a live preview using `ProjectIcon`, and the server's error text when save fails. Empty is allowed.
 
-- [ ] **Step 1: Failing tests** in `test-servers-util.js`: `projectSlug("Social publisher") is "social-publisher"`, `projectSlug("  Status Board! ") is "status-board"`, `suggestedIconUrl("https://cdn.oyechats.com/status-board/icons/", "Status Board") is "https://cdn.oyechats.com/status-board/icons/status-board.png"`, `iconInitial("fynix") is "F"`, `iconInitial("") is "?"`, `looksLikeIconUrl("http://x/a.png") is false`.
+- [ ] **Step 1: Failing tests** in `test-servers-util.js`: `projectSlug("Social publisher") is "social-publisher"`, `projectSlug("  Statusboard! ") is "statusboard"`, `suggestedIconUrl("https://cdn.oyechats.com/status-board/icons/", "Statusboard") is "https://cdn.oyechats.com/status-board/icons/status-board.png"`, `iconInitial("fynix") is "F"`, `iconInitial("") is "?"`, `looksLikeIconUrl("http://x/a.png") is false`.
 - [ ] **Step 2:** Run the file. Expect FAIL.
 - [ ] **Step 3:** Implement helpers and the component, then wire the places above. Check both themes, a project with a working icon, one with a broken URL (shows the badge), and one with none.
 - [ ] **Step 4:** Rerun the test file, eslint and stylelint on touched files. Expect clean. Run the translations test.

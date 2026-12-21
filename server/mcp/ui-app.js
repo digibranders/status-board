@@ -1,4 +1,4 @@
-const DASHBOARD_APP_URI = "ui://status-board/dashboard.html";
+const DASHBOARD_APP_URI = "ui://statusboard/dashboard.html";
 
 /**
  * Build the self-contained, responsive, theme-adaptive MCP App HTML document.
@@ -12,7 +12,7 @@ function renderDashboardAppHtml() {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Status Board Live Console</title>
+<title>Statusboard Live Console</title>
 <style>
   :root {
     --bg-1: var(--color-background-primary, #0c1220);
@@ -136,7 +136,7 @@ function renderDashboardAppHtml() {
     <div class="brand">
       <div id="healthDot" class="pulse"></div>
       <div>
-        <div class="title">Status Board Live Console</div>
+        <div class="title">Statusboard Live Console</div>
         <div id="subtitle" class="subtitle">Connecting to MCP host...</div>
       </div>
     </div>
@@ -156,7 +156,7 @@ function renderDashboardAppHtml() {
   </div>
 
   <div id="mainPanel" class="panel">
-    <div class="empty">Waiting for Status Board data...</div>
+    <div class="empty">Waiting for Statusboard data...</div>
   </div>
 
   <div id="detailPanel" class="panel" style="display:none"></div>
@@ -285,7 +285,7 @@ function renderDashboardAppHtml() {
     const panel = document.getElementById("mainPanel");
     const data = state.overview;
     if (!data) {
-      panel.innerHTML = '<div class="empty">Loading Status Board data...</div>';
+      panel.innerHTML = '<div class="empty">Loading Statusboard data...</div>';
       return;
     }
     const q = state.search.trim().toLowerCase();
@@ -440,9 +440,9 @@ function renderDashboardAppHtml() {
         showToast("Incident snoozed 30m");
         await refreshOverview();
       } else if (action === "fix-error") {
-        await sendAgentMessage("Investigate Status Board error issue #" + id + " using get_error_issue_details, locate the root cause in this codebase, fix it with tests, and add a note or resolve the issue.");
+        await sendAgentMessage("Investigate Statusboard error issue #" + id + " using get_error_issue_details, locate the root cause in this codebase, fix it with tests, and add a note or resolve the issue.");
       } else if (action === "investigate-monitor") {
-        await sendAgentMessage("Investigate Status Board monitor #" + id + " using get_monitor_details, diagnose why it is down, and fix the underlying service/code issue.");
+        await sendAgentMessage("Investigate Statusboard monitor #" + id + " using get_monitor_details, diagnose why it is down, and fix the underlying service/code issue.");
       } else if (action === "autofix-cloud") {
         const res = await callTool("trigger_autofix_dispatch", { issueId: id });
         showToast(res?.isError ? "Cloud dispatch failed" : "Dispatched to Cloud Auto-Fix PR pipeline");
@@ -461,7 +461,7 @@ function renderDashboardAppHtml() {
   });
   document.getElementById("refreshBtn").addEventListener("click", refreshOverview);
   document.getElementById("triageAgentBtn").addEventListener("click", () => {
-    sendAgentMessage("Call get_active_alerts_triage_bundle on Status Board, inspect all failing monitors and top unresolved errors, fix the root causes in code, verify tests pass, and prepare a PR.");
+    sendAgentMessage("Call get_active_alerts_triage_bundle on Statusboard, inspect all failing monitors and top unresolved errors, fix the root causes in code, verify tests pass, and prepare a PR.");
   });
 
   window.addEventListener("message", (event) => {
@@ -497,7 +497,7 @@ function renderDashboardAppHtml() {
     }
     try {
       const initResult = await postRpc("ui/initialize", {
-        appInfo: { name: "Status Board", version: "1.0.0" },
+        appInfo: { name: "Statusboard", version: "1.0.0" },
         appCapabilities: {},
         protocolVersion: "2026-01-26",
       });

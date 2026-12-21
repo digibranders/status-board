@@ -1,14 +1,14 @@
 # Contributing
 
-Status Board is a Vue 3 frontend (`src/`) and a Node.js backend (`server/`) on SQLite or MariaDB.
+Statusboard is a Vue 3 frontend (`src/`) and a Node.js backend (`server/`) on SQLite or MariaDB.
 
 ## Setup
 
 Requires Node.js 26.2 or newer.
 
 ```bash
-git clone https://github.com/digibranders/status-board.git
-cd status-board
+git clone https://github.com/digibranders/statusboard.git
+cd statusboard
 npm ci
 npm run dev        # backend on :3001, Vite dev server with hot reload on :3000
 ```
@@ -44,6 +44,6 @@ npm run build && npm run test-e2e
 
 1. Update `version` in `package.json` and merge to `master`.
 2. Push a tag, for example `git tag v3.0.0 && git push origin v3.0.0`.
-3. The `Docker Publish` workflow builds and pushes `ghcr.io/digibranders/status-board:3.0.0` and `:latest`. Tags with a
+3. The `Docker Publish` workflow builds and pushes `ghcr.io/digibranders/statusboard:3.0.0` and `:latest`. Tags with a
    suffix such as `v3.1.0-beta.1` do not move `:latest`.
 4. Create a GitHub release for the tag. The in-app update check reads the latest release.

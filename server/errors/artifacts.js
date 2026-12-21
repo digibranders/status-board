@@ -112,7 +112,7 @@ async function markUsed(projectId, debugId) {
 
 /**
  * Retention for source maps, and removal of uploads that never finished.
- * @param {number} keepDays Keep period of Status Board, below 1 keeps everything
+ * @param {number} keepDays Keep period of Statusboard, below 1 keeps everything
  * @param {Date} now Current time
  * @returns {Promise<void>}
  */
