@@ -18,9 +18,9 @@ import (
 func main() {
 	isFreeBSD := runtime.GOOS == "freebsd"
 
-	// Is K8S + status-board as the container name
+	// Is K8S + statusboard as the container name
 	// See #2083
-	isK8s := strings.HasPrefix(os.Getenv("STATUS_BOARD_PORT"), "tcp://")
+	isK8s := strings.HasPrefix(os.Getenv("STATUSBOARD_PORT"), "tcp://")
 
 	// process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 	http.DefaultTransport.(*http.Transport).TLSClientConfig = &tls.Config{
@@ -31,17 +31,17 @@ func main() {
 		Timeout: 28 * time.Second,
 	}
 
-	sslKey := os.Getenv("STATUS_BOARD_SSL_KEY")
+	sslKey := os.Getenv("STATUSBOARD_SSL_KEY")
 	if len(sslKey) == 0 {
 		sslKey = os.Getenv("SSL_KEY")
 	}
 
-	sslCert := os.Getenv("STATUS_BOARD_SSL_CERT")
+	sslCert := os.Getenv("STATUSBOARD_SSL_CERT")
 	if len(sslCert) == 0 {
 		sslCert = os.Getenv("SSL_CERT")
 	}
 
-	hostname := os.Getenv("STATUS_BOARD_HOST")
+	hostname := os.Getenv("STATUSBOARD_HOST")
 	if len(hostname) == 0 && !isFreeBSD {
 		hostname = os.Getenv("HOST")
 	}
@@ -50,9 +50,9 @@ func main() {
 	}
 
 	port := ""
-	// STATUS_BOARD_PORT is override by K8S unexpectedly,
+	// STATUSBOARD_PORT is override by K8S unexpectedly,
 	if !isK8s {
-		port = os.Getenv("STATUS_BOARD_PORT")
+		port = os.Getenv("STATUSBOARD_PORT")
 	}
 	if len(port) == 0 {
 		port = os.Getenv("PORT")

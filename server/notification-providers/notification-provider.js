@@ -75,7 +75,7 @@ class NotificationProvider {
      */
     async renderTemplate(template, msg, monitorJSON, heartbeatJSON, extra = {}) {
         const engine = new Liquid({
-            root: "./no-such-directory-status-board",
+            root: "./no-such-directory-statusboard",
             relativeReference: false,
             dynamicPartials: false,
         });

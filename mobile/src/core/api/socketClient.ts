@@ -11,7 +11,7 @@ export class ApiError extends Error {
     }
 }
 
-/** Every Status Board socket event answers with `{ ok, msg?, ...fields }`. */
+/** Every Statusboard socket event answers with `{ ok, msg?, ...fields }`. */
 export interface ServerReply {
     ok: boolean;
     msg?: string;

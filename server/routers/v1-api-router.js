@@ -16,7 +16,7 @@ function handleApiError(res, error) {
 
 /**
  * Authenticated REST API (`/api/v1/*`) used by the standalone stdio MCP CLI, GitHub Actions workflows,
- * and external integrations. Accepts Status Board API keys (`uk...`), Bearer session tokens, and OAuth 2.1 tokens.
+ * and external integrations. Accepts Statusboard API keys (`uk...`), Bearer session tokens, and OAuth 2.1 tokens.
  * @returns {express.Router} Express router
  */
 function createV1ApiRouter() {
@@ -34,7 +34,7 @@ function createV1ApiRouter() {
     });
 
     router.get("/api/v1/health", (req, res) => {
-        res.json({ ok: true, service: "status-board-v1-api", timestamp: new Date().toISOString() });
+        res.json({ ok: true, service: "statusboard-v1-api", timestamp: new Date().toISOString() });
     });
 
     router.get("/api/v1/overview", requireMcpAuth({ requiredScope: "mcp:read" }), async (req, res) => {

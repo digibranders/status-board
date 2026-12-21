@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Design tokens for the custom Status Board UI.
+ * Design tokens for the custom Statusboard UI.
  * Dark is the primary/default theme; `body.light` overrides for light mode.
  * `body.dark` / `body.light` classes are toggled by src/mixins/theme.js.
  */

@@ -35,7 +35,7 @@ class Feishu extends NotificationProvider {
                         header: {
                             title: {
                                 tag: "plain_text",
-                                content: "StatusBoard Alert: [Down] " + monitorJSON["name"],
+                                content: "Statusboard Alert: [Down] " + monitorJSON["name"],
                             },
                             template: "red",
                         },
@@ -65,7 +65,7 @@ class Feishu extends NotificationProvider {
                         header: {
                             title: {
                                 tag: "plain_text",
-                                content: "StatusBoard Alert: [UP] " + monitorJSON["name"],
+                                content: "Statusboard Alert: [UP] " + monitorJSON["name"],
                             },
                             template: "green",
                         },

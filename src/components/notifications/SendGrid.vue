@@ -50,7 +50,7 @@ export default {
     inject: [ "notificationForm" ],
     mounted() {
         if (typeof this.notificationForm.notification.sendgridSubject === "undefined") {
-            this.notificationForm.notification.sendgridSubject = "Notification from Your Status Board";
+            this.notificationForm.notification.sendgridSubject = "Notification from Your Statusboard";
         }
     },
 };

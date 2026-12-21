@@ -21,7 +21,7 @@ const password = "Board-Test-8f4Q2xR9p";
 function release(tag, assets, extra = {}) {
     return {
         tag_name: tag,
-        html_url: `https://github.com/digibranders/status-board/releases/tag/${tag}`,
+        html_url: `https://github.com/digibranders/statusboard/releases/tag/${tag}`,
         body: `Changes in ${tag}`,
         draft: false,
         prerelease: false,
@@ -36,8 +36,8 @@ function release(tag, assets, extra = {}) {
  */
 function appAssets(version) {
     return [
-        { name: `status-board-${version}.apk`, browser_download_url: `https://example.test/${version}/app.apk` },
-        { name: `status-board-${version}.apk.sha256`, browser_download_url: `https://example.test/${version}/app.sha256` },
+        { name: `statusboard-${version}.apk`, browser_download_url: `https://example.test/${version}/app.apk` },
+        { name: `statusboard-${version}.apk.sha256`, browser_download_url: `https://example.test/${version}/app.sha256` },
     ];
 }
 
@@ -71,7 +71,7 @@ describe("pickLatestAppRelease", () => {
             version: "1.10.0",
             apkUrl: "https://example.test/1.10.0/app.apk",
             sha256Url: "https://example.test/1.10.0/app.sha256",
-            releaseUrl: "https://github.com/digibranders/status-board/releases/tag/app-v1.10.0",
+            releaseUrl: "https://github.com/digibranders/statusboard/releases/tag/app-v1.10.0",
             notes: "Faster alerts",
         });
     });
@@ -277,7 +277,7 @@ describe("GET /api/mobile/app-update", () => {
         const username = "updater";
         try {
             await auth().api.createUser({
-                body: { name: username, email: `${username}@noreply.status-board.internal`, password, role: "admin", data: { username } },
+                body: { name: username, email: `${username}@noreply.statusboard.internal`, password, role: "admin", data: { username } },
             });
         } finally {
             globalThis.fetch = realFetch;

@@ -34,7 +34,7 @@ class Ntfy extends NotificationProvider {
             // If heartbeatJSON is null, assume non monitoring notification (Certificate warning) or testing.
             if (heartbeatJSON == null) {
                 // Default values for test notification
-                let title = (monitorJSON?.name || notification.ntfytopic) + " [Status-Board]";
+                let title = (monitorJSON?.name || notification.ntfytopic) + " [Statusboard]";
                 let message = msg;
 
                 // Apply custom templates from notification settings if enabled
@@ -88,7 +88,7 @@ class Ntfy extends NotificationProvider {
             }
 
             // Default values
-            let title = monitorJSON.name + " " + status + " [Status-Board]";
+            let title = monitorJSON.name + " " + status + " [Statusboard]";
             let message = heartbeatJSON.msg;
 
             // Apply custom templates from notification settings if enabled

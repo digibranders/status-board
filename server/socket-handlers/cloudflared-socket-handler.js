@@ -1,9 +1,9 @@
 const { checkLogin, setSetting, setting } = require("../util-server");
 const { CloudflaredTunnel } = require("node-cloudflared-tunnel");
-const { StatusBoardServer } = require("../status-board-server");
+const { StatusboardServer } = require("../statusboard-server");
 const { log } = require("../../src/util");
 const { doubleCheckPassword } = require("../better-auth");
-const io = StatusBoardServer.getInstance().io;
+const io = StatusboardServer.getInstance().io;
 
 const prefix = "cloudflared_";
 const cloudflared = new CloudflaredTunnel();

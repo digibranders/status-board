@@ -1,0 +1,87 @@
+name: Statusboard Auto-Fix (Claude Code)
+
+on:
+  repository_dispatch:
+    types: [statusboard-alert]
+  workflow_dispatch:
+    inputs:
+      issue_id:
+        description: "Statusboard Error Issue ID (optional)"
+        required: false
+        type: string
+      monitor_id:
+        description: "Statusboard Monitor ID (optional)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  autofix:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.client_payload.kind != 'test' &&
+       (github.event.client_payload.preferredAgent == 'auto' ||
+        github.event.client_payload.preferredAgent == 'claude'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies (if package.json exists)
+        run: |
+          if [ -f package-lock.json ]; then npm ci; elif [ -f package.json ]; then npm install; fi
+
+      - name: Write temporary MCP config for Statusboard
+        env:
+          STATUSBOARD_URL: ${{ vars.STATUSBOARD_URL || github.event.client_payload.statusboardUrl }}
+          STATUSBOARD_API_KEY: ${{ secrets.STATUSBOARD_API_KEY }}
+        run: |
+          cat > /tmp/statusboard-mcp.json <<EOF
+          {
+            "mcpServers": {
+              "statusboard": {
+                "type": "http",
+                "url": "${STATUSBOARD_URL%/}/mcp",
+                "headers": {
+                  "Authorization": "Bearer ${STATUSBOARD_API_KEY}"
+                }
+              }
+            }
+          }
+          EOF
+
+      - name: Run Claude Code Auto-Fix & Raise PR
+        uses: anthropics/claude-code-action@v1
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: "--model sonnet --effort medium --mcp-config /tmp/statusboard-mcp.json --max-turns 25"
+          prompt: |
+            You received an automated production alert from Statusboard.
+
+            Alert summary:
+            - Event: ${{ github.event_name }}
+            - Kind: ${{ github.event.client_payload.kind || 'manual' }}
+            - Title: ${{ github.event.client_payload.title || 'Manual Statusboard triage' }}
+            - Issue ID: ${{ github.event.client_payload.error.issueId || inputs.issue_id || 'none' }}
+            - Monitor ID: ${{ github.event.client_payload.monitor.id || inputs.monitor_id || 'none' }}
+            - Extra instructions: ${{ github.event.client_payload.instructions || 'None' }}
+
+            Steps:
+            1. Use the `statusboard` MCP tools (`get_error_issue_details`, `get_monitor_details`, or `get_active_alerts_triage_bundle`) to retrieve the full stack trace, culprit, release, breadcrumbs, and recent heartbeats.
+            2. Locate the root cause in this repository. If the alert cannot be fixed reliably in code (e.g., an external DNS/network outage with no code defect), explain why without making bogus edits.
+            3. If a code or config fix applies, create a branch `autofix/statusboard-${{ github.event.client_payload.error.issueId || github.event.client_payload.monitor.id || github.run_id }}`, implement a minimal, well-tested fix, and run the project's test suite and linter.
+            4. Commit, push, and open a Pull Request using `gh pr create` with root-cause analysis and verification output.
+            5. If an Issue ID was provided, call `add_error_note` on Statusboard with the PR URL and fix summary.

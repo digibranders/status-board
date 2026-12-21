@@ -1,0 +1,15 @@
+{
+  "name": "statusboard",
+  "version": "1.0.0",
+  "description": "Connect Codex to Statusboard uptime monitors, outage incidents, and error tracking stack traces to diagnose and fix production issues.",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Statusboard",
+    "shortDescription": "Live uptime monitoring, error stack-trace triage, and auto-fix PR workflows.",
+    "longDescription": "Fetch live monitor heartbeats, TLS expiry, outage incidents, and Sentry-compatible error stack traces directly from Statusboard via MCP, resolve issues, post notes, and trigger cloud PR workflows.",
+    "category": "Monitoring",
+    "capabilities": ["Read", "Write"],
+    "logo": "./assets/logo.svg"
+  }
+}

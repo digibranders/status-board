@@ -1,6 +1,6 @@
 # Error Tracking Implementation Plan
 
-**Goal:** Sentry-compatible error tracking inside Status Board, so apps keep the Sentry SDKs and change only the DSN.
+**Goal:** Sentry-compatible error tracking inside Statusboard, so apps keep the Sentry SDKs and change only the DSN.
 
 **Architecture:** An ingest router accepts Sentry envelopes, a serial queue symbolicates, groups and stores them in the main database, and alerts go through existing notification channels. A second router implements the endpoints `sentry-cli` calls to upload source maps. The web UI talks over Socket.IO like the rest of the app.
 

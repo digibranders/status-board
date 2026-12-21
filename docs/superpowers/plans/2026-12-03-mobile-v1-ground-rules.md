@@ -13,7 +13,7 @@ Design sources: `docs/mobile-app-ui-design.md` (section 3 and 4), `docs/mobile-a
 
 ## Repository and machine rules
 
-- Repository root: `/Users/a12345/Desktop/AI/Uptime-Monitoring-Project/uptime-kuma-source`. App: `mobile/`. Server: `server/`. Web app: `src/`.
+- Repository root: `/Users/a12345/Desktop/AI/Uptime-Monitoring-Project/statusboard`. App: `mobile/`. Server: `server/`. Web app: `src/`.
 - **Do not commit, push, stash, reset or switch branches.** Leave every change uncommitted.
 - **Do not edit** (another session prepares the device build): `mobile/app.config.ts`, `mobile/google-services.json`, `mobile/android/`, `mobile/ios/`, the dependency lists in `mobile/package.json`, `server/mobile/push-sender.js`, `server/mobile/apns.js`, `server/mobile/alarm-engine.js`. If a task seems to need one of them, stop and say so.
 - Install nothing. No new dependency. Libraries named in the older docs are not installed and stay out: no react-hook-form, no zod, no `expo-clipboard`, no bottom-sheet library. Follow the plain `useState` form pattern of `mobile/src/app/monitor/new.tsx`, use `Share.share` from `react-native` for links, use modal routes and `Alert.alert` for confirmations.

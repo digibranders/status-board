@@ -15,7 +15,7 @@
                 v-model="notificationForm.notification.notiferyTitle"
                 type="text"
                 :label="$t('Title')"
-                placeholder="Status Board Alert"
+                placeholder="Statusboard Alert"
             />
         </div>
 

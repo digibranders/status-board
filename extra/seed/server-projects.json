@@ -243,9 +243,9 @@
                     ]
                 },
                 {
-                    "name": "Status Board",
+                    "name": "Statusboard",
                     "rules": [
-                        { "type": "compose", "pattern": "status-board" }
+                        { "type": "compose", "pattern": "statusboard" }
                     ],
                     "apps": []
                 },

@@ -72,7 +72,7 @@ export async function createBetterAuthRouter() {
             try {
                 if (!(await needSetup())) {
                     throw new Error(
-                        "Status Board has been initialized. If you want to run setup again, please delete the database."
+                        "Statusboard has been initialized. If you want to run setup again, please delete the database."
                     );
                 }
                 processingSetup = true;
@@ -82,7 +82,7 @@ export async function createBetterAuthRouter() {
                 const user = await auth().api.createUser({
                     body: {
                         name: username,
-                        email: `${username}@noreply.status-board.internal`,
+                        email: `${username}@noreply.statusboard.internal`,
                         password,
                         role: "admin",
                         data: {

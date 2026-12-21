@@ -42,10 +42,10 @@ describe("error project GitHub repository", () => {
     });
 
     test("create stores and returns the repository", async () => {
-        const created = await projects.createProject("alice", { name: "Shop", githubRepo: "Digibranders/Status-Board" });
-        assert.strictEqual(created.githubRepo, "Digibranders/Status-Board");
+        const created = await projects.createProject("alice", { name: "Shop", githubRepo: "Digibranders/Statusboard" });
+        assert.strictEqual(created.githubRepo, "Digibranders/Statusboard");
         const listed = await projects.getProject("alice", created.id);
-        assert.strictEqual(listed.githubRepo, "Digibranders/Status-Board");
+        assert.strictEqual(listed.githubRepo, "Digibranders/Statusboard");
     });
 
     test("a pasted URL is stored as owner/repo", async () => {

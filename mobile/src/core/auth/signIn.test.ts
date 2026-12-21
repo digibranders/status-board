@@ -55,7 +55,7 @@ describe("signIn()", () => {
         const fetchImpl = async () => reply(200, { token: "x" });
 
         await expect(signIn({ serverUrl: server, username: "a", password: "b" }, fetchImpl as never)).rejects.toThrow(
-            "This server does not support the mobile app yet. Update Status Board."
+            "This server does not support the mobile app yet. Update Statusboard."
         );
     });
 

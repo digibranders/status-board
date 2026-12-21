@@ -104,7 +104,7 @@ export default function SetupScreen() {
     const platform = platformOf(project.platform);
     const setup = setupFor(platform.id, links);
     const prompt = agentPrompt(platform.id, links);
-    const uploadSettings = [`SENTRY_URL=${links.baseUrl}`, "SENTRY_ORG=status-board", `SENTRY_PROJECT=${links.slug}`, "SENTRY_AUTH_TOKEN=<upload token>"].join("\n");
+    const uploadSettings = [`SENTRY_URL=${links.baseUrl}`, "SENTRY_ORG=statusboard", `SENTRY_PROJECT=${links.slug}`, "SENTRY_AUTH_TOKEN=<upload token>"].join("\n");
 
     function sharePrompt() {
         void Share.share({ message: prompt }).catch(() => undefined);

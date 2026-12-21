@@ -26,7 +26,7 @@
 - Fix A6 | ffa5c26 | `test/backend-test/test-servers-crud.js` and `test-servers-monitors.js` and eslint passed
 - Fix A7 | b16e35b | `test/backend-test/test-servers-install.js` and `test-servers-ingest.js` and eslint passed
 - Fix A8 | 06b5c3b | `test/backend-test/test-servers-install.js` and eslint passed
-- Fix A9 | 8c9424f | added `docs/status-board-agent.md`
+- Fix A9 | 8c9424f | added `docs/statusboard-agent.md`
 - Task 27 (backend) | e5b148d | `test/backend-test/test-servers-icon.js` and eslint passed
 - Task 28 | f106d52 | `test/backend-test/test-servers-shares.js`, `test-servers-metrics.js` and eslint passed
 - Review fix (failed-auth order + proxy IP) | bbdc9fc | `test/backend-test/test-servers-ingest.js` and eslint passed

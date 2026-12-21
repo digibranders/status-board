@@ -10,7 +10,7 @@ const servers = require("../../server/servers/servers");
 const projects = require("../../server/servers/projects");
 const { ServerAgentMonitorType } = require("../../server/monitor-types/server-agent");
 const { ServerProjectMonitorType } = require("../../server/monitor-types/server-project");
-const { StatusBoardServer } = require("../../server/status-board-server");
+const { StatusboardServer } = require("../../server/statusboard-server");
 
 const testDb = new TestDB("./data/test-servers-monitors");
 
@@ -41,9 +41,9 @@ describe("server and project monitors", () => {
     });
 
     test("registers server-agent and server-project in monitorTypeList", () => {
-        StatusBoardServer.getInstance();
-        assert.ok(StatusBoardServer.monitorTypeList["server-agent"]);
-        assert.ok(StatusBoardServer.monitorTypeList["server-project"]);
+        StatusboardServer.getInstance();
+        assert.ok(StatusboardServer.monitorTypeList["server-agent"]);
+        assert.ok(StatusboardServer.monitorTypeList["server-project"]);
     });
 
     test("server-agent is UP right after a report and DOWN after 120 seconds of silence", async () => {

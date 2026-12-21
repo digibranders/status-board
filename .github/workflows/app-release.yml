@@ -24,7 +24,7 @@ concurrency:
 jobs:
   release:
     # Only run from the original repository, not from forks
-    if: github.repository == 'digibranders/status-board'
+    if: github.repository == 'digibranders/statusboard'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
@@ -172,11 +172,11 @@ jobs:
       - name: Download the APK
         if: env.RELEASE == 'true'
         run: |
-          curl -fL --retry 3 -o "status-board-${TAG}.apk" "${APK_URL}"
-          sha256sum "status-board-${TAG}.apk" > "status-board-${TAG}.apk.sha256"
+          curl -fL --retry 3 -o "statusboard-${TAG}.apk" "${APK_URL}"
+          sha256sum "statusboard-${TAG}.apk" > "statusboard-${TAG}.apk.sha256"
           # Same file under a fixed name, so the latest link on the status page never changes
-          cp "status-board-${TAG}.apk" status-board.apk
-          ls -l "status-board-${TAG}.apk"
+          cp "statusboard-${TAG}.apk" statusboard.apk
+          ls -l "statusboard-${TAG}.apk"
 
       - name: Commit bumped version to main
         if: env.RELEASE == 'true' && env.BUMPED == 'true' && github.ref == 'refs/heads/main'
@@ -200,10 +200,10 @@ jobs:
             TARGET_ARGS=(--target "${TARGET_SHA:-${GITHUB_SHA}}")
           fi
           gh release create "${TAG}" \
-            "status-board-${TAG}.apk" \
-            status-board.apk \
-            "status-board-${TAG}.apk.sha256" \
+            "statusboard-${TAG}.apk" \
+            statusboard.apk \
+            "statusboard-${TAG}.apk.sha256" \
             --repo "${GITHUB_REPOSITORY}" \
-            --title "Status Board app ${VERSION}" \
+            --title "Statusboard app ${VERSION}" \
             --notes "Android app ${VERSION}, built on EAS with the production profile. Details: ${BUILD_URL}" \
             "${TARGET_ARGS[@]}"

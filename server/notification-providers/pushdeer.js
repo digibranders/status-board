@@ -18,11 +18,11 @@ class PushDeer extends NotificationProvider {
 
         let title;
         if (valid && heartbeatJSON.status === UP) {
-            title = "## Status Board: " + monitorJSON.name + " up";
+            title = "## Statusboard: " + monitorJSON.name + " up";
         } else if (valid && heartbeatJSON.status === DOWN) {
-            title = "## Status Board: " + monitorJSON.name + " down";
+            title = "## Statusboard: " + monitorJSON.name + " down";
         } else {
-            title = "## Status Board Message";
+            title = "## Statusboard Message";
         }
 
         let data = {

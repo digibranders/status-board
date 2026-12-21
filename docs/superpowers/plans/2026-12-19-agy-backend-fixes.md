@@ -26,9 +26,9 @@ A7. Install script token handling (server/routers/server-agent-router.js).
  - Keep GET /agent/install.sh?token=... working (the UI uses it) but send `Cache-Control: no-store` and `Referrer-Policy: no-referrer`, and add one line to the install output telling the user the token appears in access logs and can be rotated in the UI.
  - Rate limit unauthenticated ingest attempts: at most 60 failed token lookups per minute per client IP (use req.ip), then 429 with Retry-After. Test it with the injected clock.
 
-A8. Docker socket option (install script). The unit runs as status-board-agent with no docker group. When SB_DOCKER_SOCKET is set at install time, look up the group that owns that socket (`stat -c %G`) and add `SupplementaryGroups=<group>` to the unit, and print a clear note that this grants the agent read access to the Docker API. Do not change the default (no socket). Extend test-servers-install.js to assert the unit text with and without the variable.
+A8. Docker socket option (install script). The unit runs as statusboard-agent with no docker group. When SB_DOCKER_SOCKET is set at install time, look up the group that owns that socket (`stat -c %G`) and add `SupplementaryGroups=<group>` to the unit, and print a clear note that this grants the agent read access to the Docker API. Do not change the default (no socket). Extend test-servers-install.js to assert the unit text with and without the variable.
 
-A9. Document in docs/superpowers/plans/servers-ui-contract-notes.md or a new docs/status-board-agent.md section that nginx needs `client_max_body_size 3m;` on the /api/agent/ location (default 1m can reject a large replay batch).
+A9. Document in docs/superpowers/plans/servers-ui-contract-notes.md or a new docs/statusboard-agent.md section that nginx needs `client_max_body_size 3m;` on the /api/agent/ location (default 1m can reject a large replay batch).
 
 Part B: Task 27 backend half. The spec is on the local branch docs-project-icons. Bring it in with `git checkout docs-project-icons -- docs/superpowers/plans/2026-12-19-server-project-icons.md` and implement only its "Backend half" section exactly as written (migration, server/servers/icon.js, validateIconUrl, iconConfig, projects.js and metrics.js changes, reply fields, contract notes update, test-servers-icon.js with every listed case). Do not touch anything under src/.
 

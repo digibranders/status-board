@@ -73,10 +73,10 @@ export default {
     inject: [ "notificationForm" ],
     mounted() {
         if (typeof this.notificationForm.notification.brevoSubject === "undefined") {
-            this.notificationForm.notification.brevoSubject = "Notification from Your Status Board";
+            this.notificationForm.notification.brevoSubject = "Notification from Your Statusboard";
         }
         if (typeof this.notificationForm.notification.brevoFromName === "undefined") {
-            this.notificationForm.notification.brevoFromName = "Status Board";
+            this.notificationForm.notification.brevoFromName = "Statusboard";
         }
     },
 };

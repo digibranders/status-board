@@ -1,7 +1,7 @@
 module.exports = {
     apps: [
         {
-            name: "status-board",
+            name: "statusboard",
             script: "./server/server.js",
         },
     ],

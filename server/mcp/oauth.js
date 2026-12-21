@@ -10,7 +10,7 @@ const {
     getRequestOrigin,
     normalizeResourceUrl,
     ensureOAuthTables,
-    verifyStatusBoardApiKey,
+    verifyStatusboardApiKey,
 } = require("./auth");
 
 const CODE_TTL_MINUTES = 10;
@@ -110,7 +110,7 @@ function renderAuthorizePage({
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Authorize ${esc(clientName)} — Status Board MCP</title>
+<title>Authorize ${esc(clientName)} — Statusboard MCP</title>
 <style>
   :root { color-scheme: light dark; --bg: #0b1020; --card: #121a2f; --text: #eef2ff; --muted: #9aa7c7; --border: #253252; --accent: #10b981; --accent-text: #042f2e; --danger: #ef4444; }
   @media (prefers-color-scheme: light) { :root { --bg: #f4f6fb; --card: #ffffff; --text: #111827; --muted: #4b5563; --border: #d1d5db; --accent: #059669; --accent-text: #ffffff; --danger: #dc2626; } }
@@ -132,9 +132,9 @@ function renderAuthorizePage({
 </head>
 <body>
   <main class="card">
-    <span class="badge">Status Board MCP • OAuth 2.1</span>
+    <span class="badge">Statusboard MCP • OAuth 2.1</span>
     <h1>Authorize ${esc(clientName)}</h1>
-    <p><strong>${esc(clientName)}</strong> wants access to your Status Board monitors, incidents, and error tracking projects.</p>
+    <p><strong>${esc(clientName)}</strong> wants access to your Statusboard monitors, incidents, and error tracking projects.</p>
     ${errorMsg ? `<div class="err">${esc(errorMsg)}</div>` : ""}
     <div class="scopes">
       <strong>Requested permissions:</strong>
@@ -156,7 +156,7 @@ function renderAuthorizePage({
               ? `<p>Signed in as <strong>${esc(signedInUser)}</strong>.</p>`
               : `<label for="username">Username (or leave blank if using API key)</label>
                  <input id="username" name="username" type="text" autocomplete="username">
-                 <label for="password">Password or Status Board API Key</label>
+                 <label for="password">Password or Statusboard API Key</label>
                  <input id="password" name="password" type="password" autocomplete="current-password" required>`
       }
       <div class="actions">
@@ -386,7 +386,7 @@ function createMcpOAuthRouter() {
                     }
                 }
                 if (!userId && typeof password === "string" && password.startsWith("uk")) {
-                    const keyCtx = await verifyStatusBoardApiKey(password.trim());
+                    const keyCtx = await verifyStatusboardApiKey(password.trim());
                     if (keyCtx) {
                         userId = keyCtx.userId;
                     }
@@ -414,7 +414,7 @@ function createMcpOAuthRouter() {
                         codeChallengeMethod: String(codeChallengeMethod),
                         resource: normalizeResourceUrl(String(resource || "")),
                         signedInUser: null,
-                        errorMsg: "Invalid credentials. Enter your Status Board username/password or a valid Status Board API key.",
+                        errorMsg: "Invalid credentials. Enter your Statusboard username/password or a valid Statusboard API key.",
                     })
                 );
                 return;

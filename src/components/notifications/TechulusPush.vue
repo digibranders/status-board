@@ -79,10 +79,10 @@ export default {
     inject: [ "notificationForm" ],
     mounted() {
         if (typeof this.notificationForm.notification.pushTitle === "undefined") {
-            this.notificationForm.notification.pushTitle = "Status Board";
+            this.notificationForm.notification.pushTitle = "Statusboard";
         }
         if (typeof this.notificationForm.notification.pushChannel === "undefined") {
-            this.notificationForm.notification.pushChannel = "status-board";
+            this.notificationForm.notification.pushChannel = "statusboard";
         }
         if (typeof this.notificationForm.notification.pushSound === "undefined") {
             this.notificationForm.notification.pushSound = "default";

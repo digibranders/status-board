@@ -1,4 +1,4 @@
-# Status Board UI redesign — component reference
+# Statusboard UI redesign — component reference
 
 This is the reference for converting remaining Vue files from Bootstrap 5 to
 the new custom design system. Read this fully before editing any file.

@@ -22,7 +22,7 @@ class Alerta extends NotificationProvider {
                 environment: notification.alertaEnvironment,
                 severity: "critical",
                 correlate: [],
-                service: ["StatusBoard"],
+                service: ["Statusboard"],
                 value: "Timeout",
                 tags: ["statusboard"],
                 attributes: {},

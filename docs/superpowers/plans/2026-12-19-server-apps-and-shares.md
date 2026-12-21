@@ -103,7 +103,7 @@ Verified by a read-only survey of both servers on 2026-12-19 (systemd units with
 | Social auto | Dashboard `social-dashboard.service`, Jobs `social-jobs.service`, Publisher `social-publisher.service`, Review `social-review.service` | social.digibranders.com |
 | GSC MCP | none (`gsc-mcp.service`) | gsc.digibranders.com |
 | CleanStart portal | Portal `container cleanstart-portal-*`, Postgres `container cleanstart-postgres-*` (compose project `cleanstart`) | partners.cleanstart.com |
-| Status Board | none (compose project `status-board`) | statusboard.fynix.digital |
+| Statusboard | none (compose project `statusboard`) | statusboard.fynix.digital |
 | Shared databases | Postgres 16 `postgresql@16-main.service`, Postgres 18 `postgresql@18-main.service`, Redis `redis-server.service` | none |
 | System | nginx, ssh, auditd, monarx-agent, containerd, docker | none |
 

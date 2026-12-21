@@ -1,4 +1,4 @@
-# Status Board mobile app: backend review and architecture
+# Statusboard mobile app: backend review and architecture
 
 Reviewed on 2026-12-03 against the `development` branch. File references are to this repo. Claims about iOS and Android rules were checked against current vendor documentation and are marked where they could not be confirmed.
 
@@ -19,7 +19,7 @@ Reviewed on 2026-12-03 against the `development` branch. File references are to 
 | API shape | Management is Socket.IO only. REST exists for `/api/push/:token`, badges, status pages and better-auth. | `server/server.js`, `server/routers/` |
 | Login | better-auth username and password, optional TOTP. `POST /api/auth/sign-in/username`, then `/api/auth/two-factor/verify-totp`. The session lives in an httpOnly cookie. | `server/better-auth.ts`, `src/auth-client.ts` |
 | Socket auth | The handshake reads only `socket.request.headers.cookie`. A client with no cookie gets `loginRequired`. | `server/server.js:389` |
-| Websocket origin check | Websocket connections with no `Origin` header are allowed. Native clients send none, so no change is needed here. | `server/status-board-server.js:160` |
+| Websocket origin check | Websocket connections with no `Origin` header are allowed. Native clients send none, so no change is needed here. | `server/statusboard-server.js:160` |
 | Login rate limit | 10 requests per 60 seconds in better-auth. Fine for a person, relevant for automated tests. | `server/better-auth.ts` |
 | Realtime events | `monitorList`, `updateMonitorIntoList`, `heartbeat`, `heartbeatList`, `importantHeartbeatList`, `uptime`, `avgPing`, `maintenanceList`, `notificationList`, `statusPageList`, `info`. All sent to a per-user room. | `server/client.js`, `server/model/monitor.js` |
 | Alert trigger | Only on state change (up to down, down to up, pending to down, maintenance to down). A repeat is sent every N down beats if `resendInterval` is set. Maintenance suppresses alerts. | `server/model/monitor.js:963` to `1006` |
@@ -131,7 +131,7 @@ flowchart TB
   PUSH --> ALARM
   PUSH --> STORE
   READY --> PUSH
-  API <-->|"Socket.IO plus bearer token"| SB["Status Board server"]
+  API <-->|"Socket.IO plus bearer token"| SB["Statusboard server"]
   SB -->|"FCM HTTP v1"| FCM["FCM"] --> APNS["APNs"]
   FCM --> PUSH
   APNS --> PUSH

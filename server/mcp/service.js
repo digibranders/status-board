@@ -5,7 +5,7 @@ const Monitor = require("../model/monitor");
 const StatusPage = require("../model/status_page");
 const { Settings } = require("../settings");
 const { UptimeCalculator } = require("../uptime-calculator");
-const { StatusBoardServer } = require("../status-board-server");
+const { StatusboardServer } = require("../statusboard-server");
 const { getIncidentFeed } = require("../mobile/incidents");
 const { acknowledge, snooze } = require("../mobile/ack");
 const errorProjects = require("../errors/projects");
@@ -21,7 +21,7 @@ const STATUS_LABELS = {
 };
 
 /**
- * Convert numeric Status Board status code to human-readable status string.
+ * Convert numeric Statusboard status code to human-readable status string.
  * @param {number|null|undefined} status Numeric status
  * @returns {"up"|"down"|"pending"|"maintenance"|"unknown"} Status string
  */
@@ -254,7 +254,7 @@ async function pauseMonitor(userId, monitorId) {
     const monitor = await requireOwnedMonitor(userId, monitorId);
     await R.exec("UPDATE monitor SET active = 0 WHERE id = ? AND user_id = ? ", [monitor.id, userId]);
 
-    const sb = StatusBoardServer.getInstance();
+    const sb = StatusboardServer.getInstance();
     if (sb?.monitorList && monitor.id in sb.monitorList) {
         await sb.monitorList[monitor.id].stop();
         sb.monitorList[monitor.id].active = 0;
@@ -266,7 +266,7 @@ async function pauseMonitor(userId, monitorId) {
 }
 
 /**
- * Resume a monitor (DB + start loop if StatusBoardServer is active).
+ * Resume a monitor (DB + start loop if StatusboardServer is active).
  * @param {string} userId Owner user ID
  * @param {number} monitorId Monitor ID
  * @returns {Promise<{id: number, name: string, active: boolean}>} Result
@@ -276,7 +276,7 @@ async function resumeMonitor(userId, monitorId) {
     await R.exec("UPDATE monitor SET active = 1 WHERE id = ? AND user_id = ? ", [monitor.id, userId]);
     const refreshed = await R.findOne("monitor", " id = ? ", [monitor.id]);
 
-    const sb = StatusBoardServer.getInstance();
+    const sb = StatusboardServer.getInstance();
     if (sb?.monitorList && sb?.io && refreshed) {
         if (refreshed.id in sb.monitorList) {
             await sb.monitorList[refreshed.id].stop();
@@ -472,7 +472,7 @@ async function postStatusPageIncident(slug, incident) {
 }
 
 /**
- * Build a complete live Status Board overview used by both the MCP overview tool and interactive MCP App UI.
+ * Build a complete live Statusboard overview used by both the MCP overview tool and interactive MCP App UI.
  * @param {string} userId Owner user ID
  * @returns {Promise<object>} Overview snapshot
  */

@@ -1,3 +1,3 @@
-module github.com/digibranders/status-board/agent
+module github.com/digibranders/statusboard/agent
 
 go 1.23

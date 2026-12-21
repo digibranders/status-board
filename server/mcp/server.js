@@ -10,8 +10,8 @@ const UI_ENTRYPOINTS_META = {
     "openai/outputTemplate": DASHBOARD_APP_URI,
     "com.google.antigravity/ui": {
         entrypoints: [
-            { type: "aux_pane", title: "Status Board" },
-            { type: "global", title: "Status Board" },
+            { type: "aux_pane", title: "Statusboard" },
+            { type: "global", title: "Statusboard" },
         ],
     },
 };
@@ -54,20 +54,20 @@ function assertScope(authContext, scope) {
 }
 
 /**
- * Create a scoped `McpServer` bound to an authenticated Status Board user.
+ * Create a scoped `McpServer` bound to an authenticated Statusboard user.
  * @param {{userId: string, scopes?: string[], method?: string}} authContext Authenticated user context
  * @returns {McpServer} Configured MCP Server instance
  * @throws {Error} When `authContext.userId` is missing
  */
-function createStatusBoardMcpServer(authContext) {
+function createStatusboardMcpServer(authContext) {
     if (!authContext?.userId) {
-        throw new Error("Authenticated userId is required to create Status Board MCP server");
+        throw new Error("Authenticated userId is required to create Statusboard MCP server");
     }
     const userId = String(authContext.userId);
 
     const server = new McpServer(
         {
-            name: "status-board",
+            name: "statusboard",
             version: packageJson.version || "3.0.0",
         },
         {
@@ -83,10 +83,10 @@ function createStatusBoardMcpServer(authContext) {
     // MCP App UI + JSON Resources
     // -------------------------------------------------------------------------
     server.registerResource(
-        "status-board-dashboard-ui",
+        "statusboard-dashboard-ui",
         DASHBOARD_APP_URI,
         {
-            title: "Status Board Interactive Dashboard",
+            title: "Statusboard Interactive Dashboard",
             description: "Interactive live monitor, outage, and error triage MCP App UI.",
             mimeType: "text/html;profile=mcp-app",
             _meta: {
@@ -107,10 +107,10 @@ function createStatusBoardMcpServer(authContext) {
     );
 
     server.registerResource(
-        "status-board-overview",
+        "statusboard-overview",
         "statusboard://overview",
         {
-            title: "Status Board Overview",
+            title: "Statusboard Overview",
             description: "Live JSON snapshot of all monitors, open incidents, and unresolved errors.",
             mimeType: "application/json",
         },
@@ -130,10 +130,10 @@ function createStatusBoardMcpServer(authContext) {
     );
 
     server.registerResource(
-        "status-board-active-alerts",
+        "statusboard-active-alerts",
         "statusboard://alerts/active",
         {
-            title: "Active Status Board Alerts",
+            title: "Active Statusboard Alerts",
             description: "All currently failing monitors, open outages, and unresolved errors with stack traces.",
             mimeType: "application/json",
         },
@@ -158,9 +158,9 @@ function createStatusBoardMcpServer(authContext) {
     server.registerTool(
         "get_status_overview",
         {
-            title: "Status Board Overview",
+            title: "Statusboard Overview",
             description:
-                "Fetch a complete live overview of Status Board monitors, open outages, error tracking projects, unresolved errors, and status pages. Renders an interactive live console in MCP App hosts.",
+                "Fetch a complete live overview of Statusboard monitors, open outages, error tracking projects, unresolved errors, and status pages. Renders an interactive live console in MCP App hosts.",
             inputSchema: {},
             annotations: { readOnlyHint: true },
             _meta: UI_ENTRYPOINTS_META,
@@ -170,7 +170,7 @@ function createStatusBoardMcpServer(authContext) {
             const overview = await service.getStatusOverview(userId);
             const c = overview.counts;
             return okToolResult(
-                `Status Board health: ${overview.overallHealth.toUpperCase()} (${c.up}/${c.totalMonitors} up, ${c.down} down, ${c.openIncidents} open outages, ${c.unresolvedErrors} unresolved errors).`,
+                `Statusboard health: ${overview.overallHealth.toUpperCase()} (${c.up}/${c.totalMonitors} up, ${c.down} down, ${c.openIncidents} open outages, ${c.unresolvedErrors} unresolved errors).`,
                 overview
             );
         }
@@ -383,7 +383,7 @@ function createStatusBoardMcpServer(authContext) {
         {
             title: "Report Auto-Fix Result",
             description:
-                "Call this once, when you have opened a pull request for an error issue or decided it needs no code fix. Status Board records the result and tells the owner. Only one report is accepted per auto-fix.",
+                "Call this once, when you have opened a pull request for an error issue or decided it needs no code fix. Statusboard records the result and tells the owner. Only one report is accepted per auto-fix.",
             inputSchema: {
                 issueId: z.number().int().positive(),
                 outcome: z.enum(["pr_opened", "no_fix"]),
@@ -467,7 +467,7 @@ function createStatusBoardMcpServer(authContext) {
         "create_status_page_incident",
         {
             title: "Post Status Page Incident",
-            description: "Publish and pin an incident notice on a Status Board status page.",
+            description: "Publish and pin an incident notice on a Statusboard status page.",
             inputSchema: {
                 slug: z.string().min(1),
                 title: z.string().min(1).max(200),
@@ -512,9 +512,9 @@ function createStatusBoardMcpServer(authContext) {
         "diagnose_and_fix_error",
         {
             title: "Diagnose & Fix Error Issue",
-            description: "Fetch an error's stack trace from Status Board, fix the root cause in the repo, and record the fix.",
+            description: "Fetch an error's stack trace from Statusboard, fix the root cause in the repo, and record the fix.",
             argsSchema: {
-                issueId: z.string().describe("Numeric error issue ID from Status Board"),
+                issueId: z.string().describe("Numeric error issue ID from Statusboard"),
             },
         },
         async ({ issueId }) => ({
@@ -528,7 +528,7 @@ function createStatusBoardMcpServer(authContext) {
                             "2. Inspect the stack frames (`formattedStack`), culprit, release, breadcrumbs, and request context.",
                             "3. Locate the corresponding source file(s) in this repository and identify the exact root cause.",
                             "4. Implement a clean, minimal fix along with regression tests, and run the test suite to verify.",
-                            "5. Call `add_error_note` on Status Board with the root cause and fix summary (or PR URL), and mark the issue `resolved` via `update_error_issues` if verified.",
+                            "5. Call `add_error_note` on Statusboard with the root cause and fix summary (or PR URL), and mark the issue `resolved` via `update_error_issues` if verified.",
                         ].join("\n"),
                     },
                 },
@@ -542,7 +542,7 @@ function createStatusBoardMcpServer(authContext) {
             title: "Investigate Monitor Downtime",
             description: "Diagnose why a monitored service is down or degraded using heartbeats, TLS info, and linked errors.",
             argsSchema: {
-                monitorId: z.string().describe("Numeric monitor ID from Status Board"),
+                monitorId: z.string().describe("Numeric monitor ID from Statusboard"),
             },
         },
         async ({ monitorId }) => ({
@@ -567,7 +567,7 @@ function createStatusBoardMcpServer(authContext) {
         "triage_active_alerts",
         {
             title: "Triage Active Alerts",
-            description: "Sweep all currently failing monitors and unresolved errors on Status Board and prioritize fixes.",
+            description: "Sweep all currently failing monitors and unresolved errors on Statusboard and prioritize fixes.",
         },
         async () => ({
             messages: [
@@ -590,5 +590,5 @@ function createStatusBoardMcpServer(authContext) {
 }
 
 module.exports = {
-    createStatusBoardMcpServer,
+    createStatusboardMcpServer,
 };

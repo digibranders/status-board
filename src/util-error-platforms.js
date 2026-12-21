@@ -26,7 +26,7 @@ export function platformOf(id) {
     return PLATFORMS.find((platform) => platform.id === id) ?? PLATFORMS.at(-1);
 }
 
-const OFF = "// Status Board stores errors only";
+const OFF = "// Statusboard stores errors only";
 
 /**
  * Next.js uploads maps from its build plugin. A Vite or plain bundler build needs these two commands.
@@ -69,7 +69,7 @@ function pythonInit(dsn) {
 sentry_sdk.init(
     dsn="${dsn}",
     environment="production",
-    # Status Board stores errors only
+    # Statusboard stores errors only
     traces_sample_rate=0,
     send_default_pii=False,
 )`;
@@ -83,7 +83,7 @@ sentry_sdk.init(
 export function setupFor(id, { dsn, baseUrl, slug }) {
     const browserVerify = `// Run once, for example from a temporary button
 setTimeout(() => {
-    throw new Error("Status Board test error");
+    throw new Error("Statusboard test error");
 });`;
 
     switch (id) {
@@ -121,9 +121,9 @@ export const onRequestError = Sentry.captureRequestError;`,
 const nextConfig = {};
 
 export default withSentryConfig(nextConfig, {
-    // Source maps go to Status Board. Without a token the build still succeeds.
+    // Source maps go to Statusboard. Without a token the build still succeeds.
     sentryUrl: "${baseUrl}",
-    org: "status-board",
+    org: "statusboard",
     project: "${slug}",
     authToken: process.env.SENTRY_AUTH_TOKEN,
     telemetry: false,
@@ -179,7 +179,7 @@ Sentry.init({
             return {
                 install: "npx expo install @sentry/react-native",
                 files: [{ name: "App entry", code: jsInit("@sentry/react-native", dsn) }],
-                verify: `Sentry.captureException(new Error("Status Board test error"));`,
+                verify: `Sentry.captureException(new Error("Statusboard test error"));`,
             };
         case "node":
         case "express":
@@ -203,7 +203,7 @@ Sentry.setupFastifyErrorHandler(app);`,
             return {
                 install: "npm install @sentry/node",
                 files,
-                verify: `Sentry.captureException(new Error("Status Board test error"));
+                verify: `Sentry.captureException(new Error("Statusboard test error"));
 await Sentry.flush(5000);`,
             };
         }
@@ -217,7 +217,7 @@ await Sentry.flush(5000);`,
                         code: pythonInit(dsn),
                     },
                 ],
-                verify: `sentry_sdk.capture_message("Status Board test error", level="error")
+                verify: `sentry_sdk.capture_message("Statusboard test error", level="error")
 sentry_sdk.flush(5)`,
             };
         default:
@@ -243,10 +243,10 @@ export function agentPrompt(id, project) {
         ? `
 ## Source maps
 Make the production build upload source maps, using the code above. It reads these where the app is built, and the
-build must still succeed when they are missing. Do not invent a token and do not write it into the repository. Tell me to create one in Status Board, then to set:
+build must still succeed when they are missing. Do not invent a token and do not write it into the repository. Tell me to create one in Statusboard, then to set:
 \`\`\`
 SENTRY_URL=${project.baseUrl}
-SENTRY_ORG=status-board
+SENTRY_ORG=statusboard
 SENTRY_PROJECT=${project.slug}
 SENTRY_AUTH_TOKEN=<upload token>
 \`\`\`
@@ -254,14 +254,14 @@ SENTRY_AUTH_TOKEN=<upload token>
         : "";
 
     return `Set up error reporting for this ${platform.name} app with the official Sentry SDK. Events go to our own
-server, Status Board, which speaks the Sentry protocol. Nothing may be sent to sentry.io.
+server, Statusboard, which speaks the Sentry protocol. Nothing may be sent to sentry.io.
 
 DSN: ${project.dsn}
 
 ## Rules
 - Read the code first. If Sentry is already set up, change its DSN and remove what is listed below. Do not add a
   second init.
-- Status Board stores errors only. Set the traces sample rate to 0 and remove session replay, profiling, logs and
+- Statusboard stores errors only. Set the traces sample rate to 0 and remove session replay, profiling, logs and
   cron check-ins.
 - Remove any \`tunnelRoute\` option. It only works with sentry.io.
 - Do not run the Sentry wizard. It signs in to sentry.io.

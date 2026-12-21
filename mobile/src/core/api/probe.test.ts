@@ -18,7 +18,7 @@ describe("probeServer()", () => {
         const fetchImpl = async () => ({ ok: false, status: 404, json: async () => ({}) });
 
         await expect(probeServer("https://example.com", fetchImpl as never)).rejects.toThrow(
-            "That address did not answer like a Status Board server."
+            "That address did not answer like a Statusboard server."
         );
     });
 
@@ -26,7 +26,7 @@ describe("probeServer()", () => {
         const fetchImpl = async () => ok({ hello: "world" });
 
         await expect(probeServer("https://example.com", fetchImpl as never)).rejects.toThrow(
-            "That address did not answer like a Status Board server."
+            "That address did not answer like a Statusboard server."
         );
     });
 

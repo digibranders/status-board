@@ -1,0 +1,34 @@
+{
+  "name": "statusboard-mcp",
+  "version": "1.0.0",
+  "description": "Portable Model Context Protocol (MCP) server for Statusboard uptime monitoring, outage incidents, error tracking, and AI auto-fix PR workflows.",
+  "license": "MIT",
+  "type": "commonjs",
+  "bin": {
+    "statusboard-mcp": "./bin/statusboard-mcp.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "README.md"
+  ],
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "statusboard",
+    "statusboard",
+    "monitoring",
+    "error-tracking",
+    "claude",
+    "codex",
+    "chatgpt",
+    "gemini"
+  ],
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.0.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

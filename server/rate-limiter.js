@@ -1,7 +1,7 @@
 const { RateLimiter } = require("limiter");
 const { log } = require("../src/util");
 
-class StatusBoardRateLimiter {
+class StatusboardRateLimiter {
     /**
      * @param {object} config Rate limiter configuration object
      */
@@ -58,14 +58,14 @@ class StatusBoardRateLimiter {
     }
 }
 
-const loginRateLimiter = new StatusBoardRateLimiter({
+const loginRateLimiter = new StatusboardRateLimiter({
     tokensPerInterval: 20,
     interval: "minute",
     fireImmediately: true,
     errorMessage: "Too frequently, try again later.",
 });
 
-const apiRateLimiter = new StatusBoardRateLimiter({
+const apiRateLimiter = new StatusboardRateLimiter({
     tokensPerInterval: 60,
     interval: "minute",
     fireImmediately: true,

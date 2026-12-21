@@ -1,5 +1,5 @@
 <template>
-    <AuthSplitLayout headline="Alerts on your phone." subheadline="Get the Status Board Android app and hear about outages as they happen.">
+    <AuthSplitLayout headline="Alerts on your phone." subheadline="Get the Statusboard Android app and hear about outages as they happen.">
         <div class="ui-app__card">
             <div class="ui-app__header">
                 <h2>Android app</h2>
@@ -16,7 +16,7 @@
             </p>
             <p class="ui-app__notice">An iPhone app is not available yet.</p>
 
-            <router-link class="ui-app__back" to="/dashboard">Back to Status Board</router-link>
+            <router-link class="ui-app__back" to="/dashboard">Back to Statusboard</router-link>
         </div>
     </AuthSplitLayout>
 </template>
@@ -25,13 +25,13 @@
 import AuthSplitLayout from "../components/AuthSplitLayout.vue";
 
 // Fixed name attached to every app release, so this link always points at the newest APK
-const RELEASE_BASE = "https://github.com/digibranders/status-board/releases";
+const RELEASE_BASE = "https://github.com/digibranders/statusboard/releases";
 
 export default {
     components: { AuthSplitLayout },
     data() {
         return {
-            apkUrl: `${RELEASE_BASE}/latest/download/status-board.apk`,
+            apkUrl: `${RELEASE_BASE}/latest/download/statusboard.apk`,
             releasesUrl: `${RELEASE_BASE}/latest`,
         };
     },

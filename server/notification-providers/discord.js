@@ -19,7 +19,7 @@ class Discord extends NotificationProvider {
 
         try {
             let config = this.getAxiosConfigWithProxy({});
-            const discordDisplayName = notification.discordUsername || "Status Board";
+            const discordDisplayName = notification.discordUsername || "Statusboard";
             const webhookUrl = new URL(notification.discordWebhookUrl);
             if (notification.discordChannelType === "postToThread") {
                 webhookUrl.searchParams.append("thread_id", notification.threadId);

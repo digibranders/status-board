@@ -49,7 +49,7 @@ const FIELDS: Record<ChannelType, FieldSpec[]> = {
         { key: "smtpSecure", label: "Encrypt with TLS from the start", kind: "switch", help: "Off uses STARTTLS, usually port 587. On is usually port 465" },
         { key: "smtpUsername", label: "Username", kind: "text" },
         { key: "smtpPassword", label: "Password", kind: "secret" },
-        { key: "smtpFrom", label: "From", kind: "text", required: true, placeholder: "Status Board <alerts@example.com>" },
+        { key: "smtpFrom", label: "From", kind: "text", required: true, placeholder: "Statusboard <alerts@example.com>" },
         { key: "smtpTo", label: "To", kind: "text", required: true },
         { key: "smtpCC", label: "Cc", kind: "text" },
         { key: "smtpBCC", label: "Bcc", kind: "text" },
@@ -99,7 +99,7 @@ export function fieldsFor(type: ChannelType): FieldSpec[] {
 }
 
 const DEFAULT_OVERRIDES: Record<ChannelType, ChannelValues> = {
-    Brevo: { brevoFromName: "Status Board", brevoSubject: "Notification from Your Status Board" },
+    Brevo: { brevoFromName: "Statusboard", brevoSubject: "Notification from Your Statusboard" },
     smtp: { smtpPort: "587", smtpSecure: false },
     teams: { teamsEnableTags: false },
     webhook: { httpMethod: "post", webhookContentType: "json" },

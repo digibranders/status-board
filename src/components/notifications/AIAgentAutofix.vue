@@ -63,7 +63,7 @@
                 v-model="notificationForm.notification.autofixEventType"
                 type="text"
                 :label="$t('autofixEventType')"
-                placeholder="status-board-alert"
+                placeholder="statusboard-alert"
             />
         </div>
     </template>
@@ -136,7 +136,7 @@ export default {
     mounted() {
         this.notificationForm.notification.autofixMode ||= "github_dispatch";
         this.notificationForm.notification.autofixPreferredAgent ||= "auto";
-        this.notificationForm.notification.autofixEventType ||= "status-board-alert";
+        this.notificationForm.notification.autofixEventType ||= "statusboard-alert";
         this.notificationForm.notification.autofixCooldownMinutes ??= 60;
     },
 };

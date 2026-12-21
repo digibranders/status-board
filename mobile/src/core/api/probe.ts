@@ -1,7 +1,7 @@
 type FetchLike = typeof fetch;
 
 /**
- * Check that an address is a Status Board server before asking for a password, by reading its public entry page.
+ * Check that an address is a Statusboard server before asking for a password, by reading its public entry page.
  * @throws Error with a message that can be shown to the user
  */
 export async function probeServer(serverUrl: string, fetchImpl: FetchLike = fetch, timeoutMs = 8000): Promise<void> {
@@ -20,6 +20,6 @@ export async function probeServer(serverUrl: string, fetchImpl: FetchLike = fetc
     }
 
     if (!ok || typeof body !== "object" || body === null || !("type" in body)) {
-        throw new Error("That address did not answer like a Status Board server.");
+        throw new Error("That address did not answer like a Statusboard server.");
     }
 }

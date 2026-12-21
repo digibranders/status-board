@@ -1,8 +1,8 @@
 name: Docker Publish
 
-# Builds the Status Board image (and its runtime base image) and pushes them to GitHub Container Registry.
-#   main     -> ghcr.io/digibranders/status-board:edge
-#   v* tags  -> ghcr.io/digibranders/status-board:<version> and :latest
+# Builds the Statusboard image (and its runtime base image) and pushes them to GitHub Container Registry.
+#   main     -> ghcr.io/digibranders/statusboard:edge
+#   v* tags  -> ghcr.io/digibranders/statusboard:<version> and :latest
 # After the first run, set the package visibility under the repository's "Packages" if the image should be public.
 
 on:
@@ -18,13 +18,13 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/digibranders/status-board
-  BASE_IMAGE: ghcr.io/digibranders/status-board-base:base3
+  IMAGE: ghcr.io/digibranders/statusboard
+  BASE_IMAGE: ghcr.io/digibranders/statusboard-base:base3
 
 jobs:
   publish:
     # Only publish from the original repository, not from forks
-    if: github.repository == 'digibranders/status-board'
+    if: github.repository == 'digibranders/statusboard'
     runs-on: ubuntu-latest
     timeout-minutes: 150
     permissions:

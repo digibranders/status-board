@@ -1,8 +1,8 @@
 <div align="center" width="100%">
-    <img src="./public/icon.svg" width="128" alt="Status Board logo" />
+    <img src="./public/icon.svg" width="128" alt="Statusboard logo" />
 </div>
 
-# Status Board
+# Statusboard
 
 Self-hosted uptime monitoring with public status pages and a fully custom interface.
 
@@ -23,15 +23,15 @@ Self-hosted uptime monitoring with public status pages and a fully custom interf
 ### Docker Compose
 
 ```bash
-git clone https://github.com/digibranders/status-board.git
-cd status-board
+git clone https://github.com/digibranders/statusboard.git
+cd statusboard
 docker compose up -d --build
 ```
 
-Status Board is now running on <http://localhost:3001>. Data is stored in `./data`.
+Statusboard is now running on <http://localhost:3001>. Data is stored in `./data`.
 
 To use the published image instead of building it, remove the `build:` block from `compose.yaml` and run
-`docker compose up -d`. The image is `ghcr.io/digibranders/status-board`.
+`docker compose up -d`. The image is `ghcr.io/digibranders/statusboard`.
 
 > [!WARNING]
 > File systems like **NFS** are **not** supported for the data directory. Use a local directory or volume.
@@ -43,8 +43,8 @@ To listen on localhost only, publish the port as `127.0.0.1:3001:3001`.
 Requires [Node.js](https://nodejs.org/en/download/) 26.2 or newer.
 
 ```bash
-git clone https://github.com/digibranders/status-board.git
-cd status-board
+git clone https://github.com/digibranders/statusboard.git
+cd statusboard
 npm run setup        # installs dependencies and builds the frontend
 
 node --import=tsx server/server.js

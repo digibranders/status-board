@@ -1,6 +1,6 @@
 //
 //  bark.js
-//  StatusBoard
+//  Statusboard
 //
 //  Created by Lakr Aream on 2021/10/24.
 //  Copyright © 2021 Lakr Aream. All rights reserved.
@@ -30,17 +30,17 @@ class Bark extends NotificationProvider {
         }
 
         if (msg != null && heartbeatJSON != null && heartbeatJSON["status"] === UP) {
-            let title = "StatusBoard Monitor Up";
+            let title = "Statusboard Monitor Up";
             return await this.postNotification(notification, title, msg, barkEndpoint);
         }
 
         if (msg != null && heartbeatJSON != null && heartbeatJSON["status"] === DOWN) {
-            let title = "StatusBoard Monitor Down";
+            let title = "Statusboard Monitor Down";
             return await this.postNotification(notification, title, msg, barkEndpoint);
         }
 
         if (msg != null) {
-            let title = "StatusBoard Message";
+            let title = "Statusboard Message";
             return await this.postNotification(notification, title, msg, barkEndpoint);
         }
     }
@@ -52,14 +52,14 @@ class Bark extends NotificationProvider {
      * @returns {string} Additional URL parameters
      */
     additionalParameters(notification) {
-        // set icon to the status board icon, 11kb should be fine
+        // set icon to the statusboard icon, 11kb should be fine
         let params = "?icon=" + barkNotificationAvatar;
         // grouping all our notifications
         if (notification.barkGroup != null) {
             params += "&group=" + notification.barkGroup;
         } else {
             // default name
-            params += "&group=" + "StatusBoard";
+            params += "&group=" + "Statusboard";
         }
         // picked a sound, this should follow system's mute status when arrival
         if (notification.barkSound != null) {
@@ -111,7 +111,7 @@ class Bark extends NotificationProvider {
                     body: subtitle,
                     icon: barkNotificationAvatar,
                     sound: notification.barkSound || "telegraph", // default sound is telegraph
-                    group: notification.barkGroup || "StatusBoard", // default group is StatusBoard
+                    group: notification.barkGroup || "Statusboard", // default group is Statusboard
                 },
                 config
             );

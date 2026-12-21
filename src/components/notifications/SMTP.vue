@@ -82,7 +82,7 @@
                 :label="$t('From Email')"
                 required
                 autocomplete="false"
-                placeholder='"Status Board" &lt;alerts@example.com&gt;'
+                placeholder='"Statusboard" &lt;alerts@example.com&gt;'
             />
         </div>
 

@@ -17,7 +17,7 @@ function googleServicesFile(): string | undefined {
 }
 
 const config: ExpoConfig = {
-    name: "Status Board",
+    name: "Statusboard",
     slug: "status-board",
     scheme: "statusboard",
     version: "0.1.4",
@@ -92,7 +92,7 @@ const config: ExpoConfig = {
         reactCompiler: true,
     },
     extra: {
-        defaultServerUrl: process.env.STATUS_BOARD_SERVER_URL ?? "",
+        defaultServerUrl: process.env.STATUSBOARD_SERVER_URL ?? "",
         eas: {
             projectId: "a795c0e0-8a7c-4793-8d10-ca84080c18fb",
         },

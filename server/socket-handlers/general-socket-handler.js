@@ -38,7 +38,7 @@ function getGameList() {
 /**
  * Handler for general events
  * @param {Socket} socket Socket.io instance
- * @param {StatusBoardServer} server Status Board server
+ * @param {StatusboardServer} server Statusboard server
  * @returns {void}
  */
 module.exports.generalSocketHandler = (socket, server) => {

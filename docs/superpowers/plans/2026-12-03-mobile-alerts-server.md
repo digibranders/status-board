@@ -2,7 +2,7 @@
 
 > **For agentic workers:** Implement this plan task by task, in order. Steps use checkbox (`- [ ]`) syntax for tracking. Follow test-driven development: write the listed tests, run them and see them fail for the stated reason, then implement.
 
-**Goal:** Make the Status Board server send typed mobile alerts (emergency, alert, recovery, notice, update, test) and run an alarm engine that rings critical outages on a ladder until someone acknowledges.
+**Goal:** Make the Statusboard server send typed mobile alerts (emergency, alert, recovery, notice, update, test) and run an alarm engine that rings critical outages on a ladder until someone acknowledges.
 
 **Architecture:** `push-payload.js` turns an alert into a platform-neutral "spec" and builds the Android (FCM) and iPhone (APNs) messages from it. A new `push-sender.js` delivers a spec to a user's devices. A new `alarm-engine.js` owns alarm sessions in the database and is driven by three calls (`open`, `resolve`, `onSilenced`) plus a 5 second tick. The existing `MobilePush` provider becomes a thin router into the engine and the sender.
 
@@ -14,7 +14,7 @@
 
 ## Ground rules (read first)
 
-- Work in `/Users/a12345/Desktop/AI/Uptime-Monitoring-Project/uptime-kuma-source` on the current branch. **Do not commit, push, stash or switch branches.** Do not touch `mobile/`, `src/` or `docs/` (except nothing: leave docs alone).
+- Work in `/Users/a12345/Desktop/AI/Uptime-Monitoring-Project/statusboard` on the current branch. **Do not commit, push, stash or switch branches.** Do not touch `mobile/`, `src/` or `docs/` (except nothing: leave docs alone).
 - **Machine load rules:** never run `npm test`, the whole test folder, `npm run build`, a dev server or Docker. Run only the test files named in each task, with one worker:
   ```bash
   TEST_BACKEND=1 node --import=tsx --test --test-concurrency=1 <file> [<file>...]
@@ -93,7 +93,7 @@ function formatDuration(seconds) {}
 /**
  * @returns {{ kind, severity, type, monitorId, monitorName, incidentKey, cause, downSeconds }}
  * kind: from resolveKind. severity: monitorJSON.severity if it is in SEVERITIES, else "normal".
- * monitorId: monitorJSON?.id ?? meta?.monitorId ?? 0. monitorName: monitorJSON?.name ?? meta?.monitorName ?? "Status Board".
+ * monitorId: monitorJSON?.id ?? meta?.monitorId ?? 0. monitorName: monitorJSON?.name ?? meta?.monitorName ?? "Statusboard".
  * incidentKey: incidentKeyOf(kind, monitorId, heartbeatJSON). cause: clip(heartbeatJSON?.msg ?? msg).
  * downSeconds: for kind "up" with both heartbeatJSON.time and heartbeatJSON.lastDownTime, the whole seconds between them, else null.
  *   Parse a time with Date.parse(text.replace(" ", "T") + "Z").

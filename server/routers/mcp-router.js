@@ -1,7 +1,7 @@
 const express = require("express");
 const { StreamableHTTPServerTransport } = require("@modelcontextprotocol/sdk/server/streamableHttp.js");
 const { requireMcpAuth } = require("../mcp/auth");
-const { createStatusBoardMcpServer } = require("../mcp/server");
+const { createStatusboardMcpServer } = require("../mcp/server");
 
 /**
  * Validate `Origin` header on `/mcp` requests when present to guard against DNS rebinding / cross-site hijacking,
@@ -88,7 +88,7 @@ function createMcpRouter() {
             return;
         }
 
-        const server = createStatusBoardMcpServer(req.mcpAuth);
+        const server = createStatusboardMcpServer(req.mcpAuth);
         const transport = new StreamableHTTPServerTransport({
             sessionIdGenerator: undefined,
             enableJsonResponse: true,

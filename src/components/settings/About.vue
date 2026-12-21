@@ -2,7 +2,7 @@
     <div class="ui-about">
         <div class="ui-about__logo">
             <img class="ui-about__icon" width="72" height="72" src="/icon.svg" alt="" />
-            <div class="ui-about__name">{{ $t("Status Board") }}</div>
+            <div class="ui-about__name">{{ $t("Statusboard") }}</div>
             <div>{{ $t("versionIs", { version: $root.info.version }) }}</div>
             <div class="ui-about__frontend-version">{{ $t("frontendVersionIs", { version: $root.frontendVersion }) }}</div>
 
@@ -12,7 +12,7 @@
             </div>
 
             <div class="ui-about__update-link">
-                <a href="https://github.com/digibranders/status-board/releases" target="_blank" rel="noopener">
+                <a href="https://github.com/digibranders/statusboard/releases" target="_blank" rel="noopener">
                     {{ $t("Check Update On GitHub") }}
                 </a>
             </div>

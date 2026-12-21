@@ -1,4 +1,4 @@
-# Server and project monitoring for Status Board
+# Server and project monitoring for Statusboard
 
 Date: 2026-12-19. Status: draft for approval.
 
@@ -6,13 +6,13 @@ Marked **[your call]** below are decisions the owner made in conversation. Marke
 
 ## Intent
 
-Today there is no view of how much CPU, memory and disk each VPS uses, nor which project on a VPS is responsible. Status Board already answers "is it up" and "what errors is it throwing". This adds "what is it consuming, and how has that changed", for the whole VPS and for each project on it, in the same place.
+Today there is no view of how much CPU, memory and disk each VPS uses, nor which project on a VPS is responsible. Statusboard already answers "is it up" and "what errors is it throwing". This adds "what is it consuming, and how has that changed", for the whole VPS and for each project on it, in the same place.
 
 The owner's reason, as stated: find the project that is eating a server, fast, and see its history. A VPS may host several projects, and a project may run under Docker, systemd, pm2 or any mix.
 
 ## Goals
 
-- A Servers area in Status Board listing every VPS with current CPU, memory, disk, network and load, plus history.
+- A Servers area in Statusboard listing every VPS with current CPU, memory, disk, network and load, plus history.
 - Per-project resource use and history on each VPS, and a per-project status (up, degraded, down).
 - Works for projects run as Docker or Podman containers, systemd units, or pm2 under systemd, and for a project that mixes these.
 - The agent is light enough to run on the smallest shared VPS without affecting it.
@@ -35,12 +35,12 @@ The owner's reason, as stated: find the project that is eating a server, fast, a
 - The agent must never be the reason a VPS slows down or a service stops. A feature that needs more than the agent limits below is rejected.
 - No inbound ports opened on monitored servers.
 - No credentials or secrets read from the monitored servers.
-- Status Board must not slow down or run out of memory under metric load.
+- Statusboard must not slow down or run out of memory under metric load.
 
 ## Constraints
 
-- Status Board runs in one container capped at 1 GB RAM on `oyechats-vps`, with SQLite. Metric storage must stay small.
-- The Status Board production deploy procedure is not documented (see CLAUDE.md). Any schema migration needs the data backup first, and a deploy needs the owner's confirmation.
+- Statusboard runs in one container capped at 1 GB RAM on `oyechats-vps`, with SQLite. Metric storage must stay small.
+- The Statusboard production deploy procedure is not documented (see CLAUDE.md). Any schema migration needs the data backup first, and a deploy needs the owner's confirmation.
 - The repo has two remote branches only, `development` and `main`. Work merges into `development`.
 - UI follows `DESIGN_SYSTEM.md`.
 - Two hosts known today: `oyechats-vps` (Docker, plus systemd `social-publisher`) and `firstfold-vps` (systemd only, services under several Linux users, no Docker).
@@ -48,7 +48,7 @@ The owner's reason, as stated: find the project that is eating a server, fast, a
 ## Approaches considered
 
 1. **Small Go agent, cgroup-first.** One static binary, about 10 to 20 MB RAM, no Docker socket needed. Reads cgroup v2 and `/proc`. Sees restarts and OOM kills. One more codebase to maintain.
-2. **Node agent.** Shares the language of Status Board. Needs Node on every VPS and uses roughly 3 to 5 times the RAM.
+2. **Node agent.** Shares the language of Statusboard. Needs Node on every VPS and uses roughly 3 to 5 times the RAM.
 3. **Wrap an existing tool** (Beszel, OpenTelemetry Collector). Fastest start, but no project grouping, heavier in the OpenTelemetry case, and the design would bend to the tool.
 
 **Chosen: 1, in Go [your call].** Rust was weighed against Go. It would save about 10 MB of RAM, which does not matter on 16 GB hosts, and costs development speed and ready-made cgroup libraries.
@@ -60,7 +60,7 @@ A Beszel test was run on `oyechats-vps` to confirm the problem is real. Beszel i
 ### Overview
 
 ```
-VPS: agent (Go) --HTTPS push, gzip, ~30s--> Status Board ingest --> SQLite
+VPS: agent (Go) --HTTPS push, gzip, ~30s--> Statusboard ingest --> SQLite
      reads cgroup v2, /proc,                      |-- Servers UI + history
      Docker API (optional)                        |-- project status -> monitors, alerts, mobile
                                                   '-- linked error project
@@ -74,10 +74,10 @@ VPS: agent (Go) --HTTPS push, gzip, ~30s--> Status Board ingest --> SQLite
   - Workloads, as a flat list. A workload is one systemd unit, one container, or one process group. Each has kind, name, labels, cgroup path, Linux user, state, restart count, OOM-kill count, CPU, memory, and I/O.
 - Systemd units and containers come from cgroups. Container names and labels (such as the compose project) come from the Docker API when its socket is readable, and from the cgroup path alone when it is not. The no-socket mode is the default [my call], since a Docker socket is root-equivalent.
 - Processes outside any dedicated cgroup (for example pm2 started from a login session) are grouped by Linux user and command line.
-- Sends one gzip JSON batch per interval with a sequence number and timestamps. It buffers up to about one hour on disk if Status Board is unreachable, then sends the backlog in order.
+- Sends one gzip JSON batch per interval with a sequence number and timestamps. It buffers up to about one hour on disk if Statusboard is unreachable, then sends the backlog in order.
 - Network per workload is available for Docker containers. For systemd units it needs `IPAccounting=yes` on the unit, so it is reported only when present [my call].
 
-### Ingest on Status Board
+### Ingest on Statusboard
 
 - New endpoint under `/api/`, modelled on the existing error ingest (`server/routers/error-ingest-router.js`, `server/errors/ingest.js`).
 - Auth with a per-server token. Only a hash is stored, as with `error_project.token_hash`.
@@ -96,7 +96,7 @@ VPS: agent (Go) --HTTPS push, gzip, ~30s--> Status Board ingest --> SQLite
 
 ### Status
 
-- **Required workloads [my call]:** every rule means "this must be running", on by default and switchable off per rule. A stopped container or deleted unit has no cgroup and is not reported, so Status Board keeps a registry of workloads it has seen per server, with first and last seen times. A project is down when a registered, matching workload is absent from the latest report. A project whose rules have never matched anything shows as unknown, not down. A workload the owner retires is removed from the registry in the UI.
+- **Required workloads [my call]:** every rule means "this must be running", on by default and switchable off per rule. A stopped container or deleted unit has no cgroup and is not reported, so Statusboard keeps a registry of workloads it has seen per server, with first and last seen times. A project is down when a registered, matching workload is absent from the latest report. A project whose rules have never matched anything shows as unknown, not down. A workload the owner retires is removed from the registry in the UI.
 - Project status is derived from the matched workloads: down if a required unit or container is not running, degraded on a restart loop (more than 3 restarts in 10 minutes [my call]) or any new OOM kill, up otherwise.
 - The server is marked down when its agent has been silent for 3 intervals [my call]. This is the dead-man check, and projects on it show as unknown, not down.
 - Status writes heartbeats into a monitor linked to the project, so alerts, status pages and the mobile app work without new plumbing. Exact mechanics (a new monitor type versus feeding a push monitor) are left to the builder.
@@ -118,9 +118,9 @@ VPS: agent (Go) --HTTPS push, gzip, ~30s--> Status Board ingest --> SQLite
 ### Install
 
 - Servers are added in the UI, which shows a token and a one-line install command, plus a Docker compose snippet for container-based installs.
-- The install script creates the unprivileged user and the systemd unit with the limits above. Status Board serves the agent binary itself so install does not depend on an outside release host [my call].
+- The install script creates the unprivileged user and the systemd unit with the limits above. Statusboard serves the agent binary itself so install does not depend on an outside release host [my call].
 - The agent reports its version, and the UI flags outdated agents.
-- **Build [my call]:** both known hosts are x86_64 with cgroup v2 (checked 2026-12-19). The build produces linux/amd64 and linux/arm64 static binaries, so an ARM host works later. A Go build stage in the Status Board Dockerfile compiles them into the image, which Status Board then serves. This changes the production build path, so the first deploy of it needs the owner's confirmation and a data backup, per CLAUDE.md.
+- **Build [my call]:** both known hosts are x86_64 with cgroup v2 (checked 2026-12-19). The build produces linux/amd64 and linux/arm64 static binaries, so an ARM host works later. A Go build stage in the Statusboard Dockerfile compiles them into the image, which Statusboard then serves. This changes the production build path, so the first deploy of it needs the owner's confirmation and a data backup, per CLAUDE.md.
 
 ### Access [my call]
 
@@ -140,7 +140,7 @@ This section was added at the owner's request after the first design review. Eve
 ### Honest limits
 
 - This is detection, not prevention, and not a guarantee. It helps notice common compromises quickly. It does not replace patching, a firewall or backups, and the UI labels it as a detection aid.
-- A root-level attacker can tamper with anything on the same machine, including this agent. Two things reduce that: findings are pushed to Status Board immediately and stored there, so past findings cannot be erased locally, and a silent agent is itself a down alert.
+- A root-level attacker can tamper with anything on the same machine, including this agent. Two things reduce that: findings are pushed to Statusboard immediately and stored there, so past findings cannot be erased locally, and a silent agent is itself a down alert.
 - It is not an antivirus and does not hook the kernel (no eBPF or per-syscall tracing). It uses periodic checks and existing logs. Delay is about one minute for fast checks and up to one hour for slow ones.
 
 ### Privilege split
@@ -151,7 +151,7 @@ The main agent stays unprivileged. A second component, the audit job, runs as ro
 
 - OS and release, kernel, uptime, reboot required, and architecture.
 - Versions of software that matters and is not in the code: nginx, PostgreSQL, Docker and containerd, Node, Python, OpenSSL, sshd, and every Docker image tag in use.
-- Status Board checks versions against public end-of-life dates (endoflife.date) and raises "support ends in N days" findings. Only product name and version leave the server's data [my call]. If the owner prefers no outside lookups, it can be switched off and the inventory still works.
+- Statusboard checks versions against public end-of-life dates (endoflife.date) and raises "support ends in N days" findings. Only product name and version leave the server's data [my call]. If the owner prefers no outside lookups, it can be switched off and the inventory still works.
 
 ### Posture checks (hourly)
 

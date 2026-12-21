@@ -104,9 +104,9 @@ describe("projectLinks", () => {
     });
 
     it("keeps a path prefix of the server and drops trailing slashes from the base address", () => {
-        expect(projectLinks("https://example.com/status-board/", project)).toMatchObject({
-            dsn: "https://3f9c2a7be1d84c0f9a6b5d2e7c1a4f80@example.com/status-board/7",
-            baseUrl: "https://example.com/status-board",
+        expect(projectLinks("https://example.com/statusboard/", project)).toMatchObject({
+            dsn: "https://3f9c2a7be1d84c0f9a6b5d2e7c1a4f80@example.com/statusboard/7",
+            baseUrl: "https://example.com/statusboard",
         });
     });
 

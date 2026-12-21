@@ -1,8 +1,8 @@
 const { checkLogin } = require("../util-server");
 const { Proxy } = require("../proxy");
 const { sendProxyList } = require("../client");
-const { StatusBoardServer } = require("../status-board-server");
-const server = StatusBoardServer.getInstance();
+const { StatusboardServer } = require("../statusboard-server");
+const server = StatusboardServer.getInstance();
 
 /**
  * Handlers for proxy

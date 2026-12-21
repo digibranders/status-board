@@ -3,7 +3,7 @@ package spool
 import (
 	"testing"
 
-	"github.com/digibranders/status-board/agent/internal/wire"
+	"github.com/digibranders/statusboard/agent/internal/wire"
 )
 
 func TestSpoolKeepsNewest120(t *testing.T) {

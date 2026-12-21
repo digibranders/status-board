@@ -6,18 +6,18 @@ import { log } from "../src/util";
  * The feature stays off until all four variables are set.
  */
 function config() {
-    const { STATUS_BOARD_BREVO_API_KEY, STATUS_BOARD_RESET_EMAIL_FROM, STATUS_BOARD_RESET_EMAIL_TO, STATUS_BOARD_PUBLIC_URL } =
+    const { STATUSBOARD_BREVO_API_KEY, STATUSBOARD_RESET_EMAIL_FROM, STATUSBOARD_RESET_EMAIL_TO, STATUSBOARD_PUBLIC_URL } =
         process.env;
 
-    if (!STATUS_BOARD_BREVO_API_KEY || !STATUS_BOARD_RESET_EMAIL_FROM || !STATUS_BOARD_RESET_EMAIL_TO || !STATUS_BOARD_PUBLIC_URL) {
+    if (!STATUSBOARD_BREVO_API_KEY || !STATUSBOARD_RESET_EMAIL_FROM || !STATUSBOARD_RESET_EMAIL_TO || !STATUSBOARD_PUBLIC_URL) {
         return null;
     }
 
     return {
-        apiKey: STATUS_BOARD_BREVO_API_KEY,
-        from: STATUS_BOARD_RESET_EMAIL_FROM,
-        to: STATUS_BOARD_RESET_EMAIL_TO,
-        publicUrl: STATUS_BOARD_PUBLIC_URL.replace(/\/+$/, ""),
+        apiKey: STATUSBOARD_BREVO_API_KEY,
+        from: STATUSBOARD_RESET_EMAIL_FROM,
+        to: STATUSBOARD_RESET_EMAIL_TO,
+        publicUrl: STATUSBOARD_PUBLIC_URL.replace(/\/+$/, ""),
     };
 }
 
@@ -47,9 +47,9 @@ export async function sendPasswordResetEmail(username: string, token: string) {
         method: "POST",
         headers: { "api-key": c.apiKey, "content-type": "application/json", accept: "application/json" },
         body: JSON.stringify({
-            sender: { email: c.from, name: "Status Board" },
+            sender: { email: c.from, name: "Statusboard" },
             to: [{ email: c.to }],
-            subject: "Reset your Status Board password",
+            subject: "Reset your Statusboard password",
             htmlContent:
                 `<p>A password reset was requested for <b>${safeUser}</b>.</p>` +
                 `<p><a href="${link}">Choose a new password</a></p>` +

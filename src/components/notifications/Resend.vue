@@ -45,10 +45,10 @@ export default {
     inject: [ "notificationForm" ],
     mounted() {
         if (typeof this.notificationForm.notification.resendSubject === "undefined") {
-            this.notificationForm.notification.resendSubject = "Notification from Your Status Board";
+            this.notificationForm.notification.resendSubject = "Notification from Your Statusboard";
         }
         if (typeof this.notificationForm.notification.resendFromName === "undefined") {
-            this.notificationForm.notification.resendFromName = "Status Board";
+            this.notificationForm.notification.resendFromName = "Statusboard";
         }
     },
 };

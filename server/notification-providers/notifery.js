@@ -14,7 +14,7 @@ class Notifery extends NotificationProvider {
         const url = "https://api.notifery.com/event";
 
         let data = {
-            title: notification.notiferyTitle || "Status Board Alert",
+            title: notification.notiferyTitle || "Statusboard Alert",
             message: msg,
         };
 

@@ -1,9 +1,9 @@
 # Build the images from the repository root:
-#   docker build -f docker/dockerfile --target release -t status-board .
+#   docker build -f docker/dockerfile --target release -t statusboard .
 #
 # BASE_IMAGE is the runtime base (Node.js, Chromium, MariaDB, apprise, cloudflared). Publish it from
 # docker/debian-base.dockerfile (target base3), see .github/workflows/docker-publish.yml
-ARG BASE_IMAGE=ghcr.io/digibranders/status-board-base:base3
+ARG BASE_IMAGE=ghcr.io/digibranders/statusboard-base:base3
 
 ############################################
 # Build the health check in Golang
@@ -23,11 +23,11 @@ WORKDIR /app/agent
 COPY ./agent/go.mod ./agent/VERSION ./agent/main.go ./
 COPY ./agent/internal ./internal
 RUN mkdir -p /app/agent/dist \
-    && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o /app/agent/dist/status-board-agent-linux-amd64 . \
-    && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w" -o /app/agent/dist/status-board-agent-linux-arm64 . \
+    && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o /app/agent/dist/statusboard-agent-linux-amd64 . \
+    && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w" -o /app/agent/dist/statusboard-agent-linux-arm64 . \
     && cd /app/agent/dist \
-    && sha256sum status-board-agent-linux-amd64 > status-board-agent-linux-amd64.sha256 \
-    && sha256sum status-board-agent-linux-arm64 > status-board-agent-linux-arm64.sha256
+    && sha256sum statusboard-agent-linux-amd64 > statusboard-agent-linux-amd64.sha256 \
+    && sha256sum statusboard-agent-linux-arm64 > statusboard-agent-linux-arm64.sha256
 
 ############################################
 # Build the frontend (needs the dev dependencies)
@@ -55,7 +55,7 @@ RUN npm ci --omit=dev
 COPY --chown=node:node . .
 COPY --chown=node:node --from=build_frontend /app/dist /app/dist
 COPY --chown=node:node --from=build_healthcheck /app/extra/healthcheck /app/extra/healthcheck
-COPY --chown=node:node --from=build_agent /app/agent/dist/status-board-agent-linux-* /app/agent/dist/
+COPY --chown=node:node --from=build_agent /app/agent/dist/statusboard-agent-linux-* /app/agent/dist/
 RUN mkdir ./data
 
 ############################################
@@ -64,9 +64,9 @@ RUN mkdir ./data
 FROM $BASE_IMAGE AS release
 WORKDIR /app
 
-LABEL org.opencontainers.image.source="https://github.com/digibranders/status-board"
+LABEL org.opencontainers.image.source="https://github.com/digibranders/statusboard"
 
-ENV STATUS_BOARD_IS_CONTAINER=1
+ENV STATUSBOARD_IS_CONTAINER=1
 
 # Copy app files from build layer
 COPY --chown=node:node --from=build /app /app

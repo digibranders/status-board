@@ -2,8 +2,8 @@ import { parseUpdateInfo, shouldShowPopup, updateAvailable, updateRowText, type 
 
 const info: UpdateInfo = {
     version: "1.4.0",
-    apkUrl: "https://example.test/status-board-1.4.0.apk",
-    sha256Url: "https://example.test/status-board-1.4.0.apk.sha256",
+    apkUrl: "https://example.test/statusboard-1.4.0.apk",
+    sha256Url: "https://example.test/statusboard-1.4.0.apk.sha256",
     releaseUrl: "https://example.test/releases/app-v1.4.0",
     notes: "Faster alerts",
 };

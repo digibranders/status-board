@@ -1,6 +1,6 @@
 package wire
 
-// Payload is the v1 batch sent by the agent to Status Board.
+// Payload is the v1 batch sent by the agent to Statusboard.
 type Payload struct {
 	V            int        `json:"v"`
 	AgentVersion string     `json:"agent_version"`

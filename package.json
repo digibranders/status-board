@@ -1,10 +1,10 @@
 {
-    "name": "status-board",
+    "name": "statusboard",
     "version": "3.0.0-beta.0",
     "license": "MIT",
     "repository": {
         "type": "git",
-        "url": "https://github.com/digibranders/status-board.git"
+        "url": "https://github.com/digibranders/statusboard.git"
     },
     "engines": {
         "node": ">= 26.2.0"
@@ -34,8 +34,8 @@
         "playwright-codegen": "playwright codegen localhost:3000 --save-storage=./private/e2e-auth.json",
         "playwright-show-report": "playwright show-report ./private/playwright-report",
         "vite-preview-dist": "vite preview --host",
-        "build-docker-base": "docker buildx build -f docker/debian-base.dockerfile --platform linux/amd64,linux/arm64 -t ghcr.io/digibranders/status-board-base:base3 --target base3 . --push",
-        "build-docker-base-slim": "docker buildx build -f docker/debian-base.dockerfile --platform linux/amd64,linux/arm64 -t ghcr.io/digibranders/status-board-base:base3-slim --target base3-slim . --push",
+        "build-docker-base": "docker buildx build -f docker/debian-base.dockerfile --platform linux/amd64,linux/arm64 -t ghcr.io/digibranders/statusboard-base:base3 --target base3 . --push",
+        "build-docker-base-slim": "docker buildx build -f docker/debian-base.dockerfile --platform linux/amd64,linux/arm64 -t ghcr.io/digibranders/statusboard-base:base3-slim --target base3-slim . --push",
         "setup": "npm ci --no-audit && node --run build",
         "reset-password": "node --import=tsx extra/reset-password.mts",
         "remove-2fa": "node extra/remove-2fa.js",
@@ -49,7 +49,7 @@
         "start-dev-container": "cd docker && docker-compose -f docker-compose-dev.yml up --force-recreate",
         "reset-migrate-aggregate-table-state": "node extra/reset-migrate-aggregate-table-state.js",
         "audit": "npm audit --omit=dev",
-        "build-docker-local": "docker build -f docker/dockerfile --target release -t status-board:local ."
+        "build-docker-local": "docker build -f docker/dockerfile --target release -t statusboard:local ."
     },
     "dependencies": {
         "@better-auth/api-key": "1.6.11",

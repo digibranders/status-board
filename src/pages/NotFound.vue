@@ -3,7 +3,7 @@
         <header class="ui-404__header">
             <router-link :to="$root.isMobile ? '/dashboard' : '/'" class="ui-404__brand">
                 <img class="ui-404__brand-icon" width="40" height="40" src="/icon.svg" alt="" />
-                <span class="ui-404__brand-title">Status Board</span>
+                <span class="ui-404__brand-title">Statusboard</span>
             </router-link>
         </header>
 

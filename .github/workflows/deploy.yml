@@ -1,7 +1,7 @@
 name: Deploy
 
-# Deploys the Status Board image to the production VPS.
-#   Docker Publish succeeds on main -> deploys ghcr.io/digibranders/status-board:sha-<commit> (automatic)
+# Deploys the Statusboard image to the production VPS.
+#   Docker Publish succeeds on main -> deploys ghcr.io/digibranders/statusboard:sha-<commit> (automatic)
 #   Run workflow by hand            -> deploys any published sha tag, which is also how you roll back to an older build
 #
 # The server runs deploy/deploy.sh through a forced SSH command (docs/deploy.md). It pulls the image, backs up the data,
@@ -32,7 +32,7 @@ jobs:
   deploy:
     # Only from the original repository, and only after a successful push build on main
     if: >-
-      github.repository == 'digibranders/status-board' &&
+      github.repository == 'digibranders/statusboard' &&
       (github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&

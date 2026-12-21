@@ -28,7 +28,7 @@ function repoFor(notification, meta) {
 /**
  * Notification provider that dispatches actionable downtime and error alerts to cloud coding agents
  * (Claude Code Action, OpenAI Codex Action, Claude Code Cloud Routines, or custom webhook runners)
- * so they can automatically investigate via Status Board MCP, fix the root cause, and raise a PR.
+ * so they can automatically investigate via Statusboard MCP, fix the root cause, and raise a PR.
  */
 class AIAgentAutofix extends NotificationProvider {
     name = "aiAgentAutofix";
@@ -54,10 +54,10 @@ class AIAgentAutofix extends NotificationProvider {
      * @param {?object} monitorJSON Monitor summary
      * @param {?object} heartbeatJSON Heartbeat summary
      * @param {?object} meta Alert metadata
-     * @param {string} statusBoardUrl Base URL of Status Board
+     * @param {string} statusboardUrl Base URL of Statusboard
      * @returns {object} Compact alert payload
      */
-    buildPayload(notification, msg, monitorJSON, heartbeatJSON, meta, statusBoardUrl) {
+    buildPayload(notification, msg, monitorJSON, heartbeatJSON, meta, statusboardUrl) {
         const isTest = !monitorJSON && !heartbeatJSON && !meta?.error;
         const kind = isTest
             ? "test"
@@ -100,12 +100,12 @@ class AIAgentAutofix extends NotificationProvider {
             : null;
 
         return {
-            source: "status-board",
+            source: "statusboard",
             kind,
             preferredAgent: notification.autofixPreferredAgent || "auto",
-            title: errorSummary?.title || (monitorSummary ? `${monitorSummary.name} (${monitorSummary.status})` : "Status Board Test Alert"),
+            title: errorSummary?.title || (monitorSummary ? `${monitorSummary.name} (${monitorSummary.status})` : "Statusboard Test Alert"),
             summary: String(msg || "").slice(0, 1000),
-            statusBoardUrl: statusBoardUrl || "",
+            statusboardUrl: statusboardUrl || "",
             error: errorSummary,
             monitor: monitorSummary,
             instructions: String(meta?.instructions || notification.autofixInstructions || "").slice(0, 1000),
@@ -120,15 +120,15 @@ class AIAgentAutofix extends NotificationProvider {
      */
     buildAgentPrompt(payload) {
         if (payload.kind === "test") {
-            return "Status Board AI Auto-Fix test ping. No code changes or PR required.";
+            return "Statusboard AI Auto-Fix test ping. No code changes or PR required.";
         }
         const lines = [
-            `Status Board alert (${payload.kind}): ${payload.title}`,
-            payload.statusBoardUrl ? `Status Board URL: ${payload.statusBoardUrl}` : "",
+            `Statusboard alert (${payload.kind}): ${payload.title}`,
+            payload.statusboardUrl ? `Statusboard URL: ${payload.statusboardUrl}` : "",
             payload.error?.issueId
-                ? `Use Status Board MCP tool \`get_error_issue_details\` with \`issueId: ${payload.error.issueId}\` to inspect the full stack trace, breadcrumbs, and release.`
+                ? `Use Statusboard MCP tool \`get_error_issue_details\` with \`issueId: ${payload.error.issueId}\` to inspect the full stack trace, breadcrumbs, and release.`
                 : payload.monitor?.id
-                  ? `Use Status Board MCP tool \`get_monitor_details\` with \`monitorId: ${payload.monitor.id}\` to inspect recent failing heartbeats and linked errors.`
+                  ? `Use Statusboard MCP tool \`get_monitor_details\` with \`monitorId: ${payload.monitor.id}\` to inspect recent failing heartbeats and linked errors.`
                   : "",
             "Diagnose the root cause in this repository, implement a clean minimal fix with regression tests, verify tests pass, create a branch and open a Pull Request, and post the PR URL back via `add_error_note` if this is an error issue.",
             payload.instructions ? `Additional instructions: ${payload.instructions}` : "",
@@ -158,7 +158,7 @@ class AIAgentAutofix extends NotificationProvider {
             release: clip(e?.release, 100),
             culprit: clip(e?.culprit, 300),
             stack: (e?.stack ?? []).slice(0, 8).map((f) => clip(f, 300)),
-            statusBoardUrl: payload.statusBoardUrl,
+            statusboardUrl: payload.statusboardUrl,
             link: clip(e?.link, 500).split(/[?#]/)[0],
         };
         if (!e && payload.monitor) {
@@ -166,7 +166,7 @@ class AIAgentAutofix extends NotificationProvider {
             fields.monitorName = clip(payload.monitor.name, 200);
             fields.monitorStatus = payload.monitor.status;
         }
-        const text = `Status Board alert (${payload.kind}). Investigate and fix.\n\n\`\`\`json\n${JSON.stringify(fields, null, 2)}\n\`\`\``;
+        const text = `Statusboard alert (${payload.kind}). Investigate and fix.\n\n\`\`\`json\n${JSON.stringify(fields, null, 2)}\n\`\`\``;
         return text.slice(0, MAX_FIRE_TEXT_CHARS);
     }
 
@@ -208,11 +208,11 @@ class AIAgentAutofix extends NotificationProvider {
      */
     async send(notification, msg, monitorJSON = null, heartbeatJSON = null, meta = null) {
         const mode = notification.autofixMode || "github_dispatch";
-        let statusBoardUrl = "";
+        let statusboardUrl = "";
         try {
-            statusBoardUrl = ((await Settings.get("primaryBaseURL")) || "").replace(/\/+$/, "");
+            statusboardUrl = ((await Settings.get("primaryBaseURL")) || "").replace(/\/+$/, "");
         } catch (_) {
-            statusBoardUrl = "";
+            statusboardUrl = "";
         }
 
         // The "Many new errors" summary has kind "error" but no error details
@@ -220,7 +220,7 @@ class AIAgentAutofix extends NotificationProvider {
             return "Skipped: no error details to fix.";
         }
 
-        const payload = this.buildPayload(notification, msg, monitorJSON, heartbeatJSON, meta, statusBoardUrl);
+        const payload = this.buildPayload(notification, msg, monitorJSON, heartbeatJSON, meta, statusboardUrl);
 
         if (payload.kind === "monitor_up" && !notification.autofixTriggerOnRecovery) {
             return "Skipped recovery event (auto-fix triggers on failures only).";
@@ -299,14 +299,14 @@ class AIAgentAutofix extends NotificationProvider {
                     throw new Error("GitHub token is required for repository_dispatch.");
                 }
                 const apiBase = String(notification.autofixGithubApiBase || "https://api.github.com").replace(/\/+$/, "");
-                const eventType = String(notification.autofixEventType || "status-board-alert").trim() || "status-board-alert";
+                const eventType = String(notification.autofixEventType || "statusboard-alert").trim() || "statusboard-alert";
 
                 const config = this.getAxiosConfigWithProxy({
                     headers: {
                         Accept: "application/vnd.github+json",
                         Authorization: `Bearer ${token}`,
                         "X-GitHub-Api-Version": "2022-11-28",
-                        "User-Agent": "Status-Board-Autofix",
+                        "User-Agent": "Statusboard-Autofix",
                     },
                 });
                 await axios.post(
@@ -339,7 +339,7 @@ class AIAgentAutofix extends NotificationProvider {
                 }
                 const headers = {
                     "Content-Type": "application/json",
-                    "User-Agent": "Status-Board-Autofix",
+                    "User-Agent": "Statusboard-Autofix",
                     Authorization: `Bearer ${token}`,
                     ...ROUTINE_HEADERS,
                 };
@@ -355,13 +355,13 @@ class AIAgentAutofix extends NotificationProvider {
                 throw new Error("Auto-Fix webhook URL is required.");
             }
             const body = JSON.stringify({
-                event: "status_board_alert",
+                event: "statusboard_alert",
                 prompt: this.buildAgentPrompt(payload),
                 ...payload,
             });
             const headers = {
                 "Content-Type": "application/json",
-                "User-Agent": "Status-Board-Autofix",
+                "User-Agent": "Statusboard-Autofix",
             };
             if (notification.autofixBearerToken) {
                 headers.Authorization = `Bearer ${String(notification.autofixBearerToken).trim()}`;
@@ -371,7 +371,7 @@ class AIAgentAutofix extends NotificationProvider {
                     .createHmac("sha256", String(notification.autofixWebhookSecret))
                     .update(body)
                     .digest("hex");
-                headers["X-StatusBoard-Signature-256"] = `sha256=${sig}`;
+                headers["X-Statusboard-Signature-256"] = `sha256=${sig}`;
             }
             const config = this.getAxiosConfigWithProxy({ headers });
             await axios.post(webhookUrl, body, config);

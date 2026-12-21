@@ -22,7 +22,7 @@ async function insertUser(id) {
     await R.knex("better_auth_user").insert({
         id,
         name: id,
-        email: `${id}@noreply.status-board.internal`,
+        email: `${id}@noreply.statusboard.internal`,
         emailVerified: false,
         createdAt: now,
         updatedAt: now,

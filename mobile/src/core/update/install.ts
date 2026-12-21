@@ -40,7 +40,7 @@ export async function downloadApk(info: UpdateInfo, onProgress: (fraction: numbe
     }
     folder.create({ intermediates: true });
 
-    const target = new File(folder, `status-board-${info.version}.apk`);
+    const target = new File(folder, `statusboard-${info.version}.apk`);
     const task = File.createDownloadTask(info.apkUrl, target, {
         onProgress: ({ bytesWritten, totalBytes }) => onProgress(totalBytes > 0 ? Math.min(1, bytesWritten / totalBytes) : 0),
     });

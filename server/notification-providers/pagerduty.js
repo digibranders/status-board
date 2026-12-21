@@ -13,21 +13,21 @@ class PagerDuty extends NotificationProvider {
     async send(notification, msg, monitorJSON = null, heartbeatJSON = null) {
         try {
             if (heartbeatJSON == null) {
-                const title = "Status Board Alert";
+                const title = "Statusboard Alert";
                 const monitor = {
                     type: "ping",
-                    url: "Status Board Test Button",
+                    url: "Statusboard Test Button",
                 };
                 return this.postNotification(notification, title, msg, monitor);
             }
 
             if (heartbeatJSON.status === UP) {
-                const title = "Status Board Monitor ✅ Up";
+                const title = "Statusboard Monitor ✅ Up";
                 return this.postNotification(notification, title, heartbeatJSON.msg, monitorJSON, "resolve");
             }
 
             if (heartbeatJSON.status === DOWN) {
-                const title = "Status Board Monitor 🔴 Down";
+                const title = "Statusboard Monitor 🔴 Down";
                 return this.postNotification(notification, title, heartbeatJSON.msg, monitorJSON, "trigger");
             }
         } catch (error) {
@@ -91,13 +91,13 @@ class PagerDuty extends NotificationProvider {
                 },
                 routing_key: notification.pagerdutyIntegrationKey,
                 event_action: eventAction,
-                dedup_key: monitorInfo.id ? "Status Board/" + monitorInfo.id : "Status Board/test",
+                dedup_key: monitorInfo.id ? "Statusboard/" + monitorInfo.id : "Statusboard/test",
             },
         };
 
         const baseURL = await Settings.get("primaryBaseURL");
         if (baseURL && monitorInfo) {
-            options.client = "Status Board";
+            options.client = "Statusboard";
             options.client_url = baseURL + getMonitorRelativeURL(monitorInfo.id);
         }
 

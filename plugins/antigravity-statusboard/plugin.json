@@ -1,0 +1,18 @@
+{
+  "name": "statusboard",
+  "displayName": "Statusboard",
+  "version": "1.0.0",
+  "description": "Connect to Statusboard via MCP for live uptime monitoring, outage incidents, interactive triage console UI, and error stack-trace debugging.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "Digibranders",
+    "url": "https://github.com/digibranders/statusboard"
+  },
+  "homepage": "https://github.com/digibranders/statusboard",
+  "repository": "https://github.com/digibranders/statusboard",
+  "suggestedPrompts": [
+    "Show the live Statusboard dashboard and highlight any down monitors or unresolved errors",
+    "Fetch the top unresolved error issue stack trace and fix the root cause in this repo",
+    "Trigger cloud AI Auto-Fix PR dispatch for any active critical outages"
+  ]
+}

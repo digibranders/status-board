@@ -439,7 +439,7 @@ async function addNote(userId, issueId, text) {
 
 /**
  * Retention: old events go, issue totals stay until the issue itself has been quiet for the whole keep period.
- * @param {number} keepDays Keep period of Status Board, below 1 keeps issues forever. Events still expire.
+ * @param {number} keepDays Keep period of Statusboard, below 1 keeps issues forever. Events still expire.
  * @param {Date} now Current time
  * @returns {Promise<void>}
  */

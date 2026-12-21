@@ -11,7 +11,7 @@ const REQUESTS_PER_MINUTE = 600;
 // An envelope that carries its key only inside is read before the sender is known, so it gets a smaller allowance
 const MAX_UNAUTHENTICATED_BYTES = 256 * 1024;
 
-// Everything Status Board does not store. SDKs stop sending these for the given number of seconds.
+// Everything Statusboard does not store. SDKs stop sending these for the given number of seconds.
 const UNUSED =
     "transaction;span;session;replay;profile;profile_chunk;log_item;log_byte;trace_metric;attachment;monitor;feedback";
 

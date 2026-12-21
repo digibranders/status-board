@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A Go agent on each VPS pushes host, project and software-version data to Status Board, which stores history, derives project status, and shows it in a carefully organised Servers area.
+**Goal:** A Go agent on each VPS pushes host, project and software-version data to Statusboard, which stores history, derives project status, and shows it in a carefully organised Servers area.
 
-**Architecture:** A static Go agent reads cgroup v2 and `/proc`, groups nothing itself, and pushes gzip JSON batches over HTTPS with a per-server token. Status Board validates, queues, groups workloads into projects by priority-ordered rules, writes 30-second metrics plus rollups into SQLite, and exposes status through two new monitor types so alerts, status pages and the mobile app work unchanged. The UI follows the repo design system (`DESIGN_SYSTEM.md`) and drills from fleet to server to project.
+**Architecture:** A static Go agent reads cgroup v2 and `/proc`, groups nothing itself, and pushes gzip JSON batches over HTTPS with a per-server token. Statusboard validates, queues, groups workloads into projects by priority-ordered rules, writes 30-second metrics plus rollups into SQLite, and exposes status through two new monitor types so alerts, status pages and the mobile app work unchanged. The UI follows the repo design system (`DESIGN_SYSTEM.md`) and drills from fleet to server to project.
 
 **Tech Stack:** Go (agent, stdlib only), Node 24 + Express + redbean-node/knex + socket.io (server), Vue 3 + vue-chartjs/chart.js (UI), `node:test` and `go test`.
 
@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Agent interval 30 seconds. Agent limits `MemoryMax=40M`, `CPUQuota=10%`, unprivileged user, no inbound listener, no Docker socket by default (Docker names and labels need the opt-in `--docker-socket` flag).
-- Agent buffers about one hour (120 samples) on disk when Status Board is unreachable, then sends the backlog in order.
+- Agent buffers about one hour (120 samples) on disk when Statusboard is unreachable, then sends the backlog in order.
 - cgroup v2 and linux/amd64 + linux/arm64 only. Both known hosts are x86_64, cgroup v2.
 - Retention: 30-second rows for 48 hours, 5-minute averages for 30 days, hourly for 1 year.
 - Status: restart loop means more than 3 restarts in 10 minutes. A server is down after 3 silent intervals (90 seconds). A project is down when a registered matching workload is absent from the latest sample. A project whose rules never matched is `unknown`.
@@ -36,7 +36,7 @@
 ## File Structure
 
 ```
-agent/                         Go module github.com/digibranders/status-board/agent
+agent/                         Go module github.com/digibranders/statusboard/agent
   go.mod, VERSION, main.go
   internal/wire/               payload types
   internal/hostmetrics/        /proc host collector
@@ -46,7 +46,7 @@ agent/                         Go module github.com/digibranders/status-board/ag
   internal/software/           version inventory
   internal/spool/              disk buffer
   internal/push/               HTTPS client
-  dist/status-board-agent.service   systemd unit with limits
+  dist/statusboard-agent.service   systemd unit with limits
 db/knex_migrations/2026-12-20-0000-server-monitoring.js
 server/servers/                token.js, servers.js, payload.js, matching.js, status.js, ingest.js, metrics.js, agent-version.js
 server/routers/server-agent-router.js   ingest, install script, binary download
@@ -80,7 +80,7 @@ Wire format v1 (used by Tasks 1, 11, 14). Agent POSTs `{v:1, agent_version, sent
 
 - [ ] **Step 1: Write failing test** `TestPayloadRoundTrip`: marshal a payload with one sample and one workload whose `net_rx_bps` is nil, assert the JSON has `"net_rx_bps":null` and `"v":1`, and that unmarshalling returns an equal struct.
 - [ ] **Step 2:** Run `cd agent && go test ./internal/wire -count=1`. Expect FAIL (package missing).
-- [ ] **Step 3:** Create `go.mod` (`module github.com/digibranders/status-board/agent`, `go 1.23`) and the types.
+- [ ] **Step 3:** Create `go.mod` (`module github.com/digibranders/statusboard/agent`, `go 1.23`) and the types.
 - [ ] **Step 4:** Rerun. Expect PASS.
 - [ ] **Step 5:** Commit `feat(agent): wire format v1`.
 
@@ -160,11 +160,11 @@ Allowlist run with a 2-second timeout each, only when present: `nginx -v`, `post
 
 ### Task 8: Agent main loop, unit file and smoke test
 
-**Files:** Create `agent/main.go`, `agent/dist/status-board-agent.service`, Test `agent/main_test.go`
+**Files:** Create `agent/main.go`, `agent/dist/statusboard-agent.service`, Test `agent/main_test.go`
 
-**Interfaces:** Flags and env `--url/SB_URL`, `--token/SB_TOKEN`, `--interval` (default 30s), `--docker-socket` (default empty), `--spool-dir` (default `/var/lib/status-board-agent`). `func run(ctx, cfg Config) error` ticks every interval: collect host, workloads, merge systemd state and Docker info, `spool.Add`, then `Send` all spooled samples (commit only on success). On `ErrUnauthorized` log once and keep spooling. Facts and software are sent every 10 minutes and on the first send.
+**Interfaces:** Flags and env `--url/SB_URL`, `--token/SB_TOKEN`, `--interval` (default 30s), `--docker-socket` (default empty), `--spool-dir` (default `/var/lib/statusboard-agent`). `func run(ctx, cfg Config) error` ticks every interval: collect host, workloads, merge systemd state and Docker info, `spool.Add`, then `Send` all spooled samples (commit only on success). On `ErrUnauthorized` log once and keep spooling. Facts and software are sent every 10 minutes and on the first send.
 
-Unit file contains `User=status-board-agent`, `MemoryMax=40M`, `CPUQuota=10%`, `NoNewPrivileges=yes`, `ProtectSystem=strict`, `ReadWritePaths=/var/lib/status-board-agent`, `Restart=always`.
+Unit file contains `User=statusboard-agent`, `MemoryMax=40M`, `CPUQuota=10%`, `NoNewPrivileges=yes`, `ProtectSystem=strict`, `ReadWritePaths=/var/lib/statusboard-agent`, `Restart=always`.
 
 - [ ] **Step 1: Failing tests.** `TestRunPushesSamplesToServer` (run with a fake `/proc` and cgroup fixture tree and a 50ms interval against `httptest`, assert at least 2 payloads arrive with `v == 1`), `TestRunBuffersWhileServerDown` (server returns 503 twice then 200, assert the first successful payload contains the earlier samples in ts order), `TestUnitFileHasLimits` (reads the unit file, asserts the three limit lines).
 - [ ] **Step 2:** `go test . -count=1`. FAIL.
@@ -255,7 +255,7 @@ Tables, in the style of `2026-12-10-0000-error-tracking.js` (foreign keys, casca
 
 ### Task 15: Monitor types and linked monitors
 
-**Files:** Create `server/monitor-types/server-agent.js`, `server/monitor-types/server-project.js`; Modify `server/status-board-server.js` (register next to line 108), `server/servers/servers.js` and a new `server/servers/projects.js` (create and delete linked monitors); Test `test/backend-test/test-servers-monitors.js`
+**Files:** Create `server/monitor-types/server-agent.js`, `server/monitor-types/server-project.js`; Modify `server/statusboard-server.js` (register next to line 108), `server/servers/servers.js` and a new `server/servers/projects.js` (create and delete linked monitors); Test `test/backend-test/test-servers-monitors.js`
 
 **Interfaces:** `server-agent` `check()` reads the server row linked by `monitor_id`: UP when `last_seen` is within 90 seconds, otherwise throws `Agent silent for N minutes`. `server-project` `check()` computes status with `deriveProjectStatus` from the latest snapshot and registry: `up` sets UP, `degraded` sets PENDING with the reason, `down` throws the reason, `unknown` sets PENDING. `projects.js` exports `createProject(userId, serverId, {name, rules, errorProjectId?})`, `saveProject`, `deleteProject`, `listProjects(userId, serverId)`, `reorderProjects(userId, serverId, ids)`, `retireWorkload(userId, serverId, key)`. Creating a server or project creates its monitor with `R.dispense("monitor")` (fields `name`, `type`, `interval: 60`, `user_id`, `active: 1`, call `bean.validate()` then `R.store(bean)`), like the `add` handler in `server/server.js` around line 500. `startMonitor(userID, monitorID)` is private to `server/server.js`, so it is injected: every function in `projects.js` and `servers.js` that creates a monitor takes a `hooks` argument `{startMonitor: (userId, monitorId) => Promise<void>}` and calls it after the row is stored (tests pass a recording stub). Deleting uses the existing `Monitor.deleteMonitor(monitorId, userId)` from `server/model/monitor.js`, which stops the running check and removes the row.
 
@@ -291,9 +291,9 @@ Tables, in the style of `2026-12-10-0000-error-tracking.js` (foreign keys, casca
 
 ### Task 18: Agent distribution and install script
 
-**Files:** Modify `server/routers/server-agent-router.js` (add `GET /agent/install.sh`, `GET /agent/download/:arch`), `docker/dockerfile` (a Go build stage for the agent beside `build_healthcheck`, copying both binaries to `/app/agent/dist/status-board-agent-linux-amd64` and `-arm64`), `.dockerignore` (allow `agent/`); Test `test/backend-test/test-servers-install.js`
+**Files:** Modify `server/routers/server-agent-router.js` (add `GET /agent/install.sh`, `GET /agent/download/:arch`), `docker/dockerfile` (a Go build stage for the agent beside `build_healthcheck`, copying both binaries to `/app/agent/dist/statusboard-agent-linux-amd64` and `-arm64`), `.dockerignore` (allow `agent/`); Test `test/backend-test/test-servers-install.js`
 
-**Interfaces:** `GET /agent/install.sh?token=...` returns a POSIX shell script (token and base URL filled in) that: checks `uname -m` and cgroup v2, downloads the binary from `/agent/download/<arch>` and verifies a `.sha256` served beside it, creates user `status-board-agent`, installs the unit file with the limits, writes `/etc/status-board-agent.env` with mode 600, and enables the service. Unknown arch returns 404. The token in the script is whatever the caller passed and is never logged.
+**Interfaces:** `GET /agent/install.sh?token=...` returns a POSIX shell script (token and base URL filled in) that: checks `uname -m` and cgroup v2, downloads the binary from `/agent/download/<arch>` and verifies a `.sha256` served beside it, creates user `statusboard-agent`, installs the unit file with the limits, writes `/etc/statusboard-agent.env` with mode 600, and enables the service. Unknown arch returns 404. The token in the script is whatever the caller passed and is never logged.
 
 - [ ] **Step 1: Failing tests.** `install.sh includes the base url and token and the three limit lines`, `download serves a file for amd64 and arm64 and 404 for mips`, `sha256 route matches the file`, `install.sh refuses a missing token with 400`.
 - [ ] **Step 2:** Run the file. FAIL.

@@ -41,7 +41,7 @@ export const devOriginList = [
     "http://localhost:3002",
 ];
 
-export const appName = "Status Board";
+export const appName = "Statusboard";
 export const DOWN = 0;
 export const UP = 1;
 export const PENDING = 2;
@@ -218,7 +218,7 @@ export function debug(msg: unknown) {
 
 class Logger {
     /**
-     * STATUS_BOARD_HIDE_LOG=debug_monitor,info_monitor
+     * STATUSBOARD_HIDE_LOG=debug_monitor,info_monitor
      *
      * Example:
      *  [
@@ -237,8 +237,8 @@ class Logger {
      *
      */
     constructor() {
-        if (typeof process !== "undefined" && process.env.STATUS_BOARD_HIDE_LOG) {
-            const list = process.env.STATUS_BOARD_HIDE_LOG.split(",").map((v) => v.toLowerCase());
+        if (typeof process !== "undefined" && process.env.STATUSBOARD_HIDE_LOG) {
+            const list = process.env.STATUSBOARD_HIDE_LOG.split(",").map((v) => v.toLowerCase());
 
             for (const pair of list) {
                 // split first "_" only
@@ -249,7 +249,7 @@ class Logger {
                 }
             }
 
-            this.debug("server", "STATUS_BOARD_HIDE_LOG is set");
+            this.debug("server", "STATUSBOARD_HIDE_LOG is set");
             this.debug("server", this.hideLog);
         }
     }
@@ -279,7 +279,7 @@ class Logger {
             now = dayjs().format();
         }
 
-        if (process.env.STATUS_BOARD_LOG_FORMAT === "json") {
+        if (process.env.STATUSBOARD_LOG_FORMAT === "json") {
             const msgString = msg
                 .map((m) => {
                     if (typeof m === "string") {

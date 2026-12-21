@@ -13,7 +13,7 @@ test("Basic Auth", async (t) => {
         await auth().api.createUser({
             body: {
                 name: "admin",
-                email: "admin@noreply.status-board.internal",
+                email: "admin@noreply.statusboard.internal",
                 password: "Board-Test-8f4Q2xR9p",
                 role: "admin",
                 data: {
@@ -44,7 +44,7 @@ test("Basic Auth", async (t) => {
             auth().api.createUser({
                 body: {
                     name,
-                    email: `${name}@noreply.status-board.internal`,
+                    email: `${name}@noreply.statusboard.internal`,
                     password,
                     role: "admin",
                     data: { username: name },

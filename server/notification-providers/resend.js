@@ -20,11 +20,11 @@ class Resend extends NotificationProvider {
             config = this.getAxiosConfigWithProxy(config);
             const email = notification.resendFromEmail.trim();
 
-            const fromName = notification.resendFromName?.trim() || "Status Board";
+            const fromName = notification.resendFromName?.trim() || "Statusboard";
             let data = {
                 from: `${fromName} <${email}>`,
                 to: notification.resendToEmail,
-                subject: notification.resendSubject || "Notification from Your Status Board",
+                subject: notification.resendSubject || "Notification from Your Statusboard",
                 // supplied text directly instead of html
                 text: msg,
             };

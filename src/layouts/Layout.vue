@@ -4,7 +4,7 @@
             {{ $root.connectionErrorMsg }}
             <span v-if="$root.showReverseProxyGuide">
                 {{ $t("Using a Reverse Proxy?") }}
-                <a href="https://github.com/digibranders/status-board/blob/main/docs/reverse-proxy.md" target="_blank">
+                <a href="https://github.com/digibranders/statusboard/blob/main/docs/reverse-proxy.md" target="_blank">
                     {{ $t("Check how to config it for WebSocket") }}
                 </a>
             </span>
@@ -20,7 +20,7 @@
             <div class="ui-sidebar__brand-row">
                 <router-link to="/dashboard" class="ui-sidebar__brand">
                     <img class="ui-sidebar__logo" width="26" height="26" src="/icon.svg" alt="" />
-                    <span class="ui-sidebar__brand-text">{{ $t("Status Board") }}</span>
+                    <span class="ui-sidebar__brand-text">{{ $t("Statusboard") }}</span>
                 </router-link>
                 <button
                     class="ui-sidebar__collapse-btn"
@@ -122,7 +122,7 @@
                 <a
                     v-if="hasNewVersion"
                     target="_blank"
-                    href="https://github.com/digibranders/status-board/releases"
+                    href="https://github.com/digibranders/statusboard/releases"
                     class="ui-sidebar__update"
                     :title="sidebarCollapsed ? $t('New Update') : null"
                 >
@@ -170,7 +170,7 @@
         <header v-else-if="$root.isMobile" class="ui-mobile-header">
             <router-link to="/dashboard" class="ui-sidebar__brand">
                 <img class="ui-sidebar__logo" width="24" height="24" src="/icon.svg" alt="" />
-                <span>{{ $t("Status Board") }}</span>
+                <span>{{ $t("Statusboard") }}</span>
             </router-link>
         </header>
 
@@ -423,7 +423,7 @@ export default {
          * @returns {void}
          */
         openHelp() {
-            window.open("https://github.com/digibranders/status-board/tree/master/docs", "_blank");
+            window.open("https://github.com/digibranders/statusboard/tree/master/docs", "_blank");
         },
     },
 };

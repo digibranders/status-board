@@ -9,7 +9,7 @@ describe("parseSha256File()", () => {
     });
 
     it("reads the digest from a line written by sha256sum, which adds the file name", () => {
-        expect(parseSha256File(`${DIGEST}  status-board-1.4.0.apk\n`)).toBe(DIGEST);
+        expect(parseSha256File(`${DIGEST}  statusboard-1.4.0.apk\n`)).toBe(DIGEST);
     });
 
     it("lowercases an upper case digest", () => {

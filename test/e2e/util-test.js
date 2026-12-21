@@ -2,7 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const serverUrl = require("../../playwright.config.js").url;
 
-const dbPath = "./../../data/playwright-test/status-board.db";
+const dbPath = "./../../data/playwright-test/statusboard.db";
 
 /**
  * @param {TestInfo} testInfo Test info

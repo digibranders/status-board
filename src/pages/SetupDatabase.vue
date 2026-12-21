@@ -98,7 +98,7 @@
 
                         <div v-if="isProvidedMariaDBSocket" class="ui-setupdb__short ui-setupdb__socket-hint text-start">
                             <i18n-t keypath="mariadbSocketPathDetectedHelptext" tag="div" class="form-text">
-                                <code>STATUS_BOARD_DB_SOCKET</code>
+                                <code>STATUSBOARD_DB_SOCKET</code>
                             </i18n-t>
                         </div>
 
@@ -179,7 +179,7 @@ export default {
                 hostname: "",
                 username: "",
                 password: "",
-                dbName: "status_board",
+                dbName: "statusboard",
                 ssl: false,
                 ca: "",
             },

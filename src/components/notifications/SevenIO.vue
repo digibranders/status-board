@@ -16,7 +16,7 @@
             type="text"
             :label="$t('senderSevenIO')"
             autocomplete="false"
-            placeholder="Status Board"
+            placeholder="Statusboard"
         />
     </div>
 
