@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { Bug, Plus } from "phosphor-react-native";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { FlatList, StyleSheet, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useApp } from "@/core/app/useApp";
 import { messageOf } from "@/core/errors";
 import { listProjects } from "@/core/errors/api";
@@ -14,7 +14,7 @@ import { Screen } from "@/ui/Screen";
 import { Skeleton } from "@/ui/Skeleton";
 import { Text } from "@/ui/Text";
 import { useTheme } from "@/ui/theme";
-import { space } from "@/ui/tokens";
+import { radius, space } from "@/ui/tokens";
 import { useNow } from "@/ui/useNow";
 
 /** Error projects, one per app. Each row opens its setup guide, which also shows whether events have arrived. */
@@ -106,7 +106,21 @@ export default function ProjectsScreen() {
 
     return (
         <Screen padded={false}>
-            <Header title="Projects" />
+            <Header
+                title="Error projects"
+                left="menu"
+                right={
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Add error project"
+                        hitSlop={8}
+                        onPress={() => router.push("/error-project/new")}
+                        style={[styles.addBtn, { backgroundColor: t.surfaceHigh, borderColor: t.line }]}
+                    >
+                        <Plus size={19} color={t.text} weight="bold" />
+                    </Pressable>
+                }
+            />
             <FlatList
                 data={projects ?? []}
                 keyExtractor={(project) => String(project.id)}
@@ -124,6 +138,14 @@ export default function ProjectsScreen() {
 }
 
 const styles = StyleSheet.create({
+    addBtn: {
+        width: 36,
+        height: 36,
+        borderRadius: radius.control,
+        borderWidth: StyleSheet.hairlineWidth,
+        alignItems: "center",
+        justifyContent: "center",
+    },
     list: { paddingHorizontal: space.lg, paddingBottom: space.xxl },
     header: { paddingTop: space.sm, paddingBottom: space.md, gap: space.md },
     errorBox: { gap: space.sm },

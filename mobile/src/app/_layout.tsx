@@ -19,6 +19,8 @@ import { shouldRefreshRegistration } from "@/core/push/registered";
 import { registerAlertTask } from "@/core/push/task";
 import { checkForUpdates } from "@/core/update/updateStore";
 import { UpdatePopup } from "@/features/update/UpdatePopup";
+import { DrawerProvider } from "@/features/navigation/DrawerContext";
+import { SidebarDrawer } from "@/features/navigation/SidebarDrawer";
 import { ThemeProvider, useTheme } from "@/ui/theme";
 
 void SplashScreen.preventAutoHideAsync();
@@ -107,7 +109,7 @@ function Navigator() {
     }, [signedIn]);
 
     return (
-        <>
+        <DrawerProvider>
             <StatusBar style={scheme === "dark" ? "light" : "dark"} />
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg } }}>
                 <Stack.Protected guard={signedIn}>
@@ -115,6 +117,8 @@ function Navigator() {
                     <Stack.Screen name="alerts" />
                     <Stack.Screen name="pages" />
                     <Stack.Screen name="projects" />
+                    <Stack.Screen name="brand/[id]" />
+                    <Stack.Screen name="maintenance" />
                     <Stack.Screen name="server/new" options={{ presentation: "modal" }} />
                     <Stack.Screen name="server/[id]" />
                     <Stack.Screen name="server/project" />
@@ -140,7 +144,8 @@ function Navigator() {
                 </Stack.Protected>
             </Stack>
             {signedIn && <UpdatePopup />}
-        </>
+            {signedIn && <SidebarDrawer />}
+        </DrawerProvider>
     );
 }
 

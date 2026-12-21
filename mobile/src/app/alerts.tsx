@@ -1,6 +1,6 @@
 import Constants from "expo-constants";
 import { useFocusEffect, useRouter } from "expo-router";
-import { CaretRight, CheckCircle, WarningCircle } from "phosphor-react-native";
+import { CaretRight, CheckCircle, Plus, WarningCircle } from "phosphor-react-native";
 import { useCallback, useState } from "react";
 import { Linking, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useApp, useRest } from "@/core/app/useApp";
@@ -17,7 +17,7 @@ import { Screen } from "@/ui/Screen";
 import { timeAgo } from "@/ui/format";
 import { Text } from "@/ui/Text";
 import { useTheme } from "@/ui/theme";
-import { space } from "@/ui/tokens";
+import { radius, space } from "@/ui/tokens";
 import { useNow } from "@/ui/useNow";
 
 interface Check {
@@ -125,7 +125,21 @@ export default function AlertsScreen() {
 
     return (
         <Screen scroll edges={["top", "bottom"]}>
-            <Header title="Alerts & channels" />
+            <Header
+                title="Alerts & channels"
+                left="menu"
+                right={
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Add notification channel"
+                        hitSlop={8}
+                        onPress={() => router.push("/channel/new")}
+                        style={[styles.addBtn, { backgroundColor: t.surfaceHigh, borderColor: t.line }]}
+                    >
+                        <Plus size={19} color={t.text} weight="bold" />
+                    </Pressable>
+                }
+            />
             <ConnectionBanner />
 
             {Platform.OS === "android" ? <ReadinessCard /> : null}
@@ -216,6 +230,14 @@ export default function AlertsScreen() {
 }
 
 const styles = StyleSheet.create({
+    addBtn: {
+        width: 36,
+        height: 36,
+        borderRadius: radius.control,
+        borderWidth: StyleSheet.hairlineWidth,
+        alignItems: "center",
+        justifyContent: "center",
+    },
     row: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: space.md },
     check: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 44, borderBottomWidth: StyleSheet.hairlineWidth },
     checkText: { flex: 1 },

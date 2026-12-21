@@ -7,6 +7,7 @@ import type { IncidentItem, IncidentState } from "@/core/api/mobileRest";
 import { messageOf } from "@/core/errors";
 import { incidentRoute } from "@/core/push/actions";
 import { ConnectionBanner } from "@/features/ConnectionBanner";
+import { DrawerMenuButton } from "@/features/navigation/DrawerMenuButton";
 import { Button } from "@/ui/Button";
 import { EmptyState } from "@/ui/EmptyState";
 import { formatDuration, parseServerTime, timeAgo } from "@/ui/format";
@@ -62,9 +63,12 @@ export default function IncidentsScreen() {
 
     const header = (
         <View style={styles.header}>
-            <Text variant="largeTitle" weight="medium" style={styles.title}>
-                Incidents
-            </Text>
+            <View style={styles.titleRow}>
+                <DrawerMenuButton />
+                <Text variant="largeTitle" weight="medium" style={styles.title}>
+                    Incidents
+                </Text>
+            </View>
             <ConnectionBanner />
             <View style={styles.chips}>
                 {FILTERS.map((chip) => {
@@ -159,7 +163,8 @@ function IncidentRow({ item, onAcknowledge }: { item: IncidentItem; onAcknowledg
 
 const styles = StyleSheet.create({
     header: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md },
-    title: { marginBottom: space.md },
+    titleRow: { flexDirection: "row", alignItems: "center", gap: space.md, marginBottom: space.md },
+    title: { flex: 1 },
     chips: { flexDirection: "row", gap: space.sm },
     chip: { minHeight: 32, paddingHorizontal: space.md, borderWidth: 1, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
     error: { marginTop: space.sm },

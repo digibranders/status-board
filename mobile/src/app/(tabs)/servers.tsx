@@ -8,6 +8,7 @@ import { getFleet } from "@/core/servers/api";
 import { filterAndSortServers, fleetAttention, formatPercent } from "@/core/servers/format";
 import type { FleetReply } from "@/core/servers/types";
 import { ConnectionBanner } from "@/features/ConnectionBanner";
+import { DrawerMenuButton } from "@/features/navigation/DrawerMenuButton";
 import { AllProjectsView } from "@/features/servers/AllProjectsView";
 import { ProjectIcon } from "@/features/servers/ProjectIcon";
 import { ServerCard } from "@/features/servers/ServerCard";
@@ -94,6 +95,7 @@ export default function ServersScreen() {
     const topSwitcher = (
         <View style={styles.topSwitchWrap}>
             <View style={styles.titleRow}>
+                <DrawerMenuButton />
                 <Text variant="largeTitle" weight="medium" style={styles.title}>
                     {mode === "fleet" ? "Servers" : "Projects"}
                 </Text>

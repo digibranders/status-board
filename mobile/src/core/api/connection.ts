@@ -32,6 +32,7 @@ export interface ConnectionSink {
     onHeartbeatList: (monitorId: number, list: Heartbeat[], overwrite: boolean) => void;
     onNotificationList: (list: RawNotification[]) => void;
     onStatusPageList: (list: Record<string, StatusPageSummary>) => void;
+    onMaintenanceList?: (list: Record<string, unknown>) => void;
     onUptime: (monitorId: number, window: number | string, value: number) => void;
     onAlarmState: (state: AlarmState) => void;
     /** The server's error data changed for this project: an event arrived, or someone changed an issue or project */
@@ -101,6 +102,7 @@ export function createConnection({
         );
         target.on("notificationList", (list: RawNotification[]) => sink.onNotificationList(list));
         target.on("statusPageList", (list: Record<string, StatusPageSummary>) => sink.onStatusPageList(list));
+        target.on("maintenanceList", (list: Record<string, unknown>) => sink.onMaintenanceList?.(list));
         target.on("uptime", (id: number, window: number | string, value: number) => sink.onUptime(id, window, value));
         target.on("alarmState", (state: AlarmState) => sink.onAlarmState(state));
         target.on("errorsChanged", (projectId: number) => sink.onErrorsChanged(projectId));
