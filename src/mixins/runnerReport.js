@@ -1,6 +1,5 @@
 import servers from "./servers";
-
-const RELOAD_DEBOUNCE_MS = 500;
+import { debounce } from "../util-runners";
 
 /**
  * Shared loading for the Repos, Workflows and Capacity pages: one socket event that takes
@@ -16,7 +15,6 @@ export default {
             error: "",
             report: null,
             reportSeq: 0,
-            reloadTimer: null,
         };
     },
     computed: {
@@ -51,6 +49,7 @@ export default {
     },
     created() {
         this.pagePath = this.$route.path;
+        this.scheduleLoad = debounce(() => this.load({ silent: true }));
     },
     mounted() {
         this.$root.emitter.on("ciRunsChanged", this.scheduleLoad);
@@ -60,10 +59,7 @@ export default {
         this.$root.emitter.off("ciRunsChanged", this.scheduleLoad);
         // A reply that arrives after this is dropped
         this.reportSeq++;
-        if (this.reloadTimer) {
-            clearTimeout(this.reloadTimer);
-            this.reloadTimer = null;
-        }
+        this.scheduleLoad.cancel();
     },
     methods: {
         /**
@@ -81,30 +77,14 @@ export default {
                 this.loading = this.report === null;
             }
             const request = { days: this.days, ...this.extraOptions() };
+            const call = silent ? this.callServersQuiet : this.callServers;
             const settle = () => {
                 if (seq === this.reportSeq) {
                     this.loading = false;
                     this.busy = false;
                 }
             };
-            if (silent) {
-                // Not callServers: it toasts every refusal, and a background refresh must stay silent
-                return new Promise((resolve) => {
-                    this.$root.getSocket().emit(this.reportEvent, request, (res) => {
-                        if (seq === this.reportSeq) {
-                            if (res?.ok) {
-                                this.report = res;
-                                this.error = "";
-                            } else if (this.report === null) {
-                                this.error = res?.msg || this.$t("Failed to load this page");
-                            }
-                        }
-                        settle();
-                        resolve();
-                    });
-                });
-            }
-            return this.callServers(this.reportEvent, request)
+            return call.call(this, this.reportEvent, request)
                 .then((reply) => {
                     if (seq === this.reportSeq) {
                         this.report = reply;
@@ -112,7 +92,8 @@ export default {
                     }
                 })
                 .catch((err) => {
-                    if (seq === this.reportSeq) {
+                    // A background refresh keeps what is on screen once there is data
+                    if (seq === this.reportSeq && (!silent || this.report === null)) {
                         this.error = err?.message || this.$t("Failed to load this page");
                     }
                 })
@@ -125,20 +106,6 @@ export default {
          */
         extraOptions() {
             return {};
-        },
-
-        /**
-         * Debounce background reloads after a push event.
-         * @returns {void}
-         */
-        scheduleLoad() {
-            if (this.reloadTimer) {
-                clearTimeout(this.reloadTimer);
-            }
-            this.reloadTimer = setTimeout(() => {
-                this.reloadTimer = null;
-                this.load({ silent: true });
-            }, RELOAD_DEBOUNCE_MS);
         },
 
         /**

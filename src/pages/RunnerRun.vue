@@ -80,7 +80,7 @@
                 <div class="ui-run__tiles">
                     <StatTile
                         :label="$t('Duration')"
-                        :value="seconds(run.durationSeconds)"
+                        :value="seconds(durationNow())"
                         :hint="Number.isFinite(run.usualSeconds) ? $t('usual {time}', { time: seconds(run.usualSeconds) }) : ''"
                         :tone="run.slow ? 'pending' : ''"
                     />
@@ -175,7 +175,9 @@
                 </section>
 
                 <section v-if="run.history.length" class="ui-run__section">
-                    <h2 class="ui-run__heading">{{ $t("Last {n} runs of this job", { n: run.history.length }) }}</h2>
+                    <h2 class="ui-run__heading">
+                        {{ run.history.length === 1 ? $t("Last run of this job") : $t("Last {n} runs of this job", { n: run.history.length }) }}
+                    </h2>
                     <ul class="ui-run__history">
                         <li v-for="past in run.history" :key="past.id" class="ui-run__history-item">
                             <router-link
@@ -199,11 +201,10 @@
 <script>
 import LaneRow from "../components/runners/LaneRow.vue";
 import RunChart from "../components/runners/RunChart.vue";
-import { avgCores, memShare, runDuration, runState, slowRatio } from "../util-runners";
+import { avgCores, debounce, memShare, runDuration, runState, slowRatio } from "../util-runners";
 import { formatBytes } from "../util-servers";
 import servers from "../mixins/servers";
 
-const RELOAD_DEBOUNCE_MS = 500;
 const NOT_FOUND = "Run not found";
 // A bar for a step this many times slower than usual (or more) fills the cell
 const BAR_FULL_RATIO = 4;
@@ -220,7 +221,6 @@ export default {
             run: null,
             loadedOnce: false,
             requestSeq: 0,
-            reloadTimer: null,
             inset: { left: 40, right: 0 },
         };
     },
@@ -402,16 +402,16 @@ export default {
             }
         },
     },
+    created() {
+        this.scheduleLoad = debounce(() => this.load({ silent: true }));
+    },
     mounted() {
         this.$root.emitter.on("ciRunsChanged", this.scheduleLoad);
         this.load();
     },
     beforeUnmount() {
         this.$root.emitter.off("ciRunsChanged", this.scheduleLoad);
-        if (this.reloadTimer) {
-            clearTimeout(this.reloadTimer);
-            this.reloadTimer = null;
-        }
+        this.scheduleLoad.cancel();
     },
     methods: {
         /**
@@ -432,7 +432,8 @@ export default {
                 this.error = "";
                 this.notFound = false;
             }
-            return this.callServers("getCiRun", this.runId)
+            const call = silent ? this.callServersQuiet : this.callServers;
+            return call.call(this, "getCiRun", this.runId)
                 .then((reply) => {
                     if (seq !== this.requestSeq) {
                         return;
@@ -461,17 +462,14 @@ export default {
         },
 
         /**
-         * Debounce background reloads after a push event.
-         * @returns {void}
+         * @returns {?number} Length of the run, read at render; the time so far for one in progress, null when unknown
          */
-        scheduleLoad() {
-            if (this.reloadTimer) {
-                clearTimeout(this.reloadTimer);
+        durationNow() {
+            const run = this.run;
+            if (run.status === "in_progress" && !run.stale && Number.isFinite(run.startedAt)) {
+                return Math.max(0, Math.floor(Date.now() / 1000) - run.startedAt);
             }
-            this.reloadTimer = setTimeout(() => {
-                this.reloadTimer = null;
-                this.load({ silent: true });
-            }, RELOAD_DEBOUNCE_MS);
+            return run.durationSeconds;
         },
 
         /**

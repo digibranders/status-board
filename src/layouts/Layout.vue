@@ -268,6 +268,7 @@ import CommandPalette from "../components/CommandPalette.vue";
 import compareVersions from "compare-versions";
 import { useToast } from "vue-toastification";
 import { readStoredSidebarWidth, writeStoredSidebarWidth } from "../util-frontend";
+import { debounce } from "../util-runners";
 const toast = useToast();
 
 const SIDEBAR_WIDTH_STORAGE_KEY = "sidebarWidth";
@@ -354,7 +355,9 @@ export default {
 
     mounted() {
         window.addEventListener("keydown", this.onGlobalKeydown);
-        this.$root.emitter.on("ciRunsChanged", this.loadCiRunning);
+        // A burst of webhook events sends one request, not one each
+        this.scheduleCiRunning = debounce(this.loadCiRunning);
+        this.$root.emitter.on("ciRunsChanged", this.scheduleCiRunning);
 
         try {
             this.storedSidebarCollapsed = localStorage.getItem("sidebarCollapsed") === "true";
@@ -380,7 +383,8 @@ export default {
 
     beforeUnmount() {
         window.removeEventListener("keydown", this.onGlobalKeydown);
-        this.$root.emitter.off("ciRunsChanged", this.loadCiRunning);
+        this.$root.emitter.off("ciRunsChanged", this.scheduleCiRunning);
+        this.scheduleCiRunning.cancel();
         this.toastContainerObserver.disconnect();
     },
 

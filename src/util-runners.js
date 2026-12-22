@@ -20,7 +20,32 @@ const STATES = {
     passed: { key: "passed", tone: "up", icon: "check-circle", label: "Passed" },
     failed: { key: "failed", tone: "down", icon: "times-circle", label: "Failed" },
     cancelled: { key: "cancelled", tone: "neutral", icon: "ban", label: "Cancelled" },
+    other: { key: "other", tone: "neutral", icon: "question-circle", label: "Other" },
 };
+
+export const RELOAD_DEBOUNCE_MS = 500;
+
+/**
+ * Run a function once after a quiet period; each call restarts the wait.
+ * @param {Function} fn Function to run
+ * @param {number} ms Quiet period in milliseconds
+ * @returns {Function} The debounced function; its cancel() drops a pending run
+ */
+export function debounce(fn, ms = RELOAD_DEBOUNCE_MS) {
+    let timer = null;
+    const debounced = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+            timer = null;
+            fn();
+        }, ms);
+    };
+    debounced.cancel = () => {
+        clearTimeout(timer);
+        timer = null;
+    };
+    return debounced;
+}
 
 /**
  * Describe how a run should look.
@@ -29,7 +54,7 @@ const STATES = {
  */
 export function runState(run) {
     if (run.status === "queued") {
-        return { ...STATES.queued };
+        return { ...(run.stale ? STATES.stale : STATES.queued) };
     }
     if (run.status === "in_progress") {
         return { ...(run.stale ? STATES.stale : STATES.running) };
@@ -40,7 +65,10 @@ export function runState(run) {
     if (run.conclusion === "failure" || run.conclusion === "timed_out") {
         return { ...STATES.failed };
     }
-    return { ...STATES.cancelled };
+    if (run.conclusion === "cancelled") {
+        return { ...STATES.cancelled };
+    }
+    return { ...STATES.other };
 }
 
 /**
@@ -174,23 +202,11 @@ export function foldHours(hours, offsetMinutes) {
 }
 
 /**
- * A clock time for a UTC hour on the viewer's clock.
- * @param {number} utcHour 0 to 23
- * @param {number} offsetMinutes Minutes the viewer's clock is ahead of UTC
- * @returns {string} "HH:MM"
- */
-function localClock(utcHour, offsetMinutes) {
-    const minutes = (((utcHour * 60 + offsetMinutes) % 1440) + 1440) % 1440;
-    return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-}
-
-/**
  * Words, number and link for one needs-attention item.
  * @param {{kind: string, repo: ?string, workflowName: ?string, jobName: ?string, value: number, detail: object}} item Item from the server
- * @param {number} offsetMinutes Minutes the viewer's clock is ahead of UTC, for the queue hours
  * @returns {{icon: string, tone: string, title: Array, detail: Array, value: string, to: string}} Title and detail are [en.json key, params]
  */
-export function attentionText(item, offsetMinutes = 0) {
+export function attentionText(item) {
     const query = new URLSearchParams();
     const job = () => {
         query.set("repo", item.repo);
@@ -246,7 +262,7 @@ export function attentionText(item, offsetMinutes = 0) {
         icon: "stream",
         tone: "pending",
         title: [ "Jobs queue up", {} ],
-        detail: [ "Jobs that waited over 2 minutes: {count}, mostly {from} to {to}", { count: d.count, from: localClock(d.fromHour, offsetMinutes), to: localClock(d.toHour, offsetMinutes) } ],
+        detail: [ "Jobs that waited over 2 minutes: {count}, mostly {from} to {to}", { count: d.count, from: hourClock(d.fromHour), to: hourClock(d.toHour) } ],
         value: runDuration(item.value),
         to: link(),
     };
@@ -262,4 +278,87 @@ export function percentText(value) {
         return "-";
     }
     return value > 0 && value < 1 ? "<1%" : `${Math.round(value)}%`;
+}
+
+/**
+ * @param {number} hour 0 to 23
+ * @returns {string} "HH:00"
+ */
+function hourClock(hour) {
+    return `${String(hour).padStart(2, "0")}:00`;
+}
+
+export const SORTS = [ "time", "duration", "cpu", "mem", "wait" ];
+export const FLAGS = [ "slow", "heavy", "waited" ];
+export const RESULTS = [ "success", "failure", "cancelled", "running", "queued" ];
+
+/**
+ * @param {*} value A query value, which may be repeated in the address
+ * @returns {?string} The first value when it is a string
+ */
+function firstString(value) {
+    const one = Array.isArray(value) ? value[0] : value;
+    return typeof one === "string" ? one : null;
+}
+
+/**
+ * Read the address query, which is untrusted input, into list options.
+ * @param {object} query Route query
+ * @returns {{repo: ?string, result: ?string, serverId: ?number, flag: ?string, job: ?{workflow: string, job: string}, sort: string, dir: string, page: number}} Clean options
+ */
+export function parseQuery(query) {
+    const repo = firstString(query.repo);
+    const result = firstString(query.result);
+    const sort = firstString(query.sort);
+    const flag = firstString(query.flag);
+    const workflow = firstString(query.workflow);
+    const jobName = firstString(query.job);
+    const serverId = Number.parseInt(firstString(query.server), 10);
+    const page = Number.parseInt(firstString(query.page), 10);
+    return {
+        repo: repo || null,
+        result: RESULTS.includes(result) ? result : null,
+        serverId: Number.isInteger(serverId) && serverId > 0 ? serverId : null,
+        flag: FLAGS.includes(flag) ? flag : null,
+        // A job needs all three names; GitHub can send an empty workflow name, which is still a name
+        job: repo && workflow !== null && jobName ? { workflow, job: jobName } : null,
+        sort: SORTS.includes(sort) ? sort : "time",
+        dir: firstString(query.dir) === "asc" ? "asc" : "desc",
+        page: Number.isInteger(page) && page > 0 ? page : 1,
+    };
+}
+
+/**
+ * Write list options as an address query, leaving out defaults.
+ * @param {object} options Options as parseQuery returns them
+ * @returns {object} Route query
+ */
+export function toQuery(options) {
+    const query = {};
+    if (options.repo) {
+        query.repo = options.repo;
+    }
+    if (options.result) {
+        query.result = options.result;
+    }
+    if (options.serverId) {
+        query.server = String(options.serverId);
+    }
+    if (options.flag) {
+        query.flag = options.flag;
+    }
+    if (options.job && options.repo) {
+        query.workflow = options.job.workflow;
+        query.job = options.job.job;
+    }
+    if (options.sort !== "time") {
+        query.sort = options.sort;
+    }
+    if (options.dir !== "desc") {
+        query.dir = options.dir;
+    }
+    if (options.page > 1) {
+        query.page = String(options.page);
+    }
+    return query;
 }

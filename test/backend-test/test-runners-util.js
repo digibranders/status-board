@@ -1,7 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert");
 
-const { runState, slowRatio, avgCores, memShare, webhookUrl, lanePosition, progressPercent, runDuration, foldHours, attentionText, RUNNER_PAGES, percentText } = require("../../src/util-runners");
+const { runState, slowRatio, avgCores, memShare, webhookUrl, lanePosition, progressPercent, runDuration, foldHours, attentionText, RUNNER_PAGES, percentText, parseQuery, toQuery, debounce } = require("../../src/util-runners");
 
 test("runState covers every status", () => {
     assert.strictEqual(runState({ status: "queued" }).key, "queued");
@@ -9,7 +9,53 @@ test("runState covers every status", () => {
     assert.strictEqual(runState({ status: "in_progress", stale: true }).label, "Unknown result");
     assert.strictEqual(runState({ status: "completed", conclusion: "success" }).tone, "up");
     assert.strictEqual(runState({ status: "completed", conclusion: "timed_out" }).key, "failed");
-    assert.strictEqual(runState({ status: "completed", conclusion: "skipped" }).key, "cancelled");
+    assert.strictEqual(runState({ status: "completed", conclusion: "cancelled" }).label, "Cancelled");
+});
+
+test("runState reads a stale queued run as unknown, like a stale running one", () => {
+    assert.strictEqual(runState({ status: "queued", stale: true }).key, "stale");
+    assert.strictEqual(runState({ status: "queued", stale: false }).key, "queued");
+});
+
+test("any other conclusion is Other with the neutral tone, not Cancelled", () => {
+    for (const conclusion of [ "skipped", "neutral", "action_required", null ]) {
+        const state = runState({ status: "completed", conclusion });
+        assert.deepStrictEqual([ state.key, state.label, state.tone ], [ "other", "Other", "neutral" ]);
+    }
+});
+
+test("parseQuery and toQuery round trip every option", () => {
+    const options = { repo: "a/b", result: "failure", serverId: 3, flag: "slow", job: { workflow: "CI", job: "build" }, sort: "duration", dir: "asc", page: 4 };
+    assert.deepStrictEqual(parseQuery(toQuery(options)), options);
+    assert.deepStrictEqual(toQuery(parseQuery({})), {});
+});
+
+test("parseQuery drops what it does not understand and takes the first of a repeated value", () => {
+    const parsed = parseQuery({ repo: [ "a/b", "c/d" ], result: "bogus", server: "-2", flag: "x", sort: "nope", dir: "up", page: "0" });
+    assert.deepStrictEqual(parsed, { repo: "a/b", result: null, serverId: null, flag: null, job: null, sort: "time", dir: "desc", page: 1 });
+    // A job needs its repo and a job name
+    assert.strictEqual(parseQuery({ workflow: "CI", job: "build" }).job, null);
+});
+
+test("a job whose workflow name is empty keeps its filter", () => {
+    const query = { repo: "a/b", workflow: "", job: "build" };
+    const parsed = parseQuery(query);
+    assert.deepStrictEqual(parsed.job, { workflow: "", job: "build" });
+    assert.deepStrictEqual(toQuery(parsed), query);
+});
+
+test("debounce runs once after the quiet period and can be cancelled", async () => {
+    let calls = 0;
+    const run = debounce(() => calls++, 10);
+    run();
+    run();
+    run();
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.strictEqual(calls, 1);
+    run();
+    run.cancel();
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.strictEqual(calls, 1);
 });
 
 test("ratios and shares never divide by zero", () => {
@@ -107,11 +153,12 @@ test("attentionText for the other kinds", () => {
     const memory = attentionText({ kind: "memory", repo: "a/b", workflowName: null, jobName: null, value: 5.9 * 1024 ** 3, detail: { count: 4 } });
     assert.strictEqual(memory.value, "5.9 GB");
     assert.strictEqual(memory.to, "/runners/runs?repo=a%2Fb&flag=heavy");
-    const queue = attentionText({ kind: "queue", repo: null, workflowName: null, jobName: null, value: 430, detail: { count: 14, fromHour: 9, toHour: 10 } }, 330);
+    const queue = attentionText({ kind: "queue", repo: null, workflowName: null, jobName: null, value: 430, detail: { count: 14, fromHour: 15, toHour: 16 } });
     assert.strictEqual(queue.value, "7m 10s");
     assert.strictEqual(queue.to, "/runners/runs?flag=waited");
-    assert.strictEqual(queue.detail[1].from, "14:30");
-    assert.strictEqual(queue.detail[1].to, "15:30");
+    // The hours arrive on the viewer's clock and print as they are
+    assert.strictEqual(queue.detail[1].from, "15:00");
+    assert.strictEqual(queue.detail[1].to, "16:00");
 });
 
 test("percentText rounds for display only", () => {

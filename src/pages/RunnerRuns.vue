@@ -192,21 +192,17 @@
 
 <script>
 import RunnersNav from "../components/runners/RunnersNav.vue";
-import { memShare, runDuration, runState, slowRatio } from "../util-runners";
+import { debounce, memShare, parseQuery, RESULTS, runDuration, runState, slowRatio, toQuery } from "../util-runners";
 import { formatBytes } from "../util-servers";
 import servers from "../mixins/servers";
 
-const RELOAD_DEBOUNCE_MS = 500;
 const PAGE_SIZE = 50;
 const ALL = "__all__";
-const SORTS = [ "time", "duration", "cpu", "mem", "wait" ];
-const FLAGS = [ "slow", "heavy", "waited" ];
 const FLAG_LABELS = {
     slow: "Slow runs",
     heavy: "Heavy runs",
     waited: "Runs that waited",
 };
-const RESULTS = [ "success", "failure", "cancelled", "running", "queued" ];
 const RESULT_LABELS = {
     success: "Passed",
     failure: "Failed",
@@ -214,77 +210,6 @@ const RESULT_LABELS = {
     running: "Running",
     queued: "Waiting",
 };
-
-/**
- * @param {*} value A query value, which may be repeated in the address
- * @returns {?string} The first value when it is a string
- */
-function firstString(value) {
-    const one = Array.isArray(value) ? value[0] : value;
-    return typeof one === "string" ? one : null;
-}
-
-/**
- * Read the address query, which is untrusted input, into list options.
- * @param {object} query Route query
- * @returns {{repo: ?string, result: ?string, serverId: ?number, flag: ?string, job: ?{workflow: string, job: string}, sort: string, dir: string, page: number}} Clean options
- */
-function parseQuery(query) {
-    const repo = firstString(query.repo);
-    const result = firstString(query.result);
-    const sort = firstString(query.sort);
-    const flag = firstString(query.flag);
-    const workflow = firstString(query.workflow);
-    const jobName = firstString(query.job);
-    const serverId = Number.parseInt(firstString(query.server), 10);
-    const page = Number.parseInt(firstString(query.page), 10);
-    return {
-        repo: repo || null,
-        result: RESULTS.includes(result) ? result : null,
-        serverId: Number.isInteger(serverId) && serverId > 0 ? serverId : null,
-        flag: FLAGS.includes(flag) ? flag : null,
-        // A job needs all three names; without the repo or the workflow the keys mean nothing
-        job: repo && workflow && jobName ? { workflow, job: jobName } : null,
-        sort: SORTS.includes(sort) ? sort : "time",
-        dir: firstString(query.dir) === "asc" ? "asc" : "desc",
-        page: Number.isInteger(page) && page > 0 ? page : 1,
-    };
-}
-
-/**
- * Write list options as an address query, leaving out defaults.
- * @param {object} options Options as parseQuery returns them
- * @returns {object} Route query
- */
-function toQuery(options) {
-    const query = {};
-    if (options.repo) {
-        query.repo = options.repo;
-    }
-    if (options.result) {
-        query.result = options.result;
-    }
-    if (options.serverId) {
-        query.server = String(options.serverId);
-    }
-    if (options.flag) {
-        query.flag = options.flag;
-    }
-    if (options.job && options.repo) {
-        query.workflow = options.job.workflow;
-        query.job = options.job.job;
-    }
-    if (options.sort !== "time") {
-        query.sort = options.sort;
-    }
-    if (options.dir !== "desc") {
-        query.dir = options.dir;
-    }
-    if (options.page > 1) {
-        query.page = String(options.page);
-    }
-    return query;
-}
 
 export default {
     name: "RunnerRuns",
@@ -302,7 +227,6 @@ export default {
             repos: [],
             machines: [],
             requestSeq: 0,
-            reloadTimer: null,
             columns: [
                 { key: "state", label: "Status" },
                 { key: "what", label: "Repo and job" },
@@ -390,6 +314,9 @@ export default {
             }
         },
     },
+    created() {
+        this.scheduleLoad = debounce(() => this.load({ silent: true }));
+    },
     mounted() {
         this.$root.emitter.on("ciRunsChanged", this.scheduleLoad);
         this.callServers("getFleet", { kind: "runners" })
@@ -403,10 +330,7 @@ export default {
     },
     beforeUnmount() {
         this.$root.emitter.off("ciRunsChanged", this.scheduleLoad);
-        if (this.reloadTimer) {
-            clearTimeout(this.reloadTimer);
-            this.reloadTimer = null;
-        }
+        this.scheduleLoad.cancel();
     },
     methods: {
         /**
@@ -420,6 +344,7 @@ export default {
             const options = this.options;
             if (!silent) {
                 this.busy = true;
+                this.loading = !this.loadedOnce;
                 this.error = "";
             }
             const request = { sort: options.sort, dir: options.dir, page: options.page };
@@ -431,7 +356,8 @@ export default {
             if (options.job) {
                 request.job = { repo: options.repo, workflowName: options.job.workflow, jobName: options.job.job };
             }
-            return this.callServers("getCiRuns", request)
+            const call = silent ? this.callServersQuiet : this.callServers;
+            return call.call(this, "getCiRuns", request)
                 .then((reply) => {
                     if (seq !== this.requestSeq) {
                         return;
@@ -457,20 +383,6 @@ export default {
                         this.busy = false;
                     }
                 });
-        },
-
-        /**
-         * Debounce background reloads after a push event.
-         * @returns {void}
-         */
-        scheduleLoad() {
-            if (this.reloadTimer) {
-                clearTimeout(this.reloadTimer);
-            }
-            this.reloadTimer = setTimeout(() => {
-                this.reloadTimer = null;
-                this.load({ silent: true });
-            }, RELOAD_DEBOUNCE_MS);
         },
 
         /**
@@ -809,6 +721,12 @@ export default {
 .ui-runs__row {
     position: relative;
     transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ui-runs__row {
+        transition: none;
+    }
 }
 
 .ui-runs__row:hover {

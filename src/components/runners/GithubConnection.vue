@@ -75,18 +75,29 @@
                 </AppButton>
             </div>
 
-            <CodeBlock :code="url" :title="$t('Payload URL')" />
-            <CodeBlock v-if="secret" :code="secret" :title="$t('Secret')" />
-            <p v-else class="ui-ghc__note">{{ $t("githubSecretUnreadable") }}</p>
+            <div v-if="setupOpen" :id="setupId" class="ui-ghc__setup">
+                <CodeBlock :code="url" :title="$t('Payload URL')" />
+                <CodeBlock v-if="secret" :code="secret" :title="$t('Secret')" />
+                <p v-else class="ui-ghc__note">{{ $t("githubSecretUnreadable") }}</p>
 
-            <ol class="ui-ghc__steps">
-                <li>{{ $t("githubStepOrg") }}</li>
-                <li>{{ $t("githubStepAdd") }}</li>
-                <li>{{ $t("githubStepEvents") }}</li>
-            </ol>
-            <p class="ui-ghc__note">{{ $t("No org access? Add the same URL and secret as a webhook on each repo.") }}</p>
+                <ol class="ui-ghc__steps">
+                    <li>{{ $t("githubStepOrg") }}</li>
+                    <li>{{ $t("githubStepAdd") }}</li>
+                    <li>{{ $t("githubStepEvents") }}</li>
+                </ol>
+                <p class="ui-ghc__note">{{ $t("No org access? Add the same URL and secret as a webhook on each repo.") }}</p>
+            </div>
 
             <div class="ui-ghc__actions">
+                <AppButton
+                    v-if="verified"
+                    variant="secondary"
+                    :aria-expanded="setupOpen ? 'true' : 'false'"
+                    :aria-controls="setupId"
+                    @click="showSetup = !showSetup"
+                >
+                    {{ setupOpen ? $t("Hide setup") : $t("Show setup") }}
+                </AppButton>
                 <AppButton variant="secondary" :loading="rotating" @click="$refs.rotateConfirm.show()">
                     <template #icon><font-awesome-icon icon="undo" /></template>
                     {{ $t("Rotate secret") }}
@@ -129,6 +140,8 @@ export default {
     data() {
         return {
             headingId: `ui-ghc-heading-${nextId++}`,
+            setupId: `ui-ghc-setup-${nextId}`,
+            showSetup: false,
             loading: true,
             loadError: "",
             saved: false,
@@ -153,6 +166,14 @@ export default {
          */
         url() {
             return webhookUrl(this.$root.info.primaryBaseURL || window.location.origin, this.serverId);
+        },
+
+        /**
+         * Once GitHub has connected, the URL, secret and steps stay out of sight until asked for.
+         * @returns {boolean} Whether the setup details show
+         */
+        setupOpen() {
+            return !this.verified || this.showSetup;
         },
 
         /**
@@ -205,6 +226,7 @@ export default {
             this.editing = false;
             this.secret = null;
             this.verified = false;
+            this.showSetup = false;
             this.nameInput = "";
             this.labelsInput = "";
             this.formError = "";
@@ -282,12 +304,15 @@ export default {
          */
         refresh() {
             const reqId = this.reqId;
-            // Not callServers: it toasts every refusal, and a background check must stay silent
-            this.$root.getSocket().emit("getRunnerSetup", this.serverId, (res) => {
-                if (res?.ok && reqId === this.reqId) {
-                    this.verified = Boolean(res.verified);
-                }
-            });
+            this.callServersQuiet("getRunnerSetup", this.serverId)
+                .then((res) => {
+                    if (reqId === this.reqId) {
+                        this.verified = Boolean(res.verified);
+                    }
+                })
+                .catch(() => {
+                    // A failed check keeps what is on screen
+                });
         },
 
         /**
@@ -402,6 +427,12 @@ export default {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-3);
+}
+
+.ui-ghc__setup {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
 }
 
 .ui-ghc__error {

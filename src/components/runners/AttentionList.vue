@@ -68,11 +68,9 @@ export default {
          * @returns {Array<{key: string, text: object}>} One row per item
          */
         rows() {
-            // The queue hours arrive in UTC; the viewer reads them on their own clock
-            const offset = -new Date().getTimezoneOffset();
             return (this.items ?? []).map((item, index) => ({
                 key: `${item.kind}-${item.repo}-${item.workflowName}-${item.jobName}-${index}`,
-                text: attentionText(item, offset),
+                text: attentionText(item),
             }));
         },
     },

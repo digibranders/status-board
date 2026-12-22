@@ -54,8 +54,7 @@
 import RunnersNav from "../components/runners/RunnersNav.vue";
 import ServerCard from "../components/servers/ServerCard.vue";
 import servers from "../mixins/servers";
-
-const RELOAD_DEBOUNCE_MS = 500;
+import { debounce } from "../util-runners";
 
 export default {
     name: "RunnerMachines",
@@ -67,8 +66,10 @@ export default {
             loadedOnce: false,
             error: "",
             machines: [],
-            reloadTimer: null,
         };
+    },
+    created() {
+        this.scheduleLoad = debounce(() => this.load({ silent: true }));
     },
     mounted() {
         this.$root.emitter.on("serversChanged", this.scheduleLoad);
@@ -78,7 +79,7 @@ export default {
     beforeUnmount() {
         this.$root.emitter.off("serversChanged", this.scheduleLoad);
         this.$root.emitter.off("ciRunsChanged", this.scheduleLoad);
-        clearTimeout(this.reloadTimer);
+        this.scheduleLoad.cancel();
     },
     methods: {
         /**
@@ -92,7 +93,8 @@ export default {
                 this.loading = true;
                 this.error = "";
             }
-            return this.callServers("getFleet", { kind: "runners" })
+            const call = silent ? this.callServersQuiet : this.callServers;
+            return call.call(this, "getFleet", { kind: "runners" })
                 .then((res) => {
                     this.machines = Array.isArray(res.servers) ? res.servers : [];
                     this.error = "";
@@ -106,18 +108,6 @@ export default {
                 .finally(() => {
                     this.loading = false;
                 });
-        },
-
-        /**
-         * Debounce background reloads after a push event.
-         * @returns {void}
-         */
-        scheduleLoad() {
-            clearTimeout(this.reloadTimer);
-            this.reloadTimer = setTimeout(() => {
-                this.reloadTimer = null;
-                this.load({ silent: true });
-            }, RELOAD_DEBOUNCE_MS);
         },
     },
 };

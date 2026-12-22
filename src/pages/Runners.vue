@@ -123,9 +123,9 @@ import RunnersNav from "../components/runners/RunnersNav.vue";
 import RunTimeline from "../components/runners/RunTimeline.vue";
 import StatusPill from "../components/servers/StatusPill.vue";
 import servers from "../mixins/servers";
+import { debounce } from "../util-runners";
 import { formatPercent, serverTone } from "../util-servers";
 
-const RELOAD_DEBOUNCE_MS = 500;
 const OVERVIEW_REFRESH_MS = 30000;
 
 export default {
@@ -139,7 +139,8 @@ export default {
             error: "",
             machines: [],
             summary: null,
-            reloadTimer: null,
+            summaryReq: 0,
+            fleetReq: 0,
             overview: null,
             overviewError: "",
             overviewReq: 0,
@@ -168,9 +169,18 @@ export default {
             return this.machines.length === 1 && Number.isFinite(this.overview?.load1);
         },
     },
+    created() {
+        this.scheduleLoad = debounce(() => {
+            this.load({ silent: true });
+            this.loadOverview();
+            this.loadAttention();
+        });
+        // An agent report from any machine fires this; only the machine list can have changed
+        this.scheduleFleet = debounce(() => this.loadFleet());
+    },
     mounted() {
         this.$root.emitter.on("ciRunsChanged", this.scheduleLoad);
-        this.$root.emitter.on("serversChanged", this.scheduleLoad);
+        this.$root.emitter.on("serversChanged", this.scheduleFleet);
         document.addEventListener("visibilitychange", this.onVisibility);
         this.overviewTimer = setInterval(() => {
             if (!document.hidden) {
@@ -184,17 +194,17 @@ export default {
     },
     beforeUnmount() {
         this.$root.emitter.off("ciRunsChanged", this.scheduleLoad);
-        this.$root.emitter.off("serversChanged", this.scheduleLoad);
+        this.$root.emitter.off("serversChanged", this.scheduleFleet);
         document.removeEventListener("visibilitychange", this.onVisibility);
         clearInterval(this.overviewTimer);
         this.overviewTimer = null;
         // A reply that arrives after this is dropped
         this.overviewReq++;
         this.attentionReq++;
-        if (this.reloadTimer) {
-            clearTimeout(this.reloadTimer);
-            this.reloadTimer = null;
-        }
+        this.summaryReq++;
+        this.fleetReq++;
+        this.scheduleLoad.cancel();
+        this.scheduleFleet.cancel();
     },
     methods: {
         /**
@@ -204,45 +214,53 @@ export default {
          * @returns {Promise<void>} Resolves when the requests settle
          */
         load({ silent = false } = {}) {
+            const reqId = ++this.summaryReq;
             if (!silent) {
                 this.loading = true;
                 this.error = "";
             }
-            return Promise.all([
-                this.callServers("getFleet", { kind: "runners" }),
-                this.callServers("getCiSummary"),
-            ])
-                .then(([fleet, summary]) => {
-                    this.machines = Array.isArray(fleet.servers) ? fleet.servers : [];
+            // The summary is refused for some people, and the error shows on the page, so it never toasts
+            const fleet = silent ? this.callServersQuiet("getFleet", { kind: "runners" }) : this.callServers("getFleet", { kind: "runners" });
+            return Promise.all([ fleet, this.callServersQuiet("getCiSummary") ])
+                .then(([ fleetReply, summary ]) => {
+                    if (reqId !== this.summaryReq) {
+                        return;
+                    }
+                    this.machines = Array.isArray(fleetReply.servers) ? fleetReply.servers : [];
                     this.summary = summary;
                     this.$root.ciRunning = summary.running;
                     this.error = "";
                     this.loadedOnce = true;
                 })
                 .catch((err) => {
-                    if (!silent || !this.loadedOnce) {
+                    if (reqId === this.summaryReq && (!silent || !this.loadedOnce)) {
                         this.error = err?.message || this.$t("Failed to load runners");
                     }
                 })
                 .finally(() => {
-                    this.loading = false;
+                    if (reqId === this.summaryReq) {
+                        this.loading = false;
+                    }
                 });
         },
 
         /**
-         * Debounce background reloads after a push event.
-         * @returns {void}
+         * Reload the machine list only, in the background.
+         * @returns {Promise<void>} Resolves when the request settles
          */
-        scheduleLoad() {
-            if (this.reloadTimer) {
-                clearTimeout(this.reloadTimer);
-            }
-            this.reloadTimer = setTimeout(() => {
-                this.reloadTimer = null;
-                this.load({ silent: true });
-                this.loadOverview();
-                this.loadAttention();
-            }, RELOAD_DEBOUNCE_MS);
+        loadFleet() {
+            const reqId = ++this.fleetReq;
+            const summaryAtStart = this.summaryReq;
+            return this.callServersQuiet("getFleet", { kind: "runners" })
+                .then((fleet) => {
+                    // A full load that started meanwhile brings the machines itself
+                    if (reqId === this.fleetReq && summaryAtStart === this.summaryReq) {
+                        this.machines = Array.isArray(fleet.servers) ? fleet.servers : [];
+                    }
+                })
+                .catch(() => {
+                    // A failed background read keeps the list on screen
+                });
         },
 
         /**
@@ -251,18 +269,18 @@ export default {
          */
         loadOverview() {
             const reqId = ++this.overviewReq;
-            // Not callServers: it toasts every refusal, and a background reload must stay silent
-            this.$root.getSocket().emit("getCiOverview", { range: this.range }, (res) => {
-                if (reqId !== this.overviewReq) {
-                    return;
-                }
-                if (res?.ok) {
-                    this.overview = res;
-                    this.overviewError = "";
-                } else if (!this.overview) {
-                    this.overviewError = res?.msg || this.$t("Failed to load the overview");
-                }
-            });
+            this.callServersQuiet("getCiOverview", { range: this.range })
+                .then((res) => {
+                    if (reqId === this.overviewReq) {
+                        this.overview = res;
+                        this.overviewError = "";
+                    }
+                })
+                .catch((err) => {
+                    if (reqId === this.overviewReq && !this.overview) {
+                        this.overviewError = err?.message || this.$t("Failed to load the overview");
+                    }
+                });
         },
 
         /**
@@ -271,18 +289,24 @@ export default {
          */
         loadAttention() {
             const reqId = ++this.attentionReq;
-            // Not callServers, for the same reason as loadOverview
-            this.$root.getSocket().emit("getCiAttention", (res) => {
-                if (reqId !== this.attentionReq) {
-                    return;
-                }
-                if (res?.ok && Array.isArray(res.items)) {
-                    this.attention = res.items;
-                    this.attentionError = "";
-                } else if (!this.attention) {
-                    this.attentionError = res?.msg || this.$t("Failed to load what needs attention");
-                }
-            });
+            // The queue hours are bucketed on the viewer's clock
+            this.callServersQuiet("getCiAttention", { offsetMinutes: -new Date().getTimezoneOffset() })
+                .then((res) => {
+                    if (reqId !== this.attentionReq) {
+                        return;
+                    }
+                    if (Array.isArray(res.items)) {
+                        this.attention = res.items;
+                        this.attentionError = "";
+                    } else if (!this.attention) {
+                        this.attentionError = this.$t("Failed to load what needs attention");
+                    }
+                })
+                .catch((err) => {
+                    if (reqId === this.attentionReq && !this.attention) {
+                        this.attentionError = err?.message || this.$t("Failed to load what needs attention");
+                    }
+                });
         },
 
         /**
@@ -388,6 +412,12 @@ export default {
     transition: background-color var(--duration-fast) var(--ease-out);
 }
 
+@media (prefers-reduced-motion: reduce) {
+    .ui-runners__machine {
+        transition: none;
+    }
+}
+
 .ui-runners__machine:hover {
     background-color: var(--surface-hover);
 }
@@ -441,6 +471,12 @@ export default {
     height: 100%;
     border-radius: var(--radius-pill);
     transition: width var(--duration-fast) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ui-runners__fill {
+        transition: none;
+    }
 }
 
 .ui-runners__fill--ok {
