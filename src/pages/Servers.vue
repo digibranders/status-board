@@ -389,7 +389,7 @@ export default {
                 this.loading = true;
                 this.error = "";
             }
-            return this.callServers("getFleet")
+            return this.callServers("getFleet", { kind: "servers" })
                 .then((res) => {
                     const list = Array.isArray(res.servers) ? res.servers : [];
                     const totals = res.totals || {};

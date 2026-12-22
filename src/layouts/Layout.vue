@@ -93,6 +93,17 @@
                     <span v-if="$root.serversDown > 0" class="ui-sidebar__count ui-sidebar__link-text">{{ $root.serversDown }}</span>
                 </router-link>
                 <router-link
+                    v-if="$root.canOpen('/runners')"
+                    to="/runners"
+                    class="ui-sidebar__link"
+                    active-class="ui-sidebar__link--active"
+                    :title="sidebarCollapsed ? $t('Runners') : null"
+                >
+                    <font-awesome-icon icon="play" />
+                    <span class="ui-sidebar__link-text">{{ $t("Runners") }}</span>
+                    <span v-if="$root.ciRunning > 0" class="ui-sidebar__count ui-sidebar__link-text">{{ $root.ciRunning }}</span>
+                </router-link>
+                <router-link
                     v-if="$root.canOpen('/manage-status-page')"
                     to="/manage-status-page"
                     class="ui-sidebar__link"
@@ -322,6 +333,15 @@ export default {
     },
 
     watch: {
+        "$root.loggedIn": {
+            immediate: true,
+            handler(loggedIn) {
+                if (loggedIn) {
+                    this.loadCiRunning();
+                }
+            },
+        },
+
         "$root.windowWidth"(width) {
             const isCompact = width <= COMPACT_SIDEBAR_BREAKPOINT;
             if (isCompact !== this.compactViewport) {
@@ -333,6 +353,7 @@ export default {
 
     mounted() {
         window.addEventListener("keydown", this.onGlobalKeydown);
+        this.$root.emitter.on("ciRunsChanged", this.loadCiRunning);
 
         try {
             this.storedSidebarCollapsed = localStorage.getItem("sidebarCollapsed") === "true";
@@ -358,10 +379,26 @@ export default {
 
     beforeUnmount() {
         window.removeEventListener("keydown", this.onGlobalKeydown);
+        this.$root.emitter.off("ciRunsChanged", this.loadCiRunning);
         this.toastContainerObserver.disconnect();
     },
 
     methods: {
+        /**
+         * Keep the sidebar count of running CI jobs current. A failed read leaves the last count.
+         * @returns {void}
+         */
+        loadCiRunning() {
+            if (!this.$root.loggedIn || !this.$root.canOpen("/runners")) {
+                return;
+            }
+            this.$root.getSocket().emit("getCiSummary", (res) => {
+                if (res.ok) {
+                    this.$root.ciRunning = res.running;
+                }
+            });
+        },
+
         /**
          * Open the command palette with Cmd/Ctrl+K, or "/" when no text field has focus.
          * @param {KeyboardEvent} event Keydown event

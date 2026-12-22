@@ -1,0 +1,87 @@
+/**
+ * Pure view helpers for the Runners area. Labels are en.json keys, translate them with $t.
+ */
+
+export const RUNNER_PAGES = [
+    { to: "/runners", label: "Overview" },
+    { to: "/runners/runs", label: "Runs" },
+    { to: "/runners/machines", label: "Machines" },
+];
+
+const STATES = {
+    queued: { key: "queued", tone: "pending", icon: "clock", label: "Waiting" },
+    running: { key: "running", tone: "accent", icon: "play", label: "Running" },
+    stale: { key: "stale", tone: "neutral", icon: "question-circle", label: "Unknown result" },
+    passed: { key: "passed", tone: "up", icon: "check-circle", label: "Passed" },
+    failed: { key: "failed", tone: "down", icon: "times-circle", label: "Failed" },
+    cancelled: { key: "cancelled", tone: "neutral", icon: "ban", label: "Cancelled" },
+};
+
+/**
+ * Describe how a run should look.
+ * @param {{status: string, conclusion?: ?string, stale?: boolean}} run Run from the server
+ * @returns {{key: string, tone: string, icon: string, label: string}} State, a copy that is safe to mutate
+ */
+export function runState(run) {
+    if (run.status === "queued") {
+        return { ...STATES.queued };
+    }
+    if (run.status === "in_progress") {
+        return { ...(run.stale ? STATES.stale : STATES.running) };
+    }
+    if (run.conclusion === "success") {
+        return { ...STATES.passed };
+    }
+    if (run.conclusion === "failure" || run.conclusion === "timed_out") {
+        return { ...STATES.failed };
+    }
+    return { ...STATES.cancelled };
+}
+
+/**
+ * How many times longer a slow run took than usual.
+ * @param {{slow?: boolean, durationSeconds?: ?number, usualSeconds?: ?number}} run Run from the server
+ * @returns {?string} For example "2.3x", or null when the run is not slow
+ */
+export function slowRatio(run) {
+    if (!run.slow || !Number.isFinite(run.durationSeconds) || !(run.usualSeconds > 0)) {
+        return null;
+    }
+    return `${(run.durationSeconds / run.usualSeconds).toFixed(1)}x`;
+}
+
+/**
+ * Average CPU cores busy over a run.
+ * @param {?number} cpuSeconds Total CPU time
+ * @param {?number} durationSeconds Run length
+ * @returns {?number} Cores, or null when either is missing or the run took no time
+ */
+export function avgCores(cpuSeconds, durationSeconds) {
+    if (!Number.isFinite(cpuSeconds) || !(durationSeconds > 0)) {
+        return null;
+    }
+    return cpuSeconds / durationSeconds;
+}
+
+/**
+ * Peak memory as a share of the machine's memory.
+ * @param {?number} memPeak Peak bytes used
+ * @param {?number} memTotal Bytes installed
+ * @returns {?number} 0 to 100, or null when either is missing
+ */
+export function memShare(memPeak, memTotal) {
+    if (!Number.isFinite(memPeak) || !(memTotal > 0)) {
+        return null;
+    }
+    return Math.min(100, (memPeak / memTotal) * 100);
+}
+
+/**
+ * The address GitHub should send workflow_job events to.
+ * @param {string} baseUrl Address of this Statusboard
+ * @param {number} serverId Runner machine id
+ * @returns {string} Webhook URL
+ */
+export function webhookUrl(baseUrl, serverId) {
+    return `${baseUrl.replace(/\/+$/, "")}/api/github/webhook/${serverId}`;
+}

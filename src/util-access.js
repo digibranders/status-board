@@ -1,6 +1,7 @@
 /** Screens for admins only. The server refuses their events for everyone else, this keeps the links out of sight. */
 const ADMIN = [
     /^\/servers\/new/,
+    /^\/runners\/new/,
     /^\/add-status-page/,
     /^\/errors\/projects\/new/,
     /^\/errors\/projects\/\d+\/(settings|setup)/,

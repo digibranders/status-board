@@ -22,6 +22,7 @@ const ErrorProjectNew = () => import("./pages/ErrorProjectNew.vue");
 const ErrorProjectSetup = () => import("./pages/ErrorProjectSetup.vue");
 const ErrorProjectSettings = () => import("./pages/ErrorProjectSettings.vue");
 const Servers = () => import("./pages/Servers.vue");
+const Runners = () => import("./pages/Runners.vue");
 const ServerNew = () => import("./pages/ServerNew.vue");
 const ServerDetail = () => import("./pages/ServerDetail.vue");
 const ServerProject = () => import("./pages/ServerProject.vue");
@@ -179,6 +180,10 @@ const routes = [
                     {
                         path: "/servers/:id(\\d+)/projects/:projectId(\\d+)",
                         component: ServerProject,
+                    },
+                    {
+                        path: "/runners",
+                        component: Runners,
                     },
                     {
                         path: "/settings",
