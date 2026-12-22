@@ -120,3 +120,11 @@ test("percentText rounds for display only", () => {
     assert.strictEqual(percentText(0), "0%");
     assert.strictEqual(percentText(null), "-");
 });
+
+test("foldHours lands a local-aligned bucket exactly on its local hour", () => {
+    const tue0430 = foldHours([ [ Date.UTC(2026, 11, 22, 4, 30) / 1000, 3600, 0 ] ], 330);
+    assert.deepStrictEqual(tue0430.peak, { day: 1, hour: 10, busySeconds: 3600 });
+    const mon1830 = foldHours([ [ Date.UTC(2026, 11, 21, 18, 30) / 1000, 3600, 1 ] ], 330);
+    assert.deepStrictEqual(mon1830.peak, { day: 1, hour: 0, busySeconds: 3600 });
+    assert.strictEqual(mon1830.waited[1][0], true);
+});

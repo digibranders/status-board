@@ -15,6 +15,15 @@ function cleanDays(options) {
 }
 
 /**
+ * @param {*} options Options from a browser
+ * @returns {number} Minutes east of UTC, an integer from -720 to 840; anything else is 0
+ */
+function cleanOffset(options) {
+    const offset = options?.offsetMinutes;
+    return Number.isInteger(offset) && offset >= -720 && offset <= 840 ? offset : 0;
+}
+
+/**
  * Runs that ended inside the window or are still open, as PublicRuns, oldest start first.
  * @param {string} userId Owner
  * @param {number} from Start of the window, unix seconds
@@ -143,14 +152,16 @@ async function getWorkflows(userId, options, nowSec) {
 /**
  * How busy the runner was, hour by hour.
  * @param {string} userId Owner
- * @param {{days?: number}} options days is 7 or 30, anything else means 7
+ * @param {{days?: number, offsetMinutes?: number}} options days is 7 or 30, anything else means 7; offsetMinutes is the viewer's minutes east of UTC and aligns the hours to the viewer's clock
  * @param {number} nowSec Current unix time
  * @returns {Promise<object>} Totals and hours as [hourStartTs, busySeconds, waitedCount]
  */
 async function getCapacity(userId, options, nowSec) {
     const days = cleanDays(options);
     const count = days * 24;
-    const end = (Math.floor(nowSec / HOUR_SEC) + 1) * HOUR_SEC;
+    const shift = cleanOffset(options) * 60;
+    // Buckets are the viewer's clock hours, so their UTC starts can sit on :30 or :15
+    const end = (Math.floor((nowSec + shift) / HOUR_SEC) + 1) * HOUR_SEC - shift;
     const start = end - count * HOUR_SEC;
     const busy = new Array(count).fill(0);
     const waited = new Array(count).fill(0);

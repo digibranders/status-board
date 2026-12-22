@@ -136,6 +136,14 @@ export default {
     },
     methods: {
         /**
+         * The hours are asked for on the viewer's own clock.
+         * @returns {{offsetMinutes: number}} Minutes east of UTC
+         */
+        extraOptions() {
+            return { offsetMinutes: -new Date().getTimezoneOffset() };
+        },
+
+        /**
          * @param {?number} value Seconds
          * @returns {string} Compact duration, or a dash when unknown
          */

@@ -158,6 +158,12 @@ export default {
     transition: background-color var(--duration-fast) var(--ease-out);
 }
 
+@media (prefers-reduced-motion: reduce) {
+    .ui-attn__row {
+        transition: none;
+    }
+}
+
 .ui-attn__row:hover {
     background-color: var(--surface-hover);
 }

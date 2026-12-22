@@ -287,6 +287,30 @@ describe("repo, workflow and capacity aggregates", () => {
             assert.strictEqual(answer.totalRuns, 0);
         });
 
+        test("with offsetMinutes 330 the buckets are local clock hours, on the half hour in UTC", async () => {
+            const half = hourStart - 5 * HOUR + 1800; // 04:30 UTC-style: half past an hour
+            await addRun(half, HOUR);
+            const answer = await getCapacity("alice", { days: 7, offsetMinutes: 330 }, nowSec);
+            assert.strictEqual(answer.hours.length, 168);
+            assert.ok(answer.hours.every(([ts]) => ts % HOUR === 1800));
+            assert.ok(answer.hours.every(([ts], i) => i === 0 || ts - answer.hours[i - 1][0] === HOUR));
+            const byHour = new Map(answer.hours.map(([ts, busy]) => [ts, busy]));
+            assert.strictEqual(byHour.get(half), HOUR);
+            assert.strictEqual(answer.busySeconds, HOUR);
+            // The last bucket is the local hour that holds now
+            assert.strictEqual(answer.hours.at(-1)[0], nowSec);
+            assert.strictEqual(answer.windowSeconds, 7 * DAY);
+        });
+
+        test("an invalid offsetMinutes means 0, and 0 equals no offset", async () => {
+            await addRun(hourStart - 5 * HOUR + 50 * 60, 30 * 60);
+            const plain = await getCapacity("alice", { days: 7 }, nowSec);
+            assert.ok(plain.hours.some(([, busy]) => busy > 0));
+            for (const offsetMinutes of ["330", 1000, -721, 12.5, null, NaN, undefined, 0]) {
+                assert.deepStrictEqual(await getCapacity("alice", { days: 7, offsetMinutes }, nowSec), plain, String(offsetMinutes));
+            }
+        });
+
         test("a user with no runs gets zeros, and bob sees none of alice's", async () => {
             await addRun(nowSec - HOUR, 100, { queued_at: nowSec - HOUR - 500 });
             const bob = await getCapacity("bob", { days: 7 }, nowSec);

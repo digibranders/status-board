@@ -80,7 +80,31 @@ export default {
                 this.busy = this.report !== null;
                 this.loading = this.report === null;
             }
-            return this.callServers(this.reportEvent, { days: this.days })
+            const request = { days: this.days, ...this.extraOptions() };
+            const settle = () => {
+                if (seq === this.reportSeq) {
+                    this.loading = false;
+                    this.busy = false;
+                }
+            };
+            if (silent) {
+                // Not callServers: it toasts every refusal, and a background refresh must stay silent
+                return new Promise((resolve) => {
+                    this.$root.getSocket().emit(this.reportEvent, request, (res) => {
+                        if (seq === this.reportSeq) {
+                            if (res?.ok) {
+                                this.report = res;
+                                this.error = "";
+                            } else if (this.report === null) {
+                                this.error = res?.msg || this.$t("Failed to load this page");
+                            }
+                        }
+                        settle();
+                        resolve();
+                    });
+                });
+            }
+            return this.callServers(this.reportEvent, request)
                 .then((reply) => {
                     if (seq === this.reportSeq) {
                         this.report = reply;
@@ -88,16 +112,19 @@ export default {
                     }
                 })
                 .catch((err) => {
-                    if (seq === this.reportSeq && (!silent || this.report === null)) {
+                    if (seq === this.reportSeq) {
                         this.error = err?.message || this.$t("Failed to load this page");
                     }
                 })
-                .finally(() => {
-                    if (seq === this.reportSeq) {
-                        this.loading = false;
-                        this.busy = false;
-                    }
-                });
+                .finally(settle);
+        },
+
+        /**
+         * Options a page adds to the request beside days.
+         * @returns {object} Extra request options; none by default
+         */
+        extraOptions() {
+            return {};
         },
 
         /**

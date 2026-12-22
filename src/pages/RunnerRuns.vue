@@ -705,6 +705,12 @@ export default {
     transition: background-color var(--duration-fast) var(--ease-out);
 }
 
+@media (prefers-reduced-motion: reduce) {
+    .ui-runs__chip {
+        transition: none;
+    }
+}
+
 .ui-runs__chip:hover {
     background-color: var(--surface-hover);
 }
