@@ -3,6 +3,7 @@ const { log } = require("../../src/util");
 const queries = require("../ci/queries");
 const runners = require("../ci/runners");
 const overview = require("../ci/overview");
+const attention = require("../ci/attention");
 
 /**
  * @param {unknown} value Socket argument
@@ -65,6 +66,7 @@ function ciSocketHandler(socket) {
 
     handle("getCiSummary", () => queries.getSummary(socket.userID));
     handle("getCiOverview", (options) => overview.getOverview(socket.userID, options, Math.floor(Date.now() / 1000)));
+    handle("getCiAttention", async () => ({ items: await attention.getAttention(socket.userID, Math.floor(Date.now() / 1000)) }));
     handle("getCiRuns", (options) => queries.listRuns(socket.userID, options));
     handle("getCiRun", (runId) => queries.getRun(socket.userID, requireId(runId, "run")));
     handle("getRunnerSetup", (serverId) => runners.getRunnerSetup(socket.userID, requireId(serverId, "server")));

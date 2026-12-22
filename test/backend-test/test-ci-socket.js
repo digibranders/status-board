@@ -125,7 +125,7 @@ describe("runner and CI socket events", () => {
     test("the gate lets viewers read, admins configure, and refuses brand-limited people", async () => {
         const viewer = { role: "viewer", ownerId: "alice", brands: null };
         const member = { role: "member", ownerId: "alice", brands: null };
-        for (const event of ["getCiSummary", "getCiRuns", "getCiRun"]) {
+        for (const event of ["getCiSummary", "getCiRuns", "getCiRun", "getCiAttention"]) {
             assert.strictEqual(await mayCall({ ...viewer }, event, []), true, event);
             assert.strictEqual(await mayCall({ ...viewer, brands: ["Acme"] }, event, []), false, event);
         }

@@ -159,6 +159,56 @@ describe("run queries", () => {
         }
     });
 
+    test("the job filter returns only that job, and a job with a missing field is ignored", async () => {
+        await addRun({ startedAt: 1000, seconds: 10 });
+        await addRun({ startedAt: 2000, seconds: 10, jobName: "deploy" });
+        await addRun({ startedAt: 3000, seconds: 10, repo: "digibranders/web" });
+        const job = { repo: "digibranders/app", workflowName: "CI", jobName: "build" };
+        const got = await listRuns("alice", { job }, nowSec);
+        assert.strictEqual(got.total, 1);
+        assert.strictEqual(got.runs[0].jobName, "build");
+        assert.strictEqual(got.runs[0].repo, "digibranders/app");
+        assert.strictEqual((await listRuns("alice", { job: { repo: "digibranders/app", jobName: "build" } }, nowSec)).total, 3);
+        assert.strictEqual((await listRuns("alice", { job: { ...job, workflowName: 5 } }, nowSec)).total, 3);
+        assert.strictEqual((await listRuns("alice", { job: "build" }, nowSec)).total, 3);
+    });
+
+    test("flag slow, heavy and waited each return only flagged runs with the right total", async () => {
+        for (let i = 1; i <= 5; i++) {
+            await addRun({ startedAt: 1000 + i * 100, seconds: 100 });
+        }
+        await addRun({ startedAt: 2000, seconds: 400, memPeak: 7e9, queuedAt: 2000 - 300 });
+        await addRun({ startedAt: 2100, seconds: 100, memPeak: 1e9, queuedAt: 2100 - 120 });
+        await addRun({ startedAt: 2200, seconds: 100, memPeak: 6.4e9 });
+        await R.knex("ci_run").insert({ server_id: serverId, job_id: 9100, repo: "digibranders/app", workflow_name: "CI", job_name: "build", status: "queued", queued_at: 100 });
+
+        const slow = await listRuns("alice", { flag: "slow" }, nowSec);
+        assert.strictEqual(slow.total, 1);
+        assert.ok(slow.runs.every((r) => r.slow));
+        const heavy = await listRuns("alice", { flag: "heavy" }, nowSec);
+        assert.strictEqual(heavy.total, 2);
+        assert.ok(heavy.runs.every((r) => r.heavy));
+        const waited = await listRuns("alice", { flag: "waited" }, nowSec);
+        assert.strictEqual(waited.total, 1);
+        assert.ok(waited.runs.every((r) => r.waited));
+        assert.strictEqual((await listRuns("alice", { flag: "waited", result: "failure" }, nowSec)).total, 0);
+        assert.strictEqual((await listRuns("alice", { flag: "nonsense" }, nowSec)).total, 9);
+        assert.strictEqual((await listRuns("alice", { flag: 1 }, nowSec)).total, 9);
+    });
+
+    test("a flag pages after filtering", async () => {
+        for (let i = 1; i <= 5; i++) {
+            await addRun({ startedAt: 1000 + i * 100, seconds: 100 });
+        }
+        for (let i = 0; i < 55; i++) {
+            await addRun({ startedAt: 5000 + i, seconds: 400, memPeak: 7e9, jobName: `heavy${i}` });
+        }
+        const first = await listRuns("alice", { flag: "heavy", page: 1 }, nowSec);
+        assert.strictEqual(first.total, 55);
+        assert.strictEqual(first.runs.length, 50);
+        assert.strictEqual((await listRuns("alice", { flag: "heavy", page: 2 }, nowSec)).runs.length, 5);
+    });
+
     test("the failure filter also matches timed out runs, like the failed count", async () => {
         await addRun({ startedAt: 1000, seconds: 10, conclusion: "failure" });
         await addRun({ startedAt: 2000, seconds: 10, conclusion: "timed_out" });

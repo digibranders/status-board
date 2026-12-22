@@ -10,6 +10,7 @@ const {
 } = require("./constants");
 
 const RESULTS = ["success", "failure", "cancelled", "running", "queued"];
+const FLAGS = ["slow", "heavy", "waited"];
 const DAY_SEC = 86400;
 
 // Columns of the list and summary reads. samples and steps are large and only getRun reads them.
@@ -44,6 +45,17 @@ const SORTS = {
 };
 
 /**
+ * Median of a list of numbers.
+ * @param {number[]} values Numbers, at least one
+ * @returns {number} The median
+ */
+function median(values) {
+    const sorted = [...values].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/**
  * Median of the given durations, or null when there are too few to call anything usual.
  * @param {number[]} durations Durations in seconds
  * @returns {?number} The usual duration
@@ -52,9 +64,7 @@ function usualFor(durations) {
     if (!Array.isArray(durations) || durations.length < USUAL_MIN) {
         return null;
     }
-    const sorted = [...durations].sort((a, b) => a - b);
-    const mid = Math.floor(sorted.length / 2);
-    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    return median(durations);
 }
 
 /**
@@ -219,7 +229,7 @@ async function toPublicRuns(userId, rows, nowSec) {
 /**
  * Read list options that came from a browser; anything unusable becomes its default.
  * @param {*} options Raw options
- * @returns {{serverId: ?number, repo: ?string, result: ?string, sort: string, dir: string, page: number}} Clean options
+ * @returns {{serverId: ?number, repo: ?string, result: ?string, sort: string, dir: string, page: number, job: ?{repo: string, workflowName: string, jobName: string}, flag: ?string}} Clean options
  */
 function cleanOptions(options) {
     const o = options && typeof options === "object" ? options : {};
@@ -229,7 +239,13 @@ function cleanOptions(options) {
     const sort = Object.hasOwn(SORTS, o.sort) ? o.sort : "time";
     const dir = o.dir === "asc" ? "asc" : "desc";
     const page = Number.isFinite(o.page) && o.page >= 1 ? Math.floor(o.page) : 1;
-    return { serverId, repo, result, sort, dir, page };
+    const j = o.job && typeof o.job === "object" ? o.job : {};
+    const job =
+        typeof j.repo === "string" && typeof j.workflowName === "string" && typeof j.jobName === "string"
+            ? { repo: j.repo, workflowName: j.workflowName, jobName: j.jobName }
+            : null;
+    const flag = FLAGS.includes(o.flag) ? o.flag : null;
+    return { serverId, repo, result, sort, dir, page, job, flag };
 }
 
 /**
@@ -243,12 +259,12 @@ function ownRuns(userId) {
 /**
  * One page of runs, newest first by default, with the filters of the Runs screen.
  * @param {string} userId Owner
- * @param {object} options serverId, repo, result, sort, dir, page; all optional
+ * @param {object} options serverId, repo, result, sort, dir, page, job, flag; all optional
  * @param {number} nowSec Current unix time
  * @returns {Promise<{runs: object[], total: number, repos: string[]}>} The page, the count of all matches and every repo
  */
 async function listRuns(userId, options, nowSec = Math.floor(Date.now() / 1000)) {
-    const { serverId, repo, result, sort, dir, page } = cleanOptions(options);
+    const { serverId, repo, result, sort, dir, page, job, flag } = cleanOptions(options);
     const filtered = () => {
         const query = ownRuns(userId);
         if (serverId !== null) {
@@ -267,24 +283,43 @@ async function listRuns(userId, options, nowSec = Math.floor(Date.now() / 1000))
         } else if (result !== null) {
             query.where({ "ci_run.status": "completed", "ci_run.conclusion": result });
         }
+        if (job !== null) {
+            query.where({ "ci_run.repo": job.repo, "ci_run.workflow_name": job.workflowName, "ci_run.job_name": job.jobName });
+        }
+        // These two flags are the same tests as toPublicRun, so SQL paging and totals stay exact.
+        if (flag === "heavy") {
+            query.whereNotNull("ci_run.mem_peak").whereNotNull("ci_run.mem_total").whereRaw("ci_run.mem_peak >= ? * ci_run.mem_total", [HEAVY_SHARE]);
+        } else if (flag === "waited") {
+            query.whereNotNull("ci_run.started_at").whereNotNull("ci_run.queued_at").whereRaw("ci_run.started_at - ci_run.queued_at > ?", [WAIT_FLAG_SEC]);
+        }
         return query;
     };
 
-    const { count } = await filtered().count({ count: "*" }).first();
     const sortSql = SORTS[sort];
-    const rows = await filtered()
-        .select(LIST_COLUMNS)
-        .orderByRaw(`${sortSql} is null`)
-        .orderByRaw(`${sortSql} ${dir}`)
-        .orderBy("ci_run.id", dir)
+    const ordered = () =>
+        filtered()
+            .select(LIST_COLUMNS)
+            .orderByRaw(`${sortSql} is null`)
+            .orderByRaw(`${sortSql} ${dir}`)
+            .orderBy("ci_run.id", dir);
+    const repoRows = await ownRuns(userId).distinct("ci_run.repo").orderBy("ci_run.repo");
+    const repos = repoRows.map((r) => r.repo);
+
+    if (flag === "slow") {
+        // shortcut: slow depends on each run's history, so a slow filter derives every matching run in memory before it pages, move it into SQL when a user has tens of thousands of runs.
+        const all = (await toPublicRuns(userId, await ordered(), nowSec)).filter((r) => r.slow);
+        return { runs: all.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: all.length, repos };
+    }
+
+    const { count } = await filtered().count({ count: "*" }).first();
+    const rows = await ordered()
         .limit(PAGE_SIZE)
         .offset((page - 1) * PAGE_SIZE);
-    const repoRows = await ownRuns(userId).distinct("ci_run.repo").orderBy("ci_run.repo");
 
     return {
         runs: await toPublicRuns(userId, rows, nowSec),
         total: Number(count),
-        repos: repoRows.map((r) => r.repo),
+        repos,
     };
 }
 
@@ -441,4 +476,18 @@ async function clearOldCiRuns(keepDays) {
     }
 }
 
-module.exports = { clearOldCiRuns, cpuCountOf, getRun, getSummary, isStale, listRuns, LIST_COLUMNS, ownRuns, toPublicRuns, usualFor };
+module.exports = {
+    clearOldCiRuns,
+    cpuCountOf,
+    getRun,
+    getSummary,
+    isStale,
+    listRuns,
+    LIST_COLUMNS,
+    median,
+    ownRuns,
+    parseList,
+    span,
+    toPublicRuns,
+    usualFor,
+};

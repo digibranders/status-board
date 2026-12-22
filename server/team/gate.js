@@ -38,6 +38,7 @@ const READ = [
     "getErrorProjects",
     "getErrorReleases",
     "getErrorRules",
+    "getCiAttention",
     "getCiOverview",
     "getCiRun",
     "getCiRuns",
