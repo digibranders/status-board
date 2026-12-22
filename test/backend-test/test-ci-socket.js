@@ -113,6 +113,32 @@ describe("runner and CI socket events", () => {
         assert.strictEqual((await socket.call("getCiCapacity")).hours.length, 168);
     });
 
+    test("getCiRepo and getCiWorkflow answer their fields from one options object", async () => {
+        const repo = await socket.call("getCiRepo", { repo: "digibranders/web", days: 30 });
+        assert.strictEqual(repo.ok, true);
+        assert.strictEqual(repo.runs, 1);
+        assert.strictEqual(repo.days.length, 30);
+        assert.strictEqual(
+            repo.days.reduce((sum, [, runs]) => sum + runs, 0),
+            1
+        );
+        const workflow = await socket.call("getCiWorkflow", { repo: "digibranders/web", workflowName: "CI", jobName: "test", days: 90 });
+        assert.strictEqual(workflow.ok, true);
+        assert.strictEqual(workflow.points.length, 1);
+                assert.strictEqual((await socket.call("getCiRepo", { repo: "nope/nope" })).msg, "Repo not found");
+        assert.strictEqual((await socket.call("getCiWorkflow", { repo: "nope/nope", workflowName: "", jobName: "x" })).msg, "Workflow not found");
+    });
+
+    test("getCiRepo and getCiWorkflow refuse a missing or malformed argument", async () => {
+        for (const bad of [undefined, null, "x", 5, [], { repo: "" }, { repo: 5 }, { days: 7 }]) {
+            assert.strictEqual((await socket.call("getCiRepo", bad)).ok, false, `repo ${JSON.stringify(bad)}`);
+        }
+        const good = { repo: "digibranders/web", workflowName: "CI", jobName: "test" };
+        for (const bad of [undefined, null, "x", 5, [], { ...good, repo: "" }, { ...good, repo: 5 }, { ...good, jobName: "" }, { ...good, jobName: null }, { ...good, workflowName: 5 }, { ...good, workflowName: undefined }]) {
+            assert.strictEqual((await socket.call("getCiWorkflow", bad)).ok, false, `workflow ${JSON.stringify(bad)}`);
+        }
+    });
+
     test("a signed-out socket is refused", async () => {
         const anon = makeSocket(null);
         ciSocketHandler(anon);
@@ -152,7 +178,7 @@ describe("runner and CI socket events", () => {
     test("the gate lets viewers read, admins configure, and refuses brand-limited people", async () => {
         const viewer = { role: "viewer", ownerId: "alice", brands: null };
         const member = { role: "member", ownerId: "alice", brands: null };
-        for (const event of ["getCiSummary", "getCiRuns", "getCiRun", "getCiAttention", "getCiRepos", "getCiWorkflows", "getCiCapacity"]) {
+        for (const event of ["getCiSummary", "getCiRuns", "getCiRun", "getCiAttention", "getCiRepos", "getCiWorkflows", "getCiCapacity", "getCiRepo", "getCiWorkflow"]) {
             assert.strictEqual(await mayCall({ ...viewer }, event, []), true, event);
             assert.strictEqual(await mayCall({ ...viewer, brands: ["Acme"] }, event, []), false, event);
         }

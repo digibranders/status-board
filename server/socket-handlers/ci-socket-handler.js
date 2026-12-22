@@ -39,6 +39,32 @@ function requireRunnerInput(input) {
 }
 
 /**
+ * @param {unknown} value Socket argument
+ * @param {string} what Name for the error message
+ * @returns {object} The value
+ * @throws {Error} When it is not a plain object
+ */
+function requireOptions(value, what) {
+    if (value === null || typeof value !== "object" || Array.isArray(value)) {
+        throw new Error(`Invalid ${what}`);
+    }
+    return value;
+}
+
+/**
+ * @param {unknown} value Socket argument
+ * @param {string} what Name for the error message
+ * @returns {string} The value
+ * @throws {Error} When it is not a non-empty string
+ */
+function requireName(value, what) {
+    if (typeof value !== "string" || value === "") {
+        throw new Error(`Invalid ${what}`);
+    }
+    return value;
+}
+
+/**
  * Register socket handlers for runners and CI runs. Every call is scoped to socket.userID.
  * @param {object} socket Socket.io socket
  * @returns {void}
@@ -70,6 +96,21 @@ function ciSocketHandler(socket) {
     handle("getCiAttention", async (options) => ({ items: await attention.getAttention(socket.userID, Math.floor(Date.now() / 1000), options) }));
     handle("getCiRepos", (options) => aggregates.getRepos(socket.userID, options, Math.floor(Date.now() / 1000)));
     handle("getCiWorkflows", (options) => aggregates.getWorkflows(socket.userID, options, Math.floor(Date.now() / 1000)));
+    handle("getCiRepo", (options) => {
+        const { repo, days, offsetMinutes } = requireOptions(options, "repo request");
+        return aggregates.getRepo(socket.userID, requireName(repo, "repo"), { days, offsetMinutes }, Math.floor(Date.now() / 1000));
+    });
+    handle("getCiWorkflow", (options) => {
+        const { repo, workflowName, jobName, days } = requireOptions(options, "workflow request");
+        if (typeof workflowName !== "string") {
+            throw new Error("Invalid workflow");
+        }
+        return aggregates.getWorkflow(
+            socket.userID,
+            { repo: requireName(repo, "repo"), workflowName, jobName: requireName(jobName, "job"), days },
+            Math.floor(Date.now() / 1000)
+        );
+    });
     handle("getCiCapacity", (options) => aggregates.getCapacity(socket.userID, options, Math.floor(Date.now() / 1000)));
     handle("getCiRuns", (options) => queries.listRuns(socket.userID, options));
     handle("getCiRun", (runId) => queries.getRun(socket.userID, requireId(runId, "run")));

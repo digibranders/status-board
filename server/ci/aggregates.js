@@ -1,10 +1,24 @@
 const { USUAL_WINDOW } = require("./constants");
-const { jobKey, LIST_COLUMNS, loadHistories, ownRuns, toPublicRuns, usualFor, usualOfHistory } = require("./queries");
+const { slowerOf } = require("./attention");
+const {
+    cleanOffset,
+    jobKey,
+    LIST_COLUMNS,
+    loadHistories,
+    ownRuns,
+    readSteps,
+    TIME_SQL,
+    toPublicRuns,
+    usualFor,
+    usualOfHistory,
+} = require("./queries");
 
 const HOUR_SEC = 3600;
 const DAY_SEC = 86400;
 const LOAD_CAP = 20000;
 const TREND_RUNS = 20;
+const RECENT_RUNS = 10;
+const WORKFLOW_DAYS = [7, 30, 90];
 
 /**
  * @param {*} options Options from a browser
@@ -12,15 +26,6 @@ const TREND_RUNS = 20;
  */
 function cleanDays(options) {
     return options?.days === 30 ? 30 : 7;
-}
-
-/**
- * @param {*} options Options from a browser
- * @returns {number} Minutes east of UTC, an integer from -720 to 840; anything else is 0
- */
-function cleanOffset(options) {
-    const offset = options?.offsetMinutes;
-    return Number.isInteger(offset) && offset >= -720 && offset <= 840 ? offset : 0;
 }
 
 /**
@@ -68,12 +73,19 @@ function usualOf(runs) {
 }
 
 /**
+ * @param {object} run Finished PublicRun
+ * @returns {boolean} True for a failed or timed out run; cancelled runs are not failures
+ */
+function isFailed(run) {
+    return run.conclusion === "failure" || run.conclusion === "timed_out";
+}
+
+/**
  * @param {object[]} runs Finished PublicRuns
  * @returns {number} Percent of runs that failed or timed out; cancelled runs count in the total only
  */
 function failedShareOf(runs) {
-    const failed = runs.filter((r) => r.conclusion === "failure" || r.conclusion === "timed_out").length;
-    return (failed / runs.length) * 100;
+    return (runs.filter(isFailed).length / runs.length) * 100;
 }
 
 /**
@@ -105,14 +117,11 @@ function groupBy(runs, keyOf) {
 }
 
 /**
- * Where the runner time of the last days went, by repo.
- * @param {string} userId Owner
- * @param {{days?: number}} options days is 7 or 30, anything else means 7
- * @param {number} nowSec Current unix time
- * @returns {Promise<{totalSeconds: number, totalRuns: number, repos: object[]}>} Repos, biggest first
+ * Per-repo rows of finished runs.
+ * @param {object[]} runs Finished PublicRuns, oldest first
+ * @returns {{totalSeconds: number, repos: object[]}} Repos, biggest first
  */
-async function getRepos(userId, options, nowSec) {
-    const runs = await loadFinished(userId, cleanDays(options), nowSec);
+function repoRows(runs) {
     const totalSeconds = runs.reduce((sum, r) => sum + r.durationSeconds, 0);
     const repos = [...groupBy(runs, (r) => r.repo)].map(([repo, group]) => {
         const seconds = group.reduce((sum, r) => sum + r.durationSeconds, 0);
@@ -128,7 +137,58 @@ async function getRepos(userId, options, nowSec) {
         };
     });
     repos.sort((a, b) => b.seconds - a.seconds || a.repo.localeCompare(b.repo));
-    return { totalSeconds, totalRuns: runs.length, repos };
+    return { totalSeconds, repos };
+}
+
+/**
+ * @param {object[]} group Finished PublicRuns of one job, oldest first, at least one
+ * @param {object[]} history Successful runs of the job of any age, oldest first
+ * @returns {object} The job's row
+ */
+function jobRow(group, history) {
+    return {
+        repo: group[0].repo,
+        workflowName: group[0].workflowName,
+        jobName: group[0].jobName,
+        runs: group.length,
+        // The job's own usual, as on its run page: its last successes of any age, not only those in the range
+        usualSeconds: usualOfHistory(history),
+        worstSeconds: Math.max(...group.map((r) => r.durationSeconds)),
+        failedShare: failedShareOf(group),
+        memPeak: memPeakOf(group),
+        trend: group.slice(-TREND_RUNS).map((r) => r.durationSeconds),
+    };
+}
+
+/**
+ * Per-job rows of finished runs.
+ * @param {string} userId Owner
+ * @param {object[]} runs Finished PublicRuns, oldest first
+ * @returns {Promise<object[]>} Jobs by repo, workflow and job name
+ */
+async function jobRows(userId, runs) {
+    const groups = [...groupBy(runs, (r) => JSON.stringify([r.repo, r.workflowName, r.jobName])).values()];
+    const histories = await loadHistories(
+        userId,
+        groups.map((g) => ({ repo: g[0].repo, workflow_name: g[0].workflowName, job_name: g[0].jobName }))
+    );
+    const jobs = groups.map((group) =>
+        jobRow(group, histories.get(jobKey({ repo: group[0].repo, workflow_name: group[0].workflowName, job_name: group[0].jobName })))
+    );
+    jobs.sort((a, b) => a.repo.localeCompare(b.repo) || a.workflowName.localeCompare(b.workflowName) || a.jobName.localeCompare(b.jobName));
+    return jobs;
+}
+
+/**
+ * Where the runner time of the last days went, by repo.
+ * @param {string} userId Owner
+ * @param {{days?: number}} options days is 7 or 30, anything else means 7
+ * @param {number} nowSec Current unix time
+ * @returns {Promise<{totalSeconds: number, totalRuns: number, repos: object[]}>} Repos, biggest first
+ */
+async function getRepos(userId, options, nowSec) {
+    const runs = await loadFinished(userId, cleanDays(options), nowSec);
+    return { ...repoRows(runs), totalRuns: runs.length };
 }
 
 /**
@@ -139,26 +199,176 @@ async function getRepos(userId, options, nowSec) {
  * @returns {Promise<{jobs: object[]}>} Jobs by repo, workflow and job name
  */
 async function getWorkflows(userId, options, nowSec) {
-    const runs = await loadFinished(userId, cleanDays(options), nowSec);
-    const groups = [...groupBy(runs, (r) => JSON.stringify([r.repo, r.workflowName, r.jobName])).values()];
-    const histories = await loadHistories(
-        userId,
-        groups.map((g) => ({ repo: g[0].repo, workflow_name: g[0].workflowName, job_name: g[0].jobName }))
-    );
-    const jobs = groups.map((group) => ({
-        repo: group[0].repo,
-        workflowName: group[0].workflowName,
-        jobName: group[0].jobName,
-        runs: group.length,
-        // The job's own usual, as on its run page: its last successes of any age, not only those in the range
-        usualSeconds: usualOfHistory(histories.get(jobKey({ repo: group[0].repo, workflow_name: group[0].workflowName, job_name: group[0].jobName }))),
-        worstSeconds: Math.max(...group.map((r) => r.durationSeconds)),
-        failedShare: failedShareOf(group),
-        memPeak: memPeakOf(group),
-        trend: group.slice(-TREND_RUNS).map((r) => r.durationSeconds),
-    }));
-    jobs.sort((a, b) => a.repo.localeCompare(b.repo) || a.workflowName.localeCompare(b.workflowName) || a.jobName.localeCompare(b.jobName));
-    return { jobs };
+    return { jobs: await jobRows(userId, await loadFinished(userId, cleanDays(options), nowSec)) };
+}
+
+/**
+ * The newest runs matching a filter, in any state and of any age.
+ * @param {string} userId Owner
+ * @param {object} where ci_run column filters
+ * @param {number} nowSec Current unix time
+ * @returns {Promise<object[]>} PublicRuns, newest first
+ */
+async function recentRuns(userId, where, nowSec) {
+    const rows = await ownRuns(userId)
+        .where(where)
+        .select(LIST_COLUMNS)
+        .orderByRaw(`${TIME_SQL} desc`)
+        .orderBy("ci_run.id", "desc")
+        .limit(RECENT_RUNS);
+    return toPublicRuns(userId, rows, nowSec);
+}
+
+/**
+ * @param {string} userId Owner
+ * @param {object} where ci_run column filters
+ * @returns {Promise<boolean>} True when the user owns at least one run matching the filter
+ */
+async function hasRuns(userId, where) {
+    return Boolean(await ownRuns(userId).where(where).first("ci_run.id"));
+}
+
+/**
+ * One bucket per local calendar day, oldest first, ending with the day that holds now.
+ * @param {object[]} runs Finished PublicRuns
+ * @param {number} count Number of days
+ * @param {number} shiftSec Seconds the viewer's clock is ahead of UTC
+ * @param {number} nowSec Current unix time
+ * @returns {Array<[number, number, number]>} [local midnight in unix seconds, runs, failed]
+ */
+function dayBuckets(runs, count, shiftSec, nowSec) {
+    const first = Math.floor((nowSec + shiftSec) / DAY_SEC) - count + 1;
+    const buckets = Array.from({ length: count }, (_, i) => [(first + i) * DAY_SEC - shiftSec, 0, 0]);
+    for (const run of runs) {
+        const bucket = buckets[Math.floor((run.startedAt + shiftSec) / DAY_SEC) - first];
+        if (bucket) {
+            bucket[1]++;
+            bucket[2] += isFailed(run) ? 1 : 0;
+        }
+    }
+    return buckets;
+}
+
+/**
+ * One repo: its totals for the window, a bucket per local day, its jobs and its newest runs.
+ * @param {string} userId Owner
+ * @param {string} repo Repo name
+ * @param {{days?: number, offsetMinutes?: number}} options days is 7 or 30, anything else means 7; offsetMinutes is the viewer's minutes east of UTC
+ * @param {number} nowSec Current unix time
+ * @returns {Promise<object>} runs, seconds, share, failedShare, usualSeconds, days, jobs, recent
+ * @throws {Error} Repo not found, when the user has no run of the repo at all
+ */
+async function getRepo(userId, repo, options, nowSec) {
+    if (!(await hasRuns(userId, { "ci_run.repo": repo }))) {
+        throw new Error("Repo not found");
+    }
+    const days = cleanDays(options);
+    const finished = await loadFinished(userId, days, nowSec);
+    const own = finished.filter((r) => r.repo === repo);
+    const row = repoRows(finished).repos.find((r) => r.repo === repo) ?? { seconds: 0, share: 0, runs: 0, usualSeconds: null, failedShare: 0 };
+    return {
+        runs: row.runs,
+        seconds: row.seconds,
+        share: row.share,
+        failedShare: row.failedShare,
+        usualSeconds: row.usualSeconds,
+        days: dayBuckets(own, days, cleanOffset(options) * 60, nowSec),
+        jobs: await jobRows(userId, own),
+        recent: await recentRuns(userId, { "ci_run.repo": repo }, nowSec),
+    };
+}
+
+/**
+ * Median of each step name over a group of runs.
+ * @param {object[]} runs PublicRuns with steps as {name, seconds}[]
+ * @returns {Map<string, ?number>} Usual seconds by step name, null when under USUAL_MIN runs have the step
+ */
+function stepUsuals(runs) {
+    const seconds = new Map();
+    for (const run of runs) {
+        for (const step of run.steps) {
+            seconds.set(step.name, [...(seconds.get(step.name) ?? []), ...(Number.isFinite(step.seconds) ? [step.seconds] : [])]);
+        }
+    }
+    return new Map([...seconds].map(([name, list]) => [name, usualFor(list)]));
+}
+
+/**
+ * Each step of a job against the same step in the runs before.
+ * @param {object[]} runs The latest successes of the job, oldest first, with steps; the newest USUAL_WINDOW against the USUAL_WINDOW before them
+ * @returns {object[]} {name, usualSeconds, earlierSeconds, growth}, the most grown first, steps without a growth last
+ */
+function stepGrowth(runs) {
+    const now = stepUsuals(runs.slice(-USUAL_WINDOW));
+    const before = stepUsuals(runs.slice(-2 * USUAL_WINDOW, -USUAL_WINDOW));
+    return [...new Set([...now.keys(), ...before.keys()])]
+        .map((name) => {
+            const usualSeconds = now.get(name) ?? null;
+            const earlierSeconds = before.get(name) ?? null;
+            const growth = usualSeconds !== null && earlierSeconds ? Math.round((usualSeconds / earlierSeconds) * 100) / 100 : null;
+            return { name, usualSeconds, earlierSeconds, growth };
+        })
+        .sort((a, b) => (b.growth ?? -Infinity) - (a.growth ?? -Infinity) || a.name.localeCompare(b.name));
+}
+
+/**
+ * One job: its numbers for the window, a point per run, its steps against the runs before and its newest runs.
+ * @param {string} userId Owner
+ * @param {{repo: string, workflowName: string, jobName: string, days?: number}} options days is 7, 30 or 90, anything else means 30
+ * @param {number} nowSec Current unix time
+ * @returns {Promise<object>} usualSeconds, worstSeconds, runs, failedShare, slower, points, steps, recent
+ * @throws {Error} Workflow not found, when the user has no run of the job at all
+ */
+async function getWorkflow(userId, { repo, workflowName, jobName, days }, nowSec) {
+    const where = { "ci_run.repo": repo, "ci_run.workflow_name": workflowName, "ci_run.job_name": jobName };
+    if (!(await hasRuns(userId, where))) {
+        throw new Error("Workflow not found");
+    }
+    const from = nowSec - (WORKFLOW_DAYS.includes(days) ? days : 30) * DAY_SEC;
+    // shortcut: reads up to 20000 runs of the window in memory, so the points miss the oldest runs past that; thin them out in SQL when a job has more.
+    const rows = await ownRuns(userId)
+        .where(where)
+        .where("ci_run.status", "completed")
+        .where("ci_run.started_at", ">=", from)
+        .select(LIST_COLUMNS)
+        .orderBy([
+            { column: "ci_run.started_at", order: "desc" },
+            { column: "ci_run.id", order: "desc" },
+        ])
+        .limit(LOAD_CAP);
+    const runs = (await toPublicRuns(userId, rows.reverse(), nowSec)).filter((r) => r.durationSeconds !== null);
+
+    const key = { repo, workflow_name: workflowName, job_name: jobName };
+    const history = (await loadHistories(userId, [key])).get(jobKey(key));
+    // Only the steps of the runs the comparison reads, not of the job's whole history
+    const latest = await ownRuns(userId)
+        .whereIn("ci_run.id", history.slice(-2 * USUAL_WINDOW).map((h) => h.id))
+        .select([...LIST_COLUMNS, "ci_run.steps"])
+        .orderBy([
+            { column: "ci_run.started_at", order: "asc" },
+            { column: "ci_run.id", order: "asc" },
+        ]);
+    const withSteps = (await toPublicRuns(userId, latest, nowSec)).map((run, i) => ({ ...run, steps: readSteps(latest[i].steps) }));
+    const row = runs.length > 0 ? jobRow(runs, history) : null;
+
+    return {
+        usualSeconds: usualOfHistory(history),
+        worstSeconds: row?.worstSeconds ?? 0,
+        runs: runs.length,
+        failedShare: row?.failedShare ?? 0,
+        slower: slowerOf(withSteps, nowSec),
+        points: runs.map((r) => ({
+            id: r.id,
+            startedAt: r.startedAt,
+            durationSeconds: r.durationSeconds,
+            conclusion: r.conclusion,
+            slow: r.slow,
+            cpuSeconds: r.cpuSeconds,
+            memPeak: r.memPeak,
+        })),
+        steps: stepGrowth(withSteps),
+        recent: await recentRuns(userId, where, nowSec),
+    };
 }
 
 /**
@@ -213,4 +423,4 @@ async function getCapacity(userId, options, nowSec) {
     };
 }
 
-module.exports = { cleanOffset, getCapacity, getRepos, getWorkflows };
+module.exports = { cleanOffset, getCapacity, getRepo, getRepos, getWorkflow, getWorkflows };

@@ -1,6 +1,5 @@
 const { USUAL_WINDOW, USUAL_MIN, SLOW_FACTOR, WAIT_FLAG_SEC } = require("./constants");
-const { cleanOffset } = require("./aggregates");
-const { LIST_COLUMNS, median, ownRuns, parseList, span, toPublicRuns, usualFor } = require("./queries");
+const { cleanOffset, LIST_COLUMNS, median, ownRuns, readSteps, toPublicRuns, usualFor } = require("./queries");
 
 const DAY_SEC = 86400;
 const WEEK_SEC = 7 * DAY_SEC;
@@ -99,6 +98,17 @@ function slowerItems(runs, weekStart) {
         }
     }
     return items;
+}
+
+/**
+ * The slower rule applied to the runs of one job.
+ * @param {object[]} runs PublicRuns of one job, of any age, with steps as {name, seconds}[]
+ * @param {number} nowSec Current unix time
+ * @returns {?{value: number, detail: object}} The ratio and its detail, null when the rule does not fire
+ */
+function slowerOf(runs, nowSec) {
+    const [item] = slowerItems(runs, nowSec - WEEK_SEC);
+    return item ? { value: item.value, detail: item.detail } : null;
 }
 
 /**
@@ -209,9 +219,9 @@ async function getAttention(userId, nowSec, options) {
     const runs = await toPublicRuns(userId, rows, nowSec);
     const withSteps = runs.map((run, i) => ({
         ...run,
-        steps: parseList(rows[i].steps).map((step) => ({ name: step?.name ?? "", seconds: span(step?.completedAt, step?.startedAt) })),
+        steps: readSteps(rows[i].steps),
     }));
     return attentionItems(withSteps, nowSec, cleanOffset(options));
 }
 
-module.exports = { attentionItems, getAttention };
+module.exports = { attentionItems, getAttention, slowerOf };

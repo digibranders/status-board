@@ -102,6 +102,24 @@ function span(to, from) {
 }
 
 /**
+ * @param {?{offsetMinutes?: *}} options Options from a browser
+ * @returns {number} Minutes east of UTC, an integer from -720 to 840; anything else is 0
+ */
+function cleanOffset(options) {
+    const offset = options?.offsetMinutes;
+    return Number.isInteger(offset) && offset >= -720 && offset <= 840 ? offset : 0;
+}
+
+/**
+ * The steps column as the steps rules read it.
+ * @param {?string} text ci_run.steps
+ * @returns {Array<{name: string, seconds: ?number}>} Steps with their length, null where it is unknown
+ */
+function readSteps(text) {
+    return parseList(text).map((step) => ({ name: step?.name ?? "", seconds: span(step?.completedAt, step?.startedAt) }));
+}
+
+/**
  * Whether a job that has not finished has been in that state for too long to be trusted.
  * @param {object} row ci_run row
  * @param {number} nowSec Current unix time
@@ -486,6 +504,7 @@ async function clearOldCiRuns(keepDays) {
 }
 
 module.exports = {
+    cleanOffset,
     clearOldCiRuns,
     cpuCountOf,
     getRun,
@@ -498,7 +517,9 @@ module.exports = {
     median,
     ownRuns,
     parseList,
+    readSteps,
     span,
+    TIME_SQL,
     toPublicRuns,
     usualFor,
     usualOfHistory,
