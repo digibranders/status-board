@@ -24,34 +24,36 @@
             </span>
         </div>
 
-        <div class="ui-scatter__scroll">
+        <div ref="box" class="ui-scatter__scroll">
             <svg
                 class="ui-scatter__svg"
-                :viewBox="`0 0 ${WIDTH} ${HEIGHT}`"
+                :width="width"
+                :height="HEIGHT"
+                :viewBox="`0 0 ${width} ${HEIGHT}`"
                 role="group"
-                :aria-label="$t('runScatterLabel', { n: marks.length })"
+                :aria-label="$t(marks.length === 1 ? 'runScatterLabelOne' : 'runScatterLabel', { n: marks.length })"
             >
                 <g v-for="tick in axis" :key="tick.value">
-                    <line :x1="LEFT" :x2="RIGHT" :y1="tick.y" :y2="tick.y" class="ui-scatter__line" :class="{ 'ui-scatter__line--base': tick.value === 0 }" />
-                    <text :x="LEFT - 6" :y="tick.y + 4" text-anchor="end" class="ui-scatter__text">{{ tick.text }}</text>
+                    <line :x1="left" :x2="right" :y1="tick.y" :y2="tick.y" class="ui-scatter__line" :class="{ 'ui-scatter__line--base': tick.value === 0 }" />
+                    <text :x="left - 6" :y="tick.y + 4" text-anchor="end" class="ui-scatter__text">{{ tick.text }}</text>
                 </g>
 
                 <g v-for="tick in ticks" :key="tick.ts">
-                    <line v-if="tick.x > LEFT + 1" :x1="tick.x" :x2="tick.x" y1="12" :y2="MEM_BASE" class="ui-scatter__line" />
+                    <line v-if="tick.x > left + 1" :x1="tick.x" :x2="tick.x" y1="12" :y2="MEM_BASE" class="ui-scatter__line" />
                     <text :x="tick.labelX" :y="DAY_Y" :text-anchor="tick.anchor" class="ui-scatter__text">{{ tick.label }}</text>
                 </g>
 
                 <g v-if="usualY !== null">
-                    <line :x1="LEFT" :x2="RIGHT" :y1="usualY" :y2="usualY" class="ui-scatter__usual" />
-                    <text :x="RIGHT - 4" :y="usualY + 15" text-anchor="end" class="ui-scatter__text">{{ $t("usual {time}", { time: duration(usualSeconds) }) }}</text>
+                    <line :x1="left" :x2="right" :y1="usualY" :y2="usualY" class="ui-scatter__usual" />
+                    <text :x="right - 4" :y="usualY + 15" text-anchor="end" class="ui-scatter__text">{{ $t("usual {time}", { time: duration(usualSeconds) }) }}</text>
                 </g>
 
-                <text :x="LEFT - 6" :y="CPU_BASE - 22" text-anchor="end" class="ui-scatter__text">{{ $t("CPU") }}</text>
-                <line :x1="LEFT" :x2="RIGHT" :y1="CPU_BASE" :y2="CPU_BASE" class="ui-scatter__line ui-scatter__line--base" />
-                <text :x="LEFT - 6" :y="MEM_BASE - 22" text-anchor="end" class="ui-scatter__text">{{ $t("Mem") }}</text>
-                <line :x1="LEFT" :x2="RIGHT" :y1="MEM_BASE" :y2="MEM_BASE" class="ui-scatter__line ui-scatter__line--base" />
-                <line :x1="LEFT" :x2="RIGHT" :y1="heavyY" :y2="heavyY" class="ui-scatter__usual ui-scatter__usual--thin" />
-                <text :x="RIGHT - 4" :y="heavyY - 4" text-anchor="end" class="ui-scatter__text">{{ $t("80% of RAM") }}</text>
+                <text :x="left - 6" :y="CPU_BASE - 22" text-anchor="end" class="ui-scatter__text">{{ $t("CPU") }}</text>
+                <line :x1="left" :x2="right" :y1="CPU_BASE" :y2="CPU_BASE" class="ui-scatter__line ui-scatter__line--base" />
+                <text :x="left - 6" :y="MEM_BASE - 22" text-anchor="end" class="ui-scatter__text">{{ $t("Mem") }}</text>
+                <line :x1="left" :x2="right" :y1="MEM_BASE" :y2="MEM_BASE" class="ui-scatter__line ui-scatter__line--base" />
+                <line :x1="left" :x2="right" :y1="heavyY" :y2="heavyY" class="ui-scatter__usual ui-scatter__usual--thin" />
+                <text :x="right - 4" :y="heavyY - 4" text-anchor="end" class="ui-scatter__text">{{ $t("80% of RAM") }}</text>
 
                 <g
                     v-for="mark in marks"
@@ -117,13 +119,13 @@
 </template>
 
 <script>
+import chartBox from "../../mixins/chartBox";
+import { axisGutter, barPercent, clockText, dayLabel, dayTicks, memShare, niceMax, plotX, pointKind, runDuration, runState, timeShare } from "../../util-runners";
 import { formatBytes } from "../../util-servers";
-import { barPercent, clockText, dayLabel, dayTicks, memShare, niceMax, pointKind, runDuration, runState, timeShare } from "../../util-runners";
 
-const WIDTH = 680;
+const MIN_WIDTH = 576;
 const HEIGHT = 336;
-const LEFT = 44;
-const RIGHT = 672;
+const RIGHT_PAD = 8;
 const TOP = 12;
 const DURATION_BASE = 150;
 const CPU_BASE = 226;
@@ -137,6 +139,7 @@ const CENTRED_DAYS = 8;
 
 export default {
     name: "RunScatter",
+    mixins: [ chartBox ],
     props: {
         /** Runs of one job: { id, startedAt, durationSeconds, conclusion, slow, cpuSeconds, memPeak, memTotal, heavy } */
         points: {
@@ -164,9 +167,37 @@ export default {
         },
     },
     data() {
-        return { WIDTH, HEIGHT, LEFT, RIGHT, CPU_BASE, MEM_BASE, DAY_Y, headingId: "runners-scatter-heading", active: null };
+        return { HEIGHT, CPU_BASE, MEM_BASE, DAY_Y, headingId: "runners-scatter-heading", active: null };
     },
     computed: {
+        /**
+         * @returns {number} Width of the drawing in pixels: the box, but never narrower than it can be read
+         */
+        width() {
+            return Math.max(this.boxWidth, MIN_WIDTH);
+        },
+
+        /**
+         * @returns {number} Right end of the plot area
+         */
+        right() {
+            return this.width - RIGHT_PAD;
+        },
+
+        /**
+         * @returns {number} Left end of the plot area: the gutter the longest axis label needs
+         */
+        left() {
+            return axisGutter([ ...this.axis.map((tick) => tick.text), "CPU", "Mem" ], this.labelPx);
+        },
+
+        /**
+         * @returns {number} Days the window covers
+         */
+        spanDays() {
+            return (this.to - this.from) / 86400;
+        },
+
         /**
          * @returns {number} Top of the duration axis
          */
@@ -204,8 +235,8 @@ export default {
          * @returns {object[]} Day separators and names under the lanes
          */
         ticks() {
-            const centred = (this.to - this.from) / 86400 <= CENTRED_DAYS;
-            const found = dayTicks(this.from, this.to, this.offsetMinutes, CENTRED_DAYS, this.$i18n?.locale);
+            const centred = this.spanDays <= CENTRED_DAYS;
+            const found = dayTicks(this.from, this.to, this.offsetMinutes, CENTRED_DAYS, this.$i18n?.locale, this.withMonth);
             // A day name that starts near the right edge would run out of the drawing
             return found
                 .filter((t) => centred || t.pos < 92)
@@ -216,6 +247,13 @@ export default {
                     labelX: centred ? this.xOf(t.mid) : this.xOf(t.pos) + 3,
                     anchor: centred ? "middle" : "start",
                 }));
+        },
+
+        /**
+         * @returns {boolean} True for a range over 7 days, which names days with their month
+         */
+        withMonth() {
+            return this.spanDays > 7;
         },
 
         /**
@@ -253,13 +291,19 @@ export default {
             return mark ? mark.text : this.$t("Hover or focus a run to see its details. Click opens the run.");
         },
     },
+    watch: {
+        spanDays() {
+            // A new range opens at its newest end
+            this.$nextTick(this.scrollToEnd);
+        },
+    },
     methods: {
         /**
          * @param {number} percent Position on the time axis, 0 to 100
          * @returns {number} Horizontal position in the drawing
          */
         xOf(percent) {
-            return LEFT + (percent / 100) * (RIGHT - LEFT);
+            return plotX(percent, this.left, this.right);
         },
 
         /**
@@ -287,7 +331,7 @@ export default {
             const state = kind === "failed" ? "Failed" : kind === "slow" ? "Slow" : runState({ status: "completed",
                 conclusion: p.conclusion }).label;
             const params = {
-                time: `${dayLabel(p.startedAt, this.offsetMinutes, this.$i18n?.locale)} ${clockText(p.startedAt, this.offsetMinutes)}`,
+                time: `${dayLabel(p.startedAt, this.offsetMinutes, this.$i18n?.locale, this.withMonth)} ${clockText(p.startedAt, this.offsetMinutes)}`,
                 duration: runDuration(p.durationSeconds),
                 state: this.$t(state),
                 cpu: Number.isFinite(p.cpuSeconds) ? runDuration(p.cpuSeconds) : "-",
@@ -389,13 +433,12 @@ export default {
 
 .ui-scatter__scroll {
     overflow-x: auto;
+    font-size: var(--text-size-caption);
 }
 
 .ui-scatter__svg {
     display: block;
-    width: 100%;
-    min-width: 36rem;
-    height: auto;
+    max-width: none;
 }
 
 .ui-scatter__line {
@@ -408,7 +451,6 @@ export default {
 
 .ui-scatter__text {
     font-family: var(--font-mono);
-    font-size: 11px;
     fill: var(--text-secondary);
 }
 

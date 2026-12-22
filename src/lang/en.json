@@ -2925,5 +2925,10 @@
     "{day}: {runs} runs": "{day}: {runs} runs",
     "{day}: {runs} runs, {failed} failed": "{day}: {runs} runs, {failed} failed",
     "{failed} of {runs} runs": "{failed} of {runs} runs",
-    "{runs}, {failed} failed": "{runs}, {failed} failed"
+    "{runs}, {failed} failed": "{runs}, {failed} failed",
+    "{day}: 1 run": "{day}: 1 run",
+    "{day}: 1 run, 1 failed": "{day}: 1 run, 1 failed",
+    "{failed} of 1 run": "{failed} of 1 run",
+    "runScatterLabelOne": "Duration of 1 run against the usual time, with CPU time and peak memory on the same time axis",
+    "Usual time over the latest 20 passed runs, compared with the 20 before.": "Usual time over the latest 20 passed runs, compared with the 20 before."
 }

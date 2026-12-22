@@ -384,21 +384,25 @@ export function localMidnight(ts, offsetMinutes) {
 /**
  * @param {number} ts Unix seconds
  * @param {number} offsetMinutes Minutes the viewer's clock is ahead of UTC
- * @param {string} locale Language tag for the weekday name; English when it is not valid
- * @returns {string} For example "Thu 17"
+ * @param {string} locale Language tag for the weekday and month names; English when it is not valid
+ * @param {boolean} withMonth Day and short month ("23 Sep") for a long range, weekday and day ("Thu 17") otherwise
+ * @returns {string} Label for the day
  */
-export function dayLabel(ts, offsetMinutes, locale = "en-US") {
+export function dayLabel(ts, offsetMinutes, locale = "en-US", withMonth = false) {
     // Shifting the timestamp and reading it as UTC gives the viewer's wall clock
     const local = new Date((ts + offsetMinutes * 60) * 1000);
-    let weekday;
+    const name = (tag) => {
+        const part = withMonth ? { month: "short" } : { weekday: "short" };
+        return local.toLocaleDateString(tag, { ...part,
+            timeZone: "UTC" });
+    };
+    let word;
     try {
-        weekday = local.toLocaleDateString(locale, { weekday: "short",
-            timeZone: "UTC" });
+        word = name(locale);
     } catch (e) {
-        weekday = local.toLocaleDateString("en-US", { weekday: "short",
-            timeZone: "UTC" });
+        word = name("en-US");
     }
-    return `${weekday} ${local.getUTCDate()}`;
+    return withMonth ? `${local.getUTCDate()} ${word}` : `${word} ${local.getUTCDate()}`;
 }
 
 /**
@@ -428,10 +432,11 @@ export function timeShare(ts, from, to) {
  * @param {number} to Window end, unix seconds
  * @param {number} offsetMinutes Minutes the viewer's clock is ahead of UTC
  * @param {number} maxLabels Most marks the axis can hold
- * @param {string} locale Language tag for the weekday name
+ * @param {string} locale Language tag for the weekday and month names
+ * @param {boolean} withMonth Label days with their short month
  * @returns {Array<{ts: number, pos: number, mid: number, label: string}>} pos is where the day starts and mid the middle of its part inside the window, both in percent
  */
-export function dayTicks(from, to, offsetMinutes, maxLabels, locale = "en-US") {
+export function dayTicks(from, to, offsetMinutes, maxLabels, locale = "en-US", withMonth = false) {
     if (!(to - from > 0)) {
         return [];
     }
@@ -449,7 +454,7 @@ export function dayTicks(from, to, offsetMinutes, maxLabels, locale = "en-US") {
             ts: t,
             pos: timeShare(t, from, to),
             mid: timeShare((start + end) / 2, from, to),
-            label: dayLabel(start, offsetMinutes, locale),
+            label: dayLabel(start, offsetMinutes, locale, withMonth),
         });
     }
     return ticks;
@@ -556,4 +561,64 @@ export function worstPoint(points) {
  */
 export function growthBar(growth) {
     return Math.max(2, Math.min(100, (growth / GROWTH_FULL) * 100));
+}
+
+/**
+ * @param {string[]} labels Axis labels, set in a monospace font
+ * @param {number} labelPx Font size of the labels in pixels
+ * @returns {number} Width in pixels the left gutter needs: the longest label plus room on both sides
+ */
+export function axisGutter(labels, labelPx) {
+    const longest = Math.max(0, ...labels.map((l) => l.length));
+    return Math.ceil(longest * 0.6 * labelPx) + 14;
+}
+
+/**
+ * @param {number} percent Position on the time axis, 0 to 100
+ * @param {number} left Left end of the plot area in pixels
+ * @param {number} right Right end of the plot area in pixels
+ * @returns {number} Position in pixels
+ */
+export function plotX(percent, left, right) {
+    return left + (percent / 100) * (right - left);
+}
+
+/**
+ * Where a bar sits when the plot area is split into one equal slot per bar.
+ * @param {number} index Bar number, from 0
+ * @param {number} count Number of bars
+ * @param {number} left Left end of the plot area in pixels
+ * @param {number} right Right end of the plot area in pixels
+ * @param {number} maxWidth Widest a bar may be, in pixels
+ * @returns {{x: number, width: number}} Left edge and width in pixels
+ */
+export function barLayout(index, count, left, right, maxWidth) {
+    if (!(count > 0)) {
+        return { x: left,
+            width: 0 };
+    }
+    const slot = (right - left) / count;
+    const width = Math.min(maxWidth, slot * 0.64);
+    return { x: left + slot * index + (slot - width) / 2,
+        width };
+}
+
+/**
+ * @param {number} most Largest count to show
+ * @returns {{max: number, ticks: number[]}} Top of the scale, a multiple of 4 so the half is whole, and the grid values
+ */
+export function countScale(most) {
+    const max = Math.max(4, Math.ceil(most / 4) * 4);
+    return { max,
+        ticks: [ 0, max / 2, max ] };
+}
+
+/**
+ * @param {number} count A number of things
+ * @param {string} one en.json key worded for exactly one
+ * @param {string} many en.json key worded for any other number
+ * @returns {string} The key to use
+ */
+export function pluralKey(count, one, many) {
+    return count === 1 ? one : many;
 }

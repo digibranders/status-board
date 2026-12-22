@@ -3,7 +3,8 @@ const assert = require("node:assert");
 
 const { runState, slowRatio, avgCores, memShare, webhookUrl, lanePosition, progressPercent, runDuration, foldHours, attentionText, RUNNER_PAGES, percentText, parseQuery, toQuery, debounce,
     SLOW_FACTOR, localMidnight, dayLabel, clockText, dayTicks, labelEvery, barCountVisible, perDay, failedFromDays, failedFromPoints,
-    pointKind, timeShare, niceMax, barPercent, worstPoint, growthBar } = require("../../src/util-runners");
+    pointKind, timeShare, niceMax, barPercent, worstPoint, growthBar,
+    axisGutter, plotX, barLayout, countScale, pluralKey } = require("../../src/util-runners");
 
 test("runState covers every status", () => {
     assert.strictEqual(runState({ status: "queued" }).key, "queued");
@@ -294,4 +295,52 @@ test("growthBar fills a short bar for a small change and caps a big one", () => 
     assert.strictEqual(growthBar(4), 50);
     assert.strictEqual(growthBar(0.01), 2);
     assert.strictEqual(SLOW_FACTOR, 1.5);
+});
+
+test("dayLabel and dayTicks add the short month for a long range", () => {
+    assert.strictEqual(dayLabel(WED_NOON, 0, "en-US", true), "16 Dec");
+    assert.strictEqual(dayLabel(Date.UTC(2026, 11, 16, 20) / 1000, 330, "en-US", true), "17 Dec");
+    const ticks = dayTicks(WED_NOON, WED_NOON + 30 * DAY, 0, 8, "en-US", true);
+    assert.strictEqual(ticks[0].label, "16 Dec");
+    assert.strictEqual(ticks[1].label, "20 Dec");
+    // The short range keeps the weekday form
+    assert.strictEqual(dayTicks(WED_NOON, WED_NOON + 7 * DAY, 0, 8, "en-US")[1].label, "Thu 17");
+});
+
+test("axisGutter is wide enough for the longest label of the scale", () => {
+    // 12 px mono text is 7.2 px a character, plus room on both sides
+    assert.strictEqual(axisGutter([ "0s", "5m 00s", "10m 00s" ], 12), Math.ceil(7 * 7.2) + 14);
+    assert.ok(axisGutter([ "1h 30m" ], 12) >= 6 * 7.2);
+    assert.strictEqual(axisGutter([], 12), 14);
+});
+
+test("plotX maps a percent into the plot area in pixels", () => {
+    assert.strictEqual(plotX(0, 50, 250), 50);
+    assert.strictEqual(plotX(50, 50, 250), 150);
+    assert.strictEqual(plotX(100, 50, 250), 250);
+});
+
+test("barLayout centres each bar in its slot and caps the bar width", () => {
+    const first = barLayout(0, 4, 0, 400, 56);
+    assert.deepStrictEqual(first, { x: (100 - 56) / 2, width: 56 });
+    const narrow = barLayout(1, 40, 0, 400, 56);
+    assert.strictEqual(narrow.width, 10 * 0.64);
+    assert.strictEqual(narrow.x, 10 + (10 - 6.4) / 2);
+    assert.deepStrictEqual(barLayout(0, 0, 0, 400, 56), { x: 0, width: 0 });
+});
+
+test("countScale gives whole-number ticks", () => {
+    for (const most of [ 0, 1, 2, 5, 7, 9, 13, 41 ]) {
+        const { max, ticks } = countScale(most);
+        assert.ok(max >= most && max >= 4);
+        assert.ok(ticks.every((t) => Number.isInteger(t)), `most ${most} gave ${ticks}`);
+        assert.deepStrictEqual(ticks, [ 0, max / 2, max ]);
+    }
+    assert.strictEqual(countScale(9).max, 12);
+});
+
+test("pluralKey picks the singular key for exactly one", () => {
+    assert.strictEqual(pluralKey(1, "one", "many"), "one");
+    assert.strictEqual(pluralKey(0, "one", "many"), "many");
+    assert.strictEqual(pluralKey(2, "one", "many"), "many");
 });

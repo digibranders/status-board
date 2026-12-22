@@ -95,6 +95,11 @@ export default {
          */
         load({ silent = false } = {}) {
             const seq = ++this.reportSeq;
+            if (!this.canLoad()) {
+                this.loading = false;
+                this.busy = false;
+                return Promise.resolve();
+            }
             if (!silent) {
                 this.error = "";
                 // The first load shows the skeleton; a change of range keeps the table and dims it
@@ -132,6 +137,14 @@ export default {
          */
         pageActive() {
             return this.pageBase ? this.$route.path.startsWith(this.pageBase) : this.$route.path === this.pagePath;
+        },
+
+        /**
+         * A page whose address cannot name anything to show returns false and never calls the server.
+         * @returns {boolean} True by default
+         */
+        canLoad() {
+            return true;
         },
 
         /**

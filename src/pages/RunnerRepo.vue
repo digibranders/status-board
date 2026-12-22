@@ -79,7 +79,7 @@
                         <StatTile
                             :label="$t('Failure rate')"
                             :value="percent(report.failedShare)"
-                            :hint="$t('{failed} of {runs} runs', { failed: failedRuns, runs: report.runs })"
+                            :hint="$t(pluralKey(report.runs, '{failed} of 1 run', '{failed} of {runs} runs'), { failed: failedRuns, runs: report.runs })"
                         />
                     </div>
 
@@ -135,7 +135,7 @@ import RecentRuns from "../components/runners/RecentRuns.vue";
 import RunDayBars from "../components/runners/RunDayBars.vue";
 import RunnersNav from "../components/runners/RunnersNav.vue";
 import runnerReport from "../mixins/runnerReport";
-import { failedFromDays, percentText, perDay, runDuration, toQuery } from "../util-runners";
+import { failedFromDays, percentText, perDay, pluralKey, runDuration, toQuery } from "../util-runners";
 import { formatBytes } from "../util-servers";
 
 const NOT_FOUND = "Repo not found";
@@ -258,6 +258,8 @@ export default {
         bytes(value) {
             return formatBytes(value);
         },
+
+        pluralKey,
 
         /**
          * @param {number} value Percent

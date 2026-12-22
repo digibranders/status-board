@@ -1,13 +1,21 @@
 <template>
     <transition name="slide-fade" appear>
         <div class="ui-rwf">
-            <PageHeader :title="jobName">
+            <PageHeader :title="jobName || $t('Workflows')">
+                <span class="ui-rwf__title">
+                    <span class="ui-rwf__title-text">{{ jobName || $t("Workflows") }}</span>
+                    <AppBadge v-if="report && report.slower" variant="pending">
+                        <font-awesome-icon icon="clock" aria-hidden="true" />
+                        {{ $t("Got slower") }}
+                    </AppBadge>
+                </span>
+
                 <template #breadcrumb>
                     <router-link to="/runners">{{ $t("Runners") }}</router-link>
                     <span aria-hidden="true">/</span>
                     <router-link to="/runners/workflows">{{ $t("Workflows") }}</router-link>
                     <span aria-hidden="true">/</span>
-                    <span>{{ jobName }}</span>
+                    <span>{{ jobName || $t("Workflow not found") }}</span>
                 </template>
 
                 <template #meta>
@@ -18,10 +26,6 @@
                 </template>
 
                 <template v-if="report" #actions>
-                    <AppBadge v-if="report.slower" variant="pending">
-                        <font-awesome-icon icon="clock" aria-hidden="true" />
-                        {{ $t("Got slower") }}
-                    </AppBadge>
                     <SegmentedControl
                         :model-value="days"
                         :options="dayOptions"
@@ -82,7 +86,7 @@
                         <StatTile
                             :label="$t('Failure rate')"
                             :value="percent(report.failedShare)"
-                            :hint="$t('{failed} of {runs} runs', { failed: failedRuns, runs: report.runs })"
+                            :hint="$t(pluralKey(report.runs, '{failed} of 1 run', '{failed} of {runs} runs'), { failed: failedRuns, runs: report.runs })"
                         />
                     </div>
 
@@ -98,6 +102,7 @@
 
                     <section v-if="report.steps.length" class="ui-rwf__section" aria-labelledby="runners-workflow-steps">
                         <h2 id="runners-workflow-steps" class="ui-rwf__heading">{{ $t("Steps, biggest change first") }}</h2>
+                        <p class="ui-rwf__caption">{{ $t("Usual time over the latest 20 passed runs, compared with the 20 before.") }}</p>
                         <div class="ui-rwf__scroll">
                             <table class="ui-rwf__table">
                                 <thead>
@@ -146,7 +151,7 @@ import RecentRuns from "../components/runners/RecentRuns.vue";
 import RunnersNav from "../components/runners/RunnersNav.vue";
 import RunScatter from "../components/runners/RunScatter.vue";
 import runnerReport from "../mixins/runnerReport";
-import { clockText, dayLabel, failedFromPoints, growthBar, percentText, perDay, runDuration, SLOW_FACTOR, toQuery, worstPoint } from "../util-runners";
+import { clockText, dayLabel, failedFromPoints, growthBar, percentText, perDay, pluralKey, runDuration, SLOW_FACTOR, toQuery, worstPoint } from "../util-runners";
 
 const NOT_FOUND = "Workflow not found";
 
@@ -202,7 +207,14 @@ export default {
          * @returns {boolean} True when the server has no run of this job
          */
         notFound() {
-            return this.error === NOT_FOUND;
+            return !this.hasJob || this.error === NOT_FOUND;
+        },
+
+        /**
+         * @returns {boolean} True when the address names a repository and a job; a workflow name may be empty
+         */
+        hasJob() {
+            return this.repo !== "" && this.jobName !== "";
         },
 
         /**
@@ -251,7 +263,7 @@ export default {
          */
         worstWhen() {
             return this.worst
-                ? `${dayLabel(this.worst.startedAt, this.offsetMinutes, this.$i18n?.locale)} ${clockText(this.worst.startedAt, this.offsetMinutes)}`
+                ? `${dayLabel(this.worst.startedAt, this.offsetMinutes, this.$i18n?.locale, this.reportDays > 7)} ${clockText(this.worst.startedAt, this.offsetMinutes)}`
                 : "";
         },
 
@@ -284,6 +296,15 @@ export default {
         },
     },
     methods: {
+        pluralKey,
+
+        /**
+         * @returns {boolean} False when the address does not name a job: nothing to ask the server
+         */
+        canLoad() {
+            return this.hasJob;
+        },
+
         /**
          * @returns {object} The job, as the server names it
          */
@@ -346,6 +367,24 @@ export default {
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
+}
+
+.ui-rwf__title {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+}
+
+.ui-rwf__title-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ui-rwf__caption {
+    margin: 0;
+    font-size: var(--text-size-body-sm);
+    color: var(--text-secondary);
 }
 
 .ui-rwf__meta {

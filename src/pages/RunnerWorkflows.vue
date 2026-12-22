@@ -56,7 +56,7 @@
                                 <td>
                                     <router-link :to="job.to" class="ui-rflows__link">
                                         <span class="ui-rflows__name">{{ job.jobName }}</span>
-                                        <span class="ui-rflows__sub">{{ job.repo }}, {{ job.workflowName }}</span>
+                                        <span class="ui-rflows__sub">{{ job.workflowName ? `${job.repo}, ${job.workflowName}` : job.repo }}</span>
                                     </router-link>
                                 </td>
                                 <td class="ui-rflows__num">{{ job.runs }}</td>

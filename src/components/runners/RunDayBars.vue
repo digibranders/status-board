@@ -12,23 +12,25 @@
             </span>
         </div>
 
-        <div class="ui-daybars__scroll">
+        <div ref="box" class="ui-daybars__scroll">
             <svg
                 class="ui-daybars__svg"
-                :viewBox="`0 0 ${WIDTH} ${HEIGHT}`"
+                :width="width"
+                :height="HEIGHT"
+                :viewBox="`0 0 ${width} ${HEIGHT}`"
                 role="img"
                 :aria-label="$t('runDayBarsLabel', { n: bars.length })"
             >
                 <g v-for="tick in grid" :key="tick.value">
                     <line
-                        :x1="LEFT"
-                        :x2="WIDTH - 8"
+                        :x1="left"
+                        :x2="width - RIGHT_PAD"
                         :y1="tick.y"
                         :y2="tick.y"
                         class="ui-daybars__line"
                         :class="{ 'ui-daybars__line--base': tick.value === 0 }"
                     />
-                    <text :x="LEFT - 6" :y="tick.y + 4" text-anchor="end" class="ui-daybars__text">{{ tick.value }}</text>
+                    <text :x="left - 6" :y="tick.y + 4" text-anchor="end" class="ui-daybars__text">{{ tick.value }}</text>
                 </g>
 
                 <g v-for="bar in bars" :key="bar.ts">
@@ -77,19 +79,23 @@
 </template>
 
 <script>
-import { barCountVisible, dayLabel, labelEvery } from "../../util-runners";
+import chartBox from "../../mixins/chartBox";
+import { axisGutter, barCountVisible, barLayout, countScale, dayLabel, labelEvery, pluralKey } from "../../util-runners";
 
-const WIDTH = 680;
+const MIN_WIDTH = 544;
 const HEIGHT = 150;
-const LEFT = 36;
+const RIGHT_PAD = 8;
 const BASE = 112;
 const PLOT_HEIGHT = 84;
 const MAX_BAR = 56;
 // Room between the failed part and the passed part
 const GAP = 1.5;
+// A range with more bars than this is a long one: days are named with their month
+const SHORT_RANGE = 8;
 
 export default {
     name: "RunDayBars",
+    mixins: [ chartBox ],
     props: {
         /** Day buckets from the server: [dayStartTs, runs, failed], oldest first */
         days: {
@@ -103,22 +109,35 @@ export default {
         },
     },
     data() {
-        return { WIDTH, HEIGHT, LEFT, headingId: "runners-daybars-heading" };
+        return { HEIGHT, RIGHT_PAD, headingId: "runners-daybars-heading" };
     },
     computed: {
         /**
-         * @returns {number} Top of the scale: the busiest day rounded up to a multiple of 5
+         * @returns {number} Width of the drawing in pixels: the box, but never narrower than it can be read
          */
-        scaleMax() {
-            const most = Math.max(0, ...this.days.map((d) => d[1]));
-            return Math.max(5, Math.ceil(most / 5) * 5);
+        width() {
+            return Math.max(this.boxWidth, MIN_WIDTH);
+        },
+
+        /**
+         * @returns {{max: number, ticks: number[]}} Whole-number scale of the busiest day
+         */
+        scale() {
+            return countScale(Math.max(0, ...this.days.map((d) => d[1])));
+        },
+
+        /**
+         * @returns {number} Left edge of the plot area: the gutter the count labels need
+         */
+        left() {
+            return axisGutter(this.scale.ticks.map(String), this.labelPx);
         },
 
         /**
          * @returns {Array<{value: number, y: number}>} Grid lines at 0, half and the top
          */
         grid() {
-            return [ 0, this.scaleMax / 2, this.scaleMax ].map((value) => ({ value,
+            return this.scale.ticks.map((value) => ({ value,
                 y: this.yOf(value) }));
         },
 
@@ -127,16 +146,16 @@ export default {
          */
         bars() {
             const count = this.days.length;
-            const slot = (WIDTH - LEFT - 8) / Math.max(1, count);
-            const width = Math.min(MAX_BAR, slot * 0.64);
             const every = labelEvery(count);
+            const withMonth = count > SHORT_RANGE;
             return this.days.map(([ ts, runs, failed ], index) => {
                 const passed = runs - failed;
-                const day = dayLabel(ts, this.offsetMinutes, this.$i18n?.locale);
+                const day = dayLabel(ts, this.offsetMinutes, this.$i18n?.locale, withMonth);
+                const { x, width } = barLayout(index, count, this.left, this.width - RIGHT_PAD, MAX_BAR);
                 const failedHeight = failed > 0 ? Math.max(3, this.heightOf(failed) - GAP) : 0;
                 return {
                     ts,
-                    x: LEFT + slot * index + (slot - width) / 2,
+                    x,
                     width,
                     passed,
                     failed,
@@ -148,11 +167,14 @@ export default {
                     // Colour never carries the failures alone: a short range prints them, a long one prints the count on those days
                     countText: barCountVisible(count, failed) ? this.countText(count, runs, failed) : "",
                     label: index % every === 0 ? day : "",
-                    title: failed > 0
-                        ? this.$t("{day}: {runs} runs, {failed} failed", { day, runs, failed })
-                        : this.$t("{day}: {runs} runs", { day, runs }),
+                    title: this.titleOf(day, runs, failed),
                 };
             });
+        },
+    },
+    watch: {
+        "days.length"() {
+            this.$nextTick(this.scrollToEnd);
         },
     },
     methods: {
@@ -169,7 +191,22 @@ export default {
          * @returns {number} Height in the drawing
          */
         heightOf(value) {
-            return (value / this.scaleMax) * PLOT_HEIGHT;
+            return (value / this.scale.max) * PLOT_HEIGHT;
+        },
+
+        /**
+         * @param {string} day Day label
+         * @param {number} runs Runs of the day
+         * @param {number} failed Failed runs of the day
+         * @returns {string} The day in words, for the title and the screen reader list
+         */
+        titleOf(day, runs, failed) {
+            if (failed > 0) {
+                return runs === 1
+                    ? this.$t("{day}: 1 run, 1 failed", { day })
+                    : this.$t("{day}: {runs} runs, {failed} failed", { day, runs, failed });
+            }
+            return this.$t(pluralKey(runs, "{day}: 1 run", "{day}: {runs} runs"), { day, runs });
         },
 
         /**
@@ -179,7 +216,7 @@ export default {
          * @returns {string} The number above a bar, with the failures spelled out on a short range
          */
         countText(count, runs, failed) {
-            return count <= 8 && failed > 0 ? this.$t("{runs}, {failed} failed", { runs, failed }) : String(runs);
+            return count <= SHORT_RANGE && failed > 0 ? this.$t("{runs}, {failed} failed", { runs, failed }) : String(runs);
         },
     },
 };
@@ -233,13 +270,12 @@ export default {
 
 .ui-daybars__scroll {
     overflow-x: auto;
+    font-size: var(--text-size-caption);
 }
 
 .ui-daybars__svg {
     display: block;
-    width: 100%;
-    min-width: 34rem;
-    height: auto;
+    max-width: none;
 }
 
 .ui-daybars__line {
@@ -252,7 +288,6 @@ export default {
 
 .ui-daybars__text {
     font-family: var(--font-mono);
-    font-size: 11px;
     fill: var(--text-secondary);
 }
 
