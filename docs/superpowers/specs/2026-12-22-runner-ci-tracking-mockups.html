@@ -63,6 +63,9 @@ svg rect.b{cursor:pointer}
 .nv.on{background:var(--bg-neutral);color:var(--text-primary);font-weight:500}
 .meter{height:4px;border-radius:2px;background:var(--bg-neutral);margin-top:4px}
 .meter div{height:4px;border-radius:2px;background:var(--fill-accent)}
+.seg{display:inline-flex;border:1px solid var(--border-strong);border-radius:var(--radius);padding:2px;font-size:12px;color:var(--text-secondary)}
+.seg span{padding:3px 10px;border-radius:calc(var(--radius) - 2px)}
+.seg .on{background:var(--bg-neutral);color:var(--text-primary);font-weight:500}
 .el{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 </style>
 </head>
@@ -255,8 +258,86 @@ svg rect.b{cursor:pointer}
 </section>
 
 <section>
-<h2>Not drawn yet</h2>
-<p class="sub" style="margin-top:12px">The repo page and the workflow page get mockups before their phase is built. The machine page is the existing server page plus a GitHub connection card, and the add-runner flow is the existing add-server page plus two steps, so neither is drawn here.</p>
+<h2>7. Repo page (/runners/repos/:repo)</h2>
+<p class="sub" style="margin:12px 0 4px">Runners / Repos / brandbasket-platform</p>
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+<span style="font-size:18px;font-weight:500">digibranders/brandbasket-platform</span>
+<span class="seg" style="margin-left:auto"><span class="on">Last 7 days</span><span>Last 30 days</span></span>
+<button>Open on GitHub <i class="ti ti-external-link" style="font-size:14px;vertical-align:-2px" aria-hidden="true"></i></button>
+</div>
+<div class="tiles" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-top:12px">
+<div class="tile"><p class="sub">Runs</p><p class="m big">41</p><p class="sub m">about 6 a day</p></div>
+<div class="tile"><p class="sub">Runner time</p><p class="m big">4h 05m</p><p class="sub m">usual run 3m 55s</p></div>
+<div class="tile"><p class="sub">Share of runner time</p><p class="m big">24%</p><div class="meter"><div style="width:24%"></div></div></div>
+<div class="tile"><p class="sub">Failure rate</p><p class="m big">7%</p><p class="sub m">3 of 41 runs</p></div>
+</div>
+<div class="card" style="margin-top:14px;padding-bottom:10px">
+<div class="legend">
+<span style="color:var(--text-primary);font-weight:500">Runs per day</span>
+<span class="k" style="margin-left:auto"><span class="sq" style="background:var(--text-muted);opacity:.55"></span>Passed</span>
+<span class="k"><span class="sq" style="background:var(--text-danger)"></span>Failed</span>
+</div>
+<svg id="rd" viewBox="0 0 680 150" width="100%" role="img" aria-label="Runs per day for the last 7 days, with the failed runs marked in each bar"></svg>
+</div>
+<p class="sub" style="margin:18px 0 2px;color:var(--text-primary);font-weight:500">Workflows and jobs</p>
+<table>
+<colgroup><col><col style="width:54px"><col style="width:78px"><col style="width:78px"><col style="width:62px"><col style="width:96px"></colgroup>
+<thead><tr><th>Job</th><th>Runs</th><th>Usual</th><th>Worst</th><th>Failed</th><th>Peak memory</th></tr></thead>
+<tbody id="rj"></tbody>
+</table>
+<div style="display:flex;align-items:baseline;margin:18px 0 2px"><span class="sub" style="color:var(--text-primary);font-weight:500">Recent runs</span><span class="sub" style="margin-left:auto;color:var(--text-accent)">All runs of this repo <i class="ti ti-chevron-right" style="font-size:13px;vertical-align:-2px" aria-hidden="true"></i></span></div>
+<table>
+<colgroup><col style="width:26px"><col><col style="width:112px"><col style="width:124px"><col style="width:72px"><col style="width:76px"></colgroup>
+<tbody id="rr"></tbody>
+</table>
+<p class="sub" style="margin-top:10px">A job name opens its workflow page. A run row opens the run. On the Repos list, the repo name becomes a link to this page.</p>
+</section>
+
+<section>
+<h2>8. Workflow page (one job of one workflow)</h2>
+<p class="sub" style="margin:12px 0 4px">Runners / Workflows / Lint, typecheck, test, build</p>
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+<span style="font-size:18px;font-weight:500">Lint, typecheck, test, build</span>
+<span class="bd" style="background:var(--bg-warning);color:var(--text-warning)">Got slower</span>
+<span class="seg" style="margin-left:auto"><span class="on">7 days</span><span>30 days</span><span>90 days</span></span>
+</div>
+<p class="sub" style="margin:4px 0 0">digibranders/brandbasket-platform, workflow CI</p>
+<p style="margin:10px 0 12px;font-size:13px"><i class="ti ti-clock-exclamation" style="color:var(--text-warning);vertical-align:-2px" aria-hidden="true"></i> Recent runs take <span class="m">2.3x</span> the usual time. The Test step grew most, <span class="m">8.0x</span>.</p>
+<div class="tiles" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+<div class="tile"><p class="sub">Usual duration</p><p class="m big">3m 55s</p><p class="sub m">last 4 runs 9m 02s</p></div>
+<div class="tile"><p class="sub">Worst</p><p class="m big" style="color:var(--text-warning)">9m 05s</p><p class="sub">today 06:15</p></div>
+<div class="tile"><p class="sub">Runs</p><p class="m big">24</p><p class="sub m">about 3 a day</p></div>
+<div class="tile"><p class="sub">Failure rate</p><p class="m big">4%</p><p class="sub m">1 of 24 runs</p></div>
+</div>
+<div class="card" style="margin-top:14px;padding-bottom:10px">
+<div class="legend">
+<span style="color:var(--text-primary);font-weight:500">Every run</span>
+<span class="k" style="margin-left:auto"><span class="sq" style="background:var(--text-muted);border-radius:50%;opacity:.7"></span>Passed</span>
+<span class="k"><span class="sq" style="background:var(--text-warning);border-radius:50%"></span>Slow</span>
+<span class="k"><span class="sq" style="background:var(--text-danger);transform:rotate(45deg)"></span>Failed</span>
+<span class="k"><span style="width:14px;border-top:1.5px dashed var(--text-secondary);display:inline-block"></span>Usual</span>
+<span class="k"><span class="sq" style="border:1.5px solid var(--text-muted);border-radius:50%;box-sizing:border-box"></span>No resource data</span>
+</div>
+<svg id="wf" viewBox="0 0 680 336" width="100%" role="img" aria-label="Duration of every run over the last 7 days against the usual time, with CPU time and peak memory per run on the same time axis"></svg>
+<p id="ro8" class="sub" style="margin:2px 0 0;min-height:20px">Hover or focus a run to see its details. Click opens the run.</p>
+</div>
+<p class="sub" style="margin:18px 0 2px;color:var(--text-primary);font-weight:500">Steps, biggest change first</p>
+<table>
+<colgroup><col><col style="width:96px"><col style="width:120px"><col style="width:190px"></colgroup>
+<thead><tr><th>Step</th><th>Usual now</th><th>20 runs earlier</th><th>Change</th></tr></thead>
+<tbody id="ws"></tbody>
+</table>
+<div style="display:flex;align-items:baseline;margin:18px 0 2px"><span class="sub" style="color:var(--text-primary);font-weight:500">Recent runs</span><span class="sub" style="margin-left:auto;color:var(--text-accent)">All runs of this job <i class="ti ti-chevron-right" style="font-size:13px;vertical-align:-2px" aria-hidden="true"></i></span></div>
+<table>
+<colgroup><col style="width:26px"><col><col style="width:112px"><col style="width:124px"><col style="width:72px"><col style="width:76px"></colgroup>
+<tbody id="wr"></tbody>
+</table>
+<p class="sub" style="margin-top:10px">Notes for the build. The "Got slower" badge and the sentence under the title show only when the Needs attention rule for this job is true. CPU time and peak memory exist only for runs whose machine was reporting, so a run without them is drawn as a hollow mark on the baseline. The 90 day range can only show as many days as the data retention setting keeps. Times are in the viewer's time zone.</p>
+</section>
+
+<section>
+<h2>Not drawn</h2>
+<p class="sub" style="margin-top:12px">The machine page is the existing server page plus a GitHub connection card, and the add-runner flow is the existing add-server page plus two steps, so neither is drawn here.</p>
 </section>
 </main>
 
@@ -347,6 +428,74 @@ var a={x:String(48+h*26),y:String(10+i*19),width:'24',height:'17',rx:'3',fill:'v
 if(b>.72){a.stroke='var(--text-warning)';a['stroke-width']='1.5'}
 el('rect',a);}});
 [0,6,12,18].forEach(function(h){el('text',{x:String(48+h*26),y:'158','font-size':'11',fill:'var(--text-secondary)'},(h<10?'0':'')+h+':00')});
+})();
+
+function runRows(id,rows){var tb=document.getElementById(id);
+var I={ok:['ti-circle-check','var(--text-success)','Passed'],slow:['ti-circle-check','var(--text-success)','Passed'],fail:['ti-circle-x','var(--text-danger)','Failed']};
+rows.forEach(function(r){var tr=document.createElement('tr');
+var a=document.createElement('td'),ic=document.createElement('i'),k=I[r[0]];ic.className='ti '+k[0];ic.style.color=k[1];ic.setAttribute('role','img');ic.setAttribute('aria-label',k[2]);a.appendChild(ic);tr.appendChild(a);
+function td(txt,cls,color){var d=document.createElement('td');d.textContent=txt;if(cls)d.className=cls;if(color)d.style.color=color;tr.appendChild(d);return d}
+td(r[1]);td(r[2],'m sub');td(r[3],'sub');
+var d=td(r[4],'m');if(r[0]==='slow'){d.style.color='var(--text-warning)';d.title='2.3x usual'}
+td(r[5],'m sub');tb.appendChild(tr);});}
+
+(function(){
+var svg=document.getElementById('rd'),el=mk(svg);
+var D=[['Wed 16',7,0],['Thu 17',8,1],['Fri 18',5,0],['Sat 19',2,0],['Sun 20',4,0],['Mon 21',9,2],['Tue 22',6,0]];
+var Y=function(n){return 112-n*10};
+[0,5,10].forEach(function(n){el('line',{x1:'36',x2:'672',y1:String(Y(n)),y2:String(Y(n)),stroke:n?'var(--border)':'var(--border-strong)'});
+el('text',{x:'30',y:String(Y(n)+4),'text-anchor':'end','font-size':'11',fill:'var(--text-secondary)'},String(n));});
+D.forEach(function(d,i){var x=52+i*90,ok=d[1]-d[2];
+el('rect',{x:String(x),y:String(Y(ok)),width:'56',height:String(ok*10),rx:'3',fill:'var(--text-muted)','fill-opacity':'0.55'});
+if(d[2])el('rect',{x:String(x),y:String(Y(d[1])),width:'56',height:String(d[2]*10-2),rx:'3',fill:'var(--text-danger)'});
+el('text',{x:String(x+28),y:String(Y(d[1])-6),'text-anchor':'middle','font-size':'11',fill:d[2]?'var(--text-danger)':'var(--text-secondary)'},d[2]?d[1]+', '+d[2]+' failed':String(d[1]));
+el('text',{x:String(x+28),y:'132','text-anchor':'middle','font-size':'11',fill:'var(--text-secondary)'},d[0]);});
+var tb=document.getElementById('rj');
+[['Lint, typecheck, test, build','CI',24,'3m 55s','9m 05s',4,'5.9 GB',1],['End to end tests','CI',11,'6m 40s','8m 12s',18,'5.1 GB',0],['Build image','Deploy',6,'2m 10s','2m 31s',0,'3.2 GB',0]].forEach(function(r){var tr=document.createElement('tr');
+var a=document.createElement('td'),n=document.createElement('span'),w=document.createElement('span');n.textContent=r[0];n.style.color='var(--text-accent)';w.textContent='  '+r[1];w.className='sub';a.appendChild(n);a.appendChild(w);tr.appendChild(a);
+function td(txt,cls,color){var d=document.createElement('td');d.textContent=txt;if(cls)d.className=cls;if(color)d.style.color=color;tr.appendChild(d)}
+td(String(r[2]),'m');td(r[3],'m sub');td(r[4],'m');td(r[5]+'%','m',r[5]>=10?'var(--text-danger)':'var(--text-secondary)');td(r[6],'m',r[7]?'var(--text-danger)':null);tb.appendChild(tr);});
+runRows('rr',[['slow','Lint, typecheck, test, build','fix/cart-totals','today 08:32','9m 02s','5.9 GB'],['ok','Build image','main','today 08:10','2m 12s','3.1 GB'],['fail','End to end tests','feat/coupons','yesterday 18:44','7m 51s','5.0 GB'],['ok','Lint, typecheck, test, build','feat/coupons','yesterday 18:31','3m 58s','4.4 GB'],['ok','Lint, typecheck, test, build','main','yesterday 16:02','3m 51s','4.5 GB']]);
+})();
+
+(function(){
+var svg=document.getElementById('wf'),ro=document.getElementById('ro8'),el=mk(svg);
+var N=24,runs=[],days=['Wed 16','Thu 17','Fri 18','Sat 19','Sun 20','Mon 21','Tue 22'];
+for(var i=0;i<N;i++){var t=i/(N-1)*6.6+0.2+0.12*Math.sin(i*2.3),d=Math.round(235+12*Math.sin(i*1.9)),st='ok';
+if(i===9){d=288}if(i===13){d=96;st='fail'}if(i>=N-4){d=538+[4,7,1,4][i-(N-4)];st='slow'}
+var nodata=(i===4||i===5||i===17);
+runs.push({t:t,d:d,st:st,cpu:nodata?null:Math.round(d*3.8/60*10)/10,mem:nodata?null:(st==='slow'?5.7+0.05*(i%4):4.3+0.25*Math.sin(i))});}
+var X=function(t){return 44+t*628/7},Yd=function(s){return 150-s*138/600};
+[0,300,600].forEach(function(s){el('line',{x1:'44',x2:'672',y1:String(Yd(s)),y2:String(Yd(s)),stroke:s?'var(--border)':'var(--border-strong)'});
+el('text',{x:'38',y:String(Yd(s)+4),'text-anchor':'end','font-size':'11',fill:'var(--text-secondary)'},s/60+'m');});
+el('line',{x1:'44',x2:'672',y1:String(Yd(235)),y2:String(Yd(235)),stroke:'var(--text-secondary)','stroke-width':'1.5','stroke-dasharray':'6 4'});
+el('text',{x:'668',y:String(Yd(235)+15),'text-anchor':'end','font-size':'11',fill:'var(--text-secondary)'},'usual 3m 55s');
+el('text',{x:'38',y:'204','text-anchor':'end','font-size':'11',fill:'var(--text-secondary)'},'CPU');
+el('line',{x1:'44',x2:'672',y1:'226',y2:'226',stroke:'var(--border-strong)'});
+el('text',{x:'38',y:'278','text-anchor':'end','font-size':'11',fill:'var(--text-secondary)'},'Mem');
+el('line',{x1:'44',x2:'672',y1:'300',y2:'300',stroke:'var(--border-strong)'});
+el('line',{x1:'44',x2:'672',y1:'260',y2:'260',stroke:'var(--text-secondary)','stroke-width':'1','stroke-dasharray':'6 4'});
+el('text',{x:'668',y:'256','text-anchor':'end','font-size':'11',fill:'var(--text-secondary)'},'80% of RAM');
+days.forEach(function(d,i){el('text',{x:String(X(i+0.5)),y:'322','text-anchor':'middle','font-size':'11',fill:'var(--text-secondary)'},d);
+if(i)el('line',{x1:String(X(i)),x2:String(X(i)),y1:'12',y2:'300',stroke:'var(--border)'});});
+var C={ok:['var(--text-muted)','0.7','passed'],slow:['var(--text-warning)','1','passed, 2.3x usual'],fail:['var(--text-danger)','1','failed']};
+runs.forEach(function(r){var x=X(r.t),c=C[r.st],m;
+if(r.cpu===null){el('circle',{cx:x.toFixed(1),cy:'223',r:'2.5',fill:'none',stroke:'var(--text-muted)','stroke-width':'1.5'});el('circle',{cx:x.toFixed(1),cy:'297',r:'2.5',fill:'none',stroke:'var(--text-muted)','stroke-width':'1.5'});}
+else{var h=r.cpu*44/36,mh=r.mem/7.1*50;
+el('rect',{x:(x-3).toFixed(1),y:(226-h).toFixed(1),width:'6',height:h.toFixed(1),rx:'1.5',fill:'var(--series-cpu)','fill-opacity':'0.8'});
+el('rect',{x:(x-3).toFixed(1),y:(300-mh).toFixed(1),width:'6',height:mh.toFixed(1),rx:'1.5',fill:r.mem/7.1>=0.8?'var(--text-danger)':'var(--series-mem)','fill-opacity':'0.8'});}
+if(r.st==='fail')m=el('rect',{x:(x-4).toFixed(1),y:(Yd(r.d)-4).toFixed(1),width:'8',height:'8',fill:c[0],transform:'rotate(45 '+x.toFixed(1)+' '+Yd(r.d).toFixed(1)+')','class':'b',tabindex:'0'});
+else m=el('circle',{cx:x.toFixed(1),cy:Yd(r.d).toFixed(1),r:r.st==='slow'?'4.5':'3.5',fill:c[0],'fill-opacity':c[1],'class':'b',tabindex:'0'});
+var say=function(){ro.textContent=days[Math.min(6,Math.floor(r.t))]+', ran '+fmt(r.d)+', '+c[2]+(r.cpu===null?', no resource data':', CPU time '+r.cpu.toFixed(1)+'m, peak memory '+r.mem.toFixed(1)+' GB')};
+m.addEventListener('mouseenter',say);m.addEventListener('focus',say);});
+var tb=document.getElementById('ws');
+[['Test',320,40],['Install dependencies',70,62],['Build',46,38],['Typecheck',48,44],['Lint',33,30],['Checkout',9,8],['Set up job',6,6]].forEach(function(s){var tr=document.createElement('tr'),x=s[1]/s[2],slow=x>1.5;
+[[s[0],''],[fmt(s[1]),'m'],[fmt(s[2]),'m sub']].forEach(function(cl){var td=document.createElement('td');td.textContent=cl[0];td.className=cl[1];tr.appendChild(td)});
+var td=document.createElement('td'),bar=document.createElement('span'),lab=document.createElement('span');
+bar.style.cssText='display:inline-block;height:8px;border-radius:2px;vertical-align:middle;margin-right:8px;width:'+Math.round(Math.min(x,8)*14)+'px;background:'+(slow?'var(--text-warning)':'var(--text-muted)')+';opacity:'+(slow?1:.5);
+lab.className='m';lab.textContent=x.toFixed(1)+'x';lab.style.color=slow?'var(--text-warning)':'var(--text-secondary)';lab.style.fontSize='12px';
+td.appendChild(bar);td.appendChild(lab);tr.appendChild(td);tb.appendChild(tr);});
+runRows('wr',[['slow','fix/cart-totals','a1b2c3d','today 08:32','9m 02s','5.9 GB'],['slow','fix/cart-totals','9f8e7d6','today 06:15','9m 05s','5.8 GB'],['slow','main','77c1a02','today 03:40','8m 59s','5.7 GB'],['slow','main','4be09aa','yesterday 23:58','9m 02s','5.7 GB'],['ok','feat/coupons','0d3f5b1','yesterday 18:31','3m 58s','4.4 GB']]);
 })();
 </script>
 </body>
