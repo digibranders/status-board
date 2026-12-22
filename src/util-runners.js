@@ -85,3 +85,22 @@ export function memShare(memPeak, memTotal) {
 export function webhookUrl(baseUrl, serverId) {
     return `${baseUrl.replace(/\/+$/, "")}/api/github/webhook/${serverId}`;
 }
+
+/**
+ * Place a bar on a lane, in percent of the lane width.
+ * @param {number} start Bar start
+ * @param {number} end Bar end
+ * @param {number} from Lane start
+ * @param {number} to Lane end
+ * @returns {{left: number, width: number}} Percent values, width 0 when the bar lies outside the lane
+ */
+export function lanePosition(start, end, from, to) {
+    const span = to - from;
+    if (!(span > 0) || !Number.isFinite(start) || !Number.isFinite(end) || end < start || end < from || start > to) {
+        return { left: 0, width: 0 };
+    }
+    const left = Math.max(0, ((start - from) / span) * 100);
+    const right = Math.min(100, ((end - from) / span) * 100);
+    const width = Math.max(0.4, right - left);
+    return { left: Math.min(left, 100 - width), width };
+}

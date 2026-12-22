@@ -332,6 +332,8 @@ async function getRun(userId, runId, nowSec = Math.floor(Date.now() / 1000)) {
             name: step?.name ?? "",
             number: step?.number ?? null,
             conclusion: step?.conclusion ?? null,
+            startedAt: Number.isFinite(step?.startedAt) ? step.startedAt : null,
+            completedAt: Number.isFinite(step?.completedAt) ? step.completedAt : null,
             seconds,
             usualSeconds: usual,
             slow: seconds !== null && usual !== null && seconds > SLOW_FACTOR * usual,

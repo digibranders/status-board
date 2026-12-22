@@ -1,7 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert");
 
-const { runState, slowRatio, avgCores, memShare, webhookUrl } = require("../../src/util-runners");
+const { runState, slowRatio, avgCores, memShare, webhookUrl, lanePosition } = require("../../src/util-runners");
 
 test("runState covers every status", () => {
     assert.strictEqual(runState({ status: "queued" }).key, "queued");
@@ -24,4 +24,11 @@ test("ratios and shares never divide by zero", () => {
 
 test("webhookUrl trims the base", () => {
     assert.strictEqual(webhookUrl("https://sb.example.com/", 7), "https://sb.example.com/api/github/webhook/7");
+});
+
+test("lanePosition places and clamps a bar", () => {
+    assert.deepStrictEqual(lanePosition(30, 60, 0, 120), { left: 25, width: 25 });
+    assert.deepStrictEqual(lanePosition(-30, 30, 0, 120), { left: 0, width: 25 });
+    assert.strictEqual(lanePosition(10, 10, 0, 120).width, 0.4);
+    assert.strictEqual(lanePosition(200, 300, 0, 120).width, 0);
 });

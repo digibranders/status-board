@@ -242,6 +242,10 @@ describe("run queries", () => {
         assert.strictEqual(run.steps[0].slow, true);
         assert.strictEqual(run.steps[1].seconds, null);
         assert.strictEqual(run.steps[1].slow, false);
+        assert.deepStrictEqual(
+            run.steps.map((x) => [x.startedAt, x.completedAt]),
+            [[6000, 6318], [6000, null]]
+        );
         assert.strictEqual(run.history.length, 6);
         assert.strictEqual(run.history[0].startedAt, 1000);
         assert.strictEqual(run.history.at(-1).id, lastId);
