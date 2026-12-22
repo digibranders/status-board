@@ -1,16 +1,21 @@
 const { describe, test, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert");
+const fs = require("node:fs");
+const path = require("node:path");
 const { R } = require("redbean-node");
 
 // Loaded first on purpose: better-auth reads Database.dataDir from the module object it imports
 require("../../server/better-auth");
 const TestDB = require("../mock-testdb");
+const Database = require("../../server/database");
 const { createOutageEngine } = require("../../server/outages/engine");
-const { addOutageNote, getOutage, listOutages } = require("../../server/outages/queries");
+const { addOutageNote, clearOldOutages, getOutage, listOutages } = require("../../server/outages/queries");
+const { reportSummary, requestSummary } = require("../../server/outages/summary");
+const { Notification } = require("../../server/notification");
 const { normalizePolicy, nextStep, quietMinutesLeft } = require("../../server/outages/policy");
 const { SlowTracker } = require("../../server/outages/slow");
-const { askOtherLocations, publicTarget } = require("../../server/outages/confirm");
-const { collectEvidence } = require("../../server/outages/evidence");
+const { askOtherLocations, publicTarget, traceRoute } = require("../../server/outages/confirm");
+const { collectEvidence, keepScreenshot } = require("../../server/outages/evidence");
 const { setAlertFields } = require("../../server/outages/fields");
 const { acknowledge } = require("../../server/mobile/ack");
 
@@ -98,6 +103,7 @@ describe("outage engine", () => {
                 sent.push({ monitorId, channels: channels.map((channel) => channel.id) }),
             sendText: async (channels, text, meta) => sent.push({ text, meta }),
             confirm: async () => confirmResult,
+            trace: async (monitor, places) => `${places[0].place}\nhops`,
             settings: async () => ({ groupWaitSeconds: 30, confirm: confirmOn }),
             clock: async () => "12:00",
         });
@@ -188,6 +194,25 @@ describe("outage engine", () => {
         assert.deepStrictEqual(messages(), [`down:${monitor.id}`]);
     });
 
+    test("a confirmed failure keeps the route and the screenshot, which goes with the incident", async () => {
+        confirmOn = true;
+        confirmResult = { state: "confirmed", places: [{ place: "Oslo, NO", ok: false }] };
+        const monitor = await insertMonitor("Far", mail, { severity: "critical" });
+        const file = (name) => path.join(Database.screenshotDir, name);
+        fs.writeFileSync(file(`${monitor.id}.png`), "picture");
+        const outage = await engine.open(monitor, { time: at(), cause: "x", evidence: { code: "E", screenshot: true } });
+        await keepScreenshot(monitor.id, outage);
+        await engine.tick();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        const { evidence, timeline } = await getOutage(monitor.user_id, outage.id);
+        assert.strictEqual(timeline.find(({ kind }) => kind === "route").body, "Oslo, NO\nhops");
+        assert.deepStrictEqual(evidence, { code: "E", screenshot: `outage-${outage.id}.png` });
+        assert.strictEqual(fs.readFileSync(file(evidence.screenshot), "utf8"), "picture");
+        await R.knex("outage").where({ id: outage.id }).update({ resolved_at: "2001-01-01 00:00:00" });
+        await clearOldOutages(30);
+        assert.strictEqual(fs.existsSync(file(evidence.screenshot)), false);
+    });
+
     test("an alert still goes out when nobody can be asked", async () => {
         confirmOn = true;
         confirmResult = { state: "unknown", places: [] };
@@ -259,6 +284,47 @@ describe("outage engine", () => {
         assert.deepStrictEqual([found.incidents.length, found.open, found.total], [1, 1, 1]);
     });
 
+    test("the AI answers once for each request, and a failed request can be repeated", async () => {
+        const outage = await open(await insertMonitor("Asked", mail, { url: "https://u:p@example.com/a?token=s3cret" }), "HTTP 502");
+        await assert.rejects(requestSummary("user-a", outage.id), /Auto-Fix channel/);
+        const config = { type: "aiAgentAutofix", autofixMode: "claude_routine", autofixEndpointUrl: "x", autofixBearerToken: "x" };
+        const [channel] = await R.knex("notification").insert({
+            name: "Agent",
+            config: JSON.stringify(config),
+            active: true,
+            user_id: "user-a",
+        });
+        const { aiAgentAutofix } = Notification.providerList ?? (Notification.init(), Notification.providerList);
+        let payload;
+        aiAgentAutofix.dispatch = async (notification, mode, body) => {
+            payload = body;
+            if (!body.incidentKey) {
+                throw new Error("unreachable");
+            }
+            return { message: "ok", sessionUrl: "https://claude.ai/code/session_x" };
+        };
+        try {
+            await assert.rejects(reportSummary("user-a", outage.id, "Nobody asked"), /no summary was asked/);
+            await requestSummary("user-a", outage.id);
+            assert.match(payload.text, /add_incident_summary[^]*Address: https:\/\/example\.com\/a\n/);
+            assert.doesNotMatch(payload.text, /s3cret|u:p/);
+            await assert.rejects(requestSummary("user-a", outage.id), /on its way/);
+            await assert.rejects(reportSummary("user-b", outage.id, "x"), /not found/);
+            await reportSummary("user-a", outage.outage_key, "The upstream was restarted.");
+            await assert.rejects(reportSummary("user-a", outage.id, "Again"), /no summary was asked/);
+
+            aiAgentAutofix.dispatch = async () => {
+                throw new Error("unreachable");
+            };
+            await assert.rejects(requestSummary("user-a", outage.id), /unreachable/);
+            const { timeline } = await getOutage("user-a", outage.id);
+            assert.deepStrictEqual(timeline.map(({ kind }) => kind), ["failed", "ai_asked", "ai_summary"]);
+        } finally {
+            delete aiAgentAutofix.dispatch;
+            await R.knex("notification").where({ id: channel }).delete();
+        }
+    });
+
     test("alert options survive a save and a load", async () => {
         const monitor = await insertMonitor("Fields", mail);
         const bean = await R.findOne("monitor", " id = ? ", [monitor.id]);
@@ -321,6 +387,22 @@ describe("outage helpers", () => {
         assert.strictEqual((await askOtherLocations(monitor, client([520, 520, 200]))).state, "confirmed");
         const broken = { createMeasurement: async () => Promise.reject(new Error("offline")) };
         assert.strictEqual((await askOtherLocations(monitor, broken)).state, "unknown");
+    });
+
+    test("the route starts where the site could not be reached, and never throws", async () => {
+        let asked;
+        const client = (result) => ({
+            createMeasurement: async (options) => ((asked = options), { ok: true, data: { id: "1" } }),
+            awaitMeasurement: async () => ({ ok: true, data: { results: [{ probe: { city: "Pune", country: "IN" }, result }] } }),
+        });
+        const monitor = { type: "http", url: "https://example.com:8443/x" };
+        const places = [{ region: "EU", ok: true }, { region: "AS", ok: false }];
+        const done = { status: "finished", rawOutput: "1. gateway" };
+        assert.strictEqual(await traceRoute(monitor, places, client(done)), "Pune, IN\n1. gateway");
+        assert.deepStrictEqual([asked.type, asked.target, asked.locations, asked.measurementOptions.port], ["mtr", "example.com", [{ continent: "AS" }], 8443]);
+        assert.strictEqual(await traceRoute(monitor, places, client({ status: "failed" })), "");
+        assert.strictEqual(await traceRoute(monitor, places, {}), "");
+        assert.strictEqual(await traceRoute({ type: "http", url: "http://10.0.0.1" }, places, client(done)), "");
     });
 
     test("evidence keeps no cookies and hides secrets", () => {

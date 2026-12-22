@@ -104,9 +104,13 @@ export default {
             return dayjs(`${this.report.month}-01`).format("MMMM YYYY");
         },
         verdict() {
-            const { promise, target } = this.report;
+            const { promise, target, finished } = this.report;
             if (!promise) {
                 return this.$t("clientReportNoData");
+            }
+            // Uptime so far can be under the target while the downtime still fits in what the whole month allows
+            if (!finished) {
+                return this.$t(promise.met ? "clientReportOnTrack" : "clientReportMissedEarly", { target });
             }
             return this.$t(promise.met ? "clientReportMet" : "clientReportMissed", { target });
         },

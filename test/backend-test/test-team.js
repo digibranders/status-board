@@ -14,6 +14,8 @@ const { Settings } = require("../../server/settings");
 const { addMember, editMember, listTeam, removeMember } = require("../../server/team/members");
 const { accessOf, adminOwnerOf, forgetScopes, listBrandNames, resolveAccess } = require("../../server/team/access");
 const { describeTarget, listAudit } = require("../../server/team/audit");
+const { getOnCall, phonesOf, saveOnCall } = require("../../server/team/oncall");
+const { deleteView, listViews, saveView } = require("../../server/errors/views");
 const { EVENTS, SECRET_FIELDS, cleanAnswer, cleanMessage, guardSocket, joinRooms, relayToTeam } = require("../../server/team/gate");
 const { getEnabledDevices, listDevices, registerDevice, removeDevice } = require("../../server/mobile/devices");
 const { createPushSender } = require("../../server/mobile/push-sender");
@@ -106,6 +108,35 @@ describe("team, roles and brands", () => {
         assert.strictEqual(await adminOwnerOf(ids.admin), ownerId);
         assert.strictEqual(await adminOwnerOf(ids.member), null);
         assert.strictEqual((await getDisableAuthSession()).user.id, ownerId);
+    });
+
+    test("the rota takes people who may react, and alerts everyone when it cannot decide", async () => {
+        const start = Date.now() - 1000;
+        const save = (members, extra = {}) =>
+            saveOnCall(ownerId, { members, startsAt: new Date(start).toISOString(), shiftDays: 1, everyoneAfterMinutes: 5, ...extra });
+        await assert.rejects(save([ids.viewer]), /may react/);
+        assert.strictEqual(await phonesOf(ownerId, start + 1), null);
+        await save([ids.member, ids.oncall]);
+        const { people, rota } = await getOnCall(ownerId);
+        assert.deepStrictEqual(rota.members, [ids.member, ids.oncall]);
+        assert.ok(!people.some(({ id }) => id === ids.viewer) && people.every((person) => !("email" in person)));
+        assert.strictEqual(await phonesOf(ownerId, start + 1, start + 1000), ids.member);
+        assert.strictEqual(await phonesOf(ownerId, start + 1, start + 6 * 60 * 1000), null);
+        assert.strictEqual(await phonesOf("someone-else", start + 1, start + 1000), null);
+        await save([]);
+    });
+
+    test("saved error views belong to one person", async () => {
+        await saveView(ids.member, { name: " Mine ", query: { status: "resolved", nope: "x", hours: 5 } });
+        await saveView(ids.member, { name: "Mine", query: { search: "timeout" } });
+        await saveView(ids.viewer, { name: "Mine", query: {} });
+        const [view, ...rest] = await listViews(ids.member);
+        assert.deepStrictEqual([view.name, view.query, rest], ["Mine", { search: "timeout" }, []]);
+        await deleteView(ids.viewer, view.id);
+        assert.strictEqual((await listViews(ids.member)).length, 1);
+        await deleteView(ids.member, view.id);
+        assert.strictEqual((await listViews(ids.member)).length, 0);
+        await assert.rejects(saveView(ids.member, { name: " " }), /name needs/);
     });
 
     test("phones belong to the person, and a limited phone only hears about its brand", async () => {

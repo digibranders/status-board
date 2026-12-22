@@ -19,6 +19,7 @@ Statusboard must be reachable over HTTPS from the browsers of the people using y
 - The list filters by project, environment and time, searches titles and locations, and sorts by last seen, first seen, events or users. Select rows to resolve, ignore, reopen or delete several at once.
 - An issue shows a 30 day chart, the stored events one by one, the stack trace with source and local variables, breadcrumbs, request, tags, and what happened to it. Add notes there, assign it to someone, set its priority, or ignore it until a time, a number of events or a jump in its rate.
 - **Releases** lists each version with the issues it brought. An issue can be resolved "in the next release", so events from older versions do not reopen it.
+- **Likely cause** links the changes of the release an issue first appeared in. This needs a GitHub repository on the project, and releases that carry a commit (sent with the release, or used as its name). Set `STATUSBOARD_GITHUB_TOKEN` on the server, with read access to the contents of those repositories, to also see which commits changed a file in the stack trace. Without source maps, a minified stack names no source files, so no commit is found.
 - What a user writes in the feedback form of the SDK is shown on the issue for 90 days.
 - **Copy fix prompt** puts the error and an instruction to fix it on the clipboard, for a coding agent. **Copy as Markdown** copies the report alone.
 

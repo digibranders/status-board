@@ -34,6 +34,10 @@ export interface IncidentItem {
     incidentKey: string;
     monitorId: number;
     monitorName: string;
+    /** Missing from servers that only know outages */
+    kind?: "down" | "slow";
+    /** "local" when other places could reach it, "confirmed" when they could not either */
+    confirmState?: string | null;
     severity: "critical" | "normal" | "low";
     startedAt: string;
     resolvedAt: string | null;

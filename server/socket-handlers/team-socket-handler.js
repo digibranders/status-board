@@ -4,9 +4,10 @@ const { StatusboardServer } = require("../statusboard-server");
 const { addMember, editMember, listTeam, removeMember } = require("../team/members");
 const { listBrandNames } = require("../team/access");
 const { listAudit } = require("../team/audit");
+const { getOnCall, saveOnCall } = require("../team/oncall");
 
 /**
- * Events for the Team page. The gate lets only admins through, see server/team/gate.js.
+ * Events for the Team page and the on-call rota. The gate decides who may use them, see server/team/gate.js.
  * @param {object} socket Socket.io socket
  * @returns {void}
  */
@@ -50,6 +51,11 @@ function teamSocketHandler(socket) {
         await removeMember(socket.userID, id);
         StatusboardServer.getInstance().disconnectAllSocketClients(id);
         return {};
+    });
+    handle("getOnCall", () => getOnCall(socket.userID));
+    handle("setOnCall", async (rota) => {
+        await saveOnCall(socket.userID, rota);
+        return getOnCall(socket.userID);
     });
     handle("getAuditLog", (before) => listAudit(socket.userID, before));
 }

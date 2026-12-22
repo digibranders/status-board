@@ -6,6 +6,8 @@ const projects = require("../errors/projects");
 const store = require("../errors/store");
 const rules = require("../errors/rules");
 const { listReleases } = require("../errors/triage");
+const { getSuspects } = require("../errors/suspects");
+const views = require("../errors/views");
 
 /**
  * Handlers for the error tracking pages. Every call is limited to the projects of the signed-in user.
@@ -57,6 +59,7 @@ function errorSocketHandler(socket) {
         environments: scopedProjects() ? [] : await store.listEnvironments(socket.userID),
     }));
     handle("getErrorIssue", async (id, eventRowId) => store.getIssue(socket.userID, id, eventRowId));
+    handle("getErrorSuspects", (id) => getSuspects(socket.userID, id));
     handle("updateErrorIssues", async (ids, action, options) => {
         await store.updateIssues(socket.userID, ids, action, options ?? {});
         return {};
@@ -71,6 +74,16 @@ function errorSocketHandler(socket) {
     });
     handle("splitErrorIssue", async (id, aliasId) => {
         await store.splitIssue(socket.userID, id, aliasId);
+        return {};
+    });
+    const accountId = () => socket.access?.accountId ?? socket.userID;
+    handle("getErrorViews", async () => ({ views: await views.listViews(accountId()) }));
+    handle("saveErrorView", async (input) => {
+        await views.saveView(accountId(), input);
+        return {};
+    });
+    handle("deleteErrorView", async (id) => {
+        await views.deleteView(accountId(), id);
         return {};
     });
     handle("getErrorPeople", async () => ({

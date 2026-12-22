@@ -1,4 +1,4 @@
-import { healthOf, monitorCount, overallBanner, pinnedUpdate, themeLabel, uptime24, updateStyleLabel } from "./overview";
+import { healthOf, monitorCount, overallBanner, pinnedUpdate, themeLabel, uptime24, updateStateLabel, updateStyleLabel } from "./overview";
 import type { PageUpdate, PublicBeat, PublicGroup } from "./types";
 
 const beat = (status: number): PublicBeat => ({ status, time: `2026-12-03 09:0${status}:00` });
@@ -104,4 +104,10 @@ describe("labels", () => {
         expect(updateStyleLabel("danger")).toBe("Critical");
         expect(updateStyleLabel("primary")).toBe("Primary");
     });
+});
+
+it("names where an update stands", () => {
+    expect(updateStateLabel(update({ state: "identified" }))).toBe("Identified");
+    expect(updateStateLabel(update({ state: "", style: "danger" }))).toBe("Critical");
+    expect(updateStateLabel(update({ active: false }))).toBe("Resolved");
 });

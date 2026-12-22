@@ -250,23 +250,32 @@ async function testRemoteBrowser(remoteBrowserURL) {
 /**
  * @param {object} page Playwright page
  * @param {{action: string, target: string}} step Step
- * @returns {object} The element a person would mean, or the CSS selector after "css="
+ * @returns {Promise<object>} The visible element a person would mean, or the CSS selector after "css="
  */
-function locate(page, { action, target }) {
+async function locate(page, { action, target }) {
+    const shown = (locator) => locator.filter({ visible: true });
     if (target.startsWith("css=")) {
-        return page.locator(target).first();
+        return shown(page.locator(target)).first();
     }
     if (action === "fill") {
-        return page.getByLabel(target).or(page.getByPlaceholder(target)).first();
+        return shown(page.getByLabel(target).or(page.getByPlaceholder(target))).first();
     }
-    if (action === "click") {
-        return page
-            .getByRole("button", { name: target })
-            .or(page.getByRole("link", { name: target }))
-            .or(page.getByText(target))
-            .first();
+    const text = shown(page.getByText(target));
+    if (action !== "click") {
+        return text.first();
     }
-    return page.getByText(target).first();
+    // A heading often has the same words as the button below it, so controls go before plain text
+    const control = (exact) =>
+        shown(
+            page.getByRole("button", { name: target, exact }).or(page.getByRole("link", { name: target, exact }))
+        );
+    await control(false).or(text).first().waitFor();
+    for (const candidate of [control(true), control(false)]) {
+        if ((await candidate.count()) > 0) {
+            return candidate.first();
+        }
+    }
+    return text.first();
 }
 
 /**
@@ -282,11 +291,11 @@ async function runSteps(page, steps) {
             if (step.action === "open") {
                 await page.goto(step.target);
             } else if (step.action === "fill") {
-                await locate(page, step).fill(step.value);
+                await (await locate(page, step)).fill(step.value);
             } else if (step.action === "click") {
-                await locate(page, step).click();
+                await (await locate(page, step)).click();
             } else {
-                await locate(page, step).waitFor();
+                await (await locate(page, step)).waitFor();
             }
         } catch (e) {
             throw new Error(`Step ${index + 1} failed (${step.action} "${step.target}"): ${e.message.split("\n")[0]}`);
@@ -347,7 +356,10 @@ class RealBrowserMonitorType extends MonitorType {
             try {
                 await runSteps(page, optionsOf(monitor).steps ?? []);
             } catch (e) {
-                await screenshot().catch(() => {});
+                e.screenshot = await screenshot().then(
+                    () => true,
+                    () => false
+                );
                 throw e;
             }
             await screenshot();
@@ -359,7 +371,7 @@ class RealBrowserMonitorType extends MonitorType {
                 const timing = res.request().timing();
                 heartbeat.ping = timing.responseEnd;
             } else {
-                throw new Error(res.status() + "");
+                throw Object.assign(new Error(res.status() + ""), { screenshot: true });
             }
         } finally {
             await context.close();

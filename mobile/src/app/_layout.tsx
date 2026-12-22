@@ -119,6 +119,9 @@ function Navigator() {
                     <Stack.Screen name="projects" />
                     <Stack.Screen name="brand/[id]" />
                     <Stack.Screen name="maintenance" />
+                    <Stack.Screen name="reports" />
+                    <Stack.Screen name="report/[token]" />
+                    <Stack.Screen name="page-speed" />
                     <Stack.Screen name="server/new" options={{ presentation: "modal" }} />
                     <Stack.Screen name="server/[id]" />
                     <Stack.Screen name="server/project" />
@@ -138,6 +141,7 @@ function Navigator() {
                     <Stack.Screen name="status-form/new" options={{ presentation: "modal" }} />
                     <Stack.Screen name="status-form/edit" options={{ presentation: "modal" }} />
                     <Stack.Screen name="status-form/update" options={{ presentation: "modal" }} />
+                    <Stack.Screen name="status-form/follow-up" options={{ presentation: "modal" }} />
                 </Stack.Protected>
                 <Stack.Protected guard={!signedIn}>
                     <Stack.Screen name="(auth)" />

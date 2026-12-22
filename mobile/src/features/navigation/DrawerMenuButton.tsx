@@ -42,8 +42,8 @@ export function DrawerMenuButton({ bare = false }: { bare?: boolean }) {
 
 const styles = StyleSheet.create({
     pillBtn: {
-        width: 38,
-        height: 38,
+        width: 44,
+        height: 44,
         borderRadius: radius.pill,
         borderWidth: StyleSheet.hairlineWidth,
         alignItems: "center",

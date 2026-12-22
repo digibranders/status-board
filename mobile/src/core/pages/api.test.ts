@@ -4,6 +4,8 @@ import {
     deleteStatusPage,
     editPageUpdate,
     loadPageConfig,
+    listUpdates,
+    postFollowUp,
     postPageUpdate,
     resolvePageUpdate,
     saveStatusPageEdits,
@@ -147,6 +149,21 @@ describe("page updates", () => {
 
         await expect(editPageUpdate(request, "storefront-status", 8, { title: "Card payments are slow", content: "Fix is rolling out", style: "warning" })).resolves.toEqual(incident);
         expect(request).toHaveBeenCalledWith("editIncident", "storefront-status", 8, { title: "Card payments are slow", content: "Fix is rolling out", style: "warning", pin: true });
+    });
+
+    it("posts a follow-up and refuses an empty one", async () => {
+        const request = fakeRequest({ postIncidentUpdate: { ok: true, incident } });
+
+        await expect(postFollowUp(request, "storefront-status", 8, { state: "monitoring", body: " A fix is in place. " })).resolves.toEqual(incident);
+        expect(request).toHaveBeenCalledWith("postIncidentUpdate", "storefront-status", 8, { state: "monitoring", body: "A fix is in place." });
+        await expect(postFollowUp(request, "s", 8, { state: "monitoring", body: " " })).rejects.toThrow("Enter a message");
+    });
+
+    it("lists past updates from a cursor", async () => {
+        const request = fakeRequest({ getIncidentHistory: { ok: true, incidents: [incident], total: 1, nextCursor: null, hasMore: false } });
+
+        await expect(listUpdates(request, "storefront-status", "2026-12-01 10:00:00")).resolves.toEqual({ incidents: [incident], nextCursor: null, hasMore: false });
+        expect(request).toHaveBeenCalledWith("getIncidentHistory", "storefront-status", "2026-12-01 10:00:00");
     });
 
     it("resolves an update", async () => {

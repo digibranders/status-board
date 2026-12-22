@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, openMonitorAdvanced, restoreSqliteSnapshot, screenshot, selectOption } from "../util-test";
+import { disableRetries, login, openMonitorAdvanced, restoreSqliteSnapshot, screenshot, selectOption } from "../util-test";
 
 /**
  * Selects the monitor type from the dropdown.
@@ -9,7 +9,7 @@ import { login, openMonitorAdvanced, restoreSqliteSnapshot, screenshot, selectOp
  */
 async function selectMonitorType(page, monitorType = "dns") {
     const monitorTypeSelect = page.getByTestId("monitor-type-select");
-    await expect(monitorTypeSelect).toBeVisible();
+    await expect(page.getByTestId("monitor-type-other")).toBeVisible();
     await selectOption(page, "monitor-type-select", monitorType);
 
     // The dropdown closes after choosing and the trigger shows the chosen type
@@ -98,6 +98,7 @@ test.describe("Monitor Form", () => {
         expect(await page.getByTestId("condition").count()).toEqual(1); // 1 explicitly added
 
         await page.getByTestId("condition-value").nth(0).fill("definitely-not.net");
+        await disableRetries(page);
 
         await screenshot(testInfo, page);
         await page.getByTestId("save-button").click();

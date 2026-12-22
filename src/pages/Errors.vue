@@ -16,6 +16,20 @@
 
             <div class="ui-errors__toolbar">
                 <SegmentedControl v-model="view" :options="viewOptions" :label="$t('View')" />
+                <AppSelect
+                    v-if="savedViews.length > 0"
+                    :model-value="currentView?.id ?? null"
+                    :options="savedViews.map(({ id, name }) => ({ value: id, label: name }))"
+                    :placeholder="$t('Saved views')"
+                    :aria-label="$t('Saved views')"
+                    @update:model-value="openView"
+                />
+                <AppButton v-if="currentView" size="sm" variant="secondary" @click="$refs.confirmDeleteView.show()">
+                    {{ $t("Delete view") }}
+                </AppButton>
+                <AppButton v-else-if="isFiltered" size="sm" variant="secondary" @click="naming = true">
+                    {{ $t("Save view") }}
+                </AppButton>
                 <SegmentedControl
                     v-model="layout"
                     class="ui-errors__layout"
@@ -208,6 +222,31 @@
                 </table>
             </div>
 
+            <AppDialog v-model="naming" size="sm">
+                <template #title>{{ $t("Save view") }}</template>
+                <form id="error-view-form" @submit.prevent="saveView">
+                    <AppInput
+                        v-model="viewName"
+                        :label="$t('Name')"
+                        :help="$t('errorViewHelp')"
+                        required
+                        maxlength="60"
+                    />
+                </form>
+                <template #footer>
+                    <AppButton variant="secondary" @click="naming = false">{{ $t("Cancel") }}</AppButton>
+                    <AppButton type="submit" form="error-view-form">{{ $t("Save") }}</AppButton>
+                </template>
+            </AppDialog>
+            <Confirm
+                ref="confirmDeleteView"
+                btn-style="btn-danger"
+                :yes-text="$t('Yes')"
+                :no-text="$t('No')"
+                @yes="deleteView"
+            >
+                {{ $t("deleteErrorViewMsg", { name: currentView?.name ?? "" }) }}
+            </Confirm>
             <Confirm ref="confirmMerge" :yes-text="$t('Merge')" :no-text="$t('Cancel')" @yes="merge">
                 {{ $t("mergeErrorIssuesMsg", { count: selected.length }) }}
             </Confirm>
@@ -247,19 +286,30 @@ const DEFAULTS = {
 };
 const SEARCH_DELAY_MS = 250;
 
+/**
+ * @param {object} query Address parameters
+ * @returns {{view: string, layout: string, filter: object}} What the list shows for them
+ */
+function readQuery(query) {
+    const filter = { ...DEFAULTS };
+    for (const key of Object.keys(DEFAULTS)) {
+        if (typeof query[key] === "string") {
+            filter[key] = typeof DEFAULTS[key] === "number" ? Number(query[key]) || 0 : query[key];
+        }
+    }
+    // Older links use this name
+    filter.projectId ||= Number(query.project) || 0;
+    return {
+        view: VIEWS.includes(query.view) ? query.view : "all",
+        layout: query.layout === "board" ? "board" : "list",
+        filter,
+    };
+}
+
 export default {
     components: { Confirm, PlatformIcon, Sparkline },
     mixins: [errors],
     data() {
-        const query = this.$route.query;
-        const filter = { ...DEFAULTS };
-        for (const key of Object.keys(DEFAULTS)) {
-            if (typeof query[key] === "string") {
-                filter[key] = typeof DEFAULTS[key] === "number" ? Number(query[key]) || 0 : query[key];
-            }
-        }
-        // Older links use this name
-        filter.projectId ||= Number(query.project) || 0;
         return {
             loading: true,
             projects: [],
@@ -267,12 +317,31 @@ export default {
             loaded: [],
             environments: [],
             selected: [],
-            view: VIEWS.includes(query.view) ? query.view : "all",
-            layout: query.layout === "board" ? "board" : "list",
-            filter,
+            savedViews: [],
+            naming: false,
+            viewName: "",
+            ...readQuery(this.$route.query),
         };
     },
     computed: {
+        /** @returns {object} Address parameters of what is shown, without the defaults */
+        query() {
+            const query = {};
+            for (const [key, value] of Object.entries({ ...this.filter, view: this.view, layout: this.layout })) {
+                if (value !== { ...DEFAULTS, view: "all", layout: "list" }[key]) {
+                    query[key] = String(value);
+                }
+            }
+            return query;
+        },
+        isFiltered() {
+            return Object.keys(this.query).length > 0;
+        },
+        /** @returns {object|undefined} Saved view that shows exactly this */
+        currentView() {
+            const text = (query) => JSON.stringify(Object.entries(query).sort());
+            return this.savedViews.find((saved) => text(saved.query) === text(this.query));
+        },
         /** @returns {object[]} Issues of the chosen view. The server filters what it can, the stage is decided here. */
         issues() {
             const stage = { triage: "triage", ready: "pr" }[this.view];
@@ -359,6 +428,7 @@ export default {
         this.$root.emitter.on("errorsChanged", this.loadIssues);
         this.callErrors("getErrorProjects").then((res) => (this.projects = res.projects));
         this.callErrors("getErrorPeople").then((res) => (this.people = res.people));
+        this.loadViews();
         this.loadIssues();
     },
     beforeUnmount() {
@@ -369,7 +439,7 @@ export default {
         loadIssues() {
             // Answers can arrive out of order while typing, only the newest request counts
             const request = (this.request = (this.request ?? 0) + 1);
-            this.rememberFilter();
+            this.$router.replace({ query: this.query });
             const filter = {
                 ...this.filter,
                 environment: this.filter.environment === "all" ? "" : this.filter.environment,
@@ -390,14 +460,21 @@ export default {
                 })
                 .finally(() => (this.loading = false));
         },
-        rememberFilter() {
-            const query = {};
-            for (const [key, value] of Object.entries({ ...this.filter, view: this.view, layout: this.layout })) {
-                if (value !== { ...DEFAULTS, view: "all", layout: "list" }[key]) {
-                    query[key] = String(value);
-                }
-            }
-            this.$router.replace({ query });
+        loadViews() {
+            return this.callErrors("getErrorViews").then((res) => (this.savedViews = res.views));
+        },
+        openView(id) {
+            Object.assign(this, readQuery(this.savedViews.find((saved) => saved.id === id).query));
+        },
+        saveView() {
+            this.callErrors("saveErrorView", { name: this.viewName, query: this.query }).then(() => {
+                this.naming = false;
+                this.viewName = "";
+                this.loadViews();
+            });
+        },
+        deleteView() {
+            this.callErrors("deleteErrorView", this.currentView.id).then(this.loadViews);
         },
         personName(id) {
             return this.people.find((person) => person.id === id)?.name ?? "";

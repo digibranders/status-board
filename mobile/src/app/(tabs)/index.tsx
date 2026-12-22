@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { Plus, Pulse } from "phosphor-react-native";
 import { useMemo, useState } from "react";
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useApp } from "@/core/app/useApp";
+import { useApp, usePermissions } from "@/core/app/useApp";
 import { latestState, summarize } from "@/core/store/monitorState";
 import { ConnectionBanner } from "@/features/ConnectionBanner";
 import { MonitorRow } from "@/features/MonitorRow";
@@ -11,6 +11,8 @@ import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { EmptyState } from "@/ui/EmptyState";
 import { describeSummary } from "@/ui/format";
+import { Field } from "@/ui/Field";
+import { FilterChip } from "@/ui/FilterChip";
 import { Screen } from "@/ui/Screen";
 import { Skeleton } from "@/ui/Skeleton";
 import { Text } from "@/ui/Text";
@@ -26,7 +28,9 @@ export default function MonitorsScreen() {
     const monitorState = useApp((s) => s.monitorState);
     const uptime = useApp((s) => s.uptime24);
     const connectionState = useApp((s) => s.connectionState);
+    const { canEdit } = usePermissions();
     const [filter, setFilter] = useState<Filter>("all");
+    const [search, setSearch] = useState("");
     const now = useNow();
 
     const summary = useMemo(() => summarize(monitorState), [monitorState]);
@@ -34,12 +38,14 @@ export default function MonitorsScreen() {
 
     const ids = useMemo(() => {
         const rank = { down: 0, pending: 1, unknown: 1, maintenance: 2, up: 3, paused: 4 } as const;
+        const wanted = search.trim().toLowerCase();
         return Object.values(monitorState.monitors)
+            .filter((m) => [m.name, m.url, m.hostname].some((text) => text?.toLowerCase().includes(wanted)))
             .map((m) => ({ id: m.id, name: m.name, health: latestState(monitorState, m.id) }))
             .filter((m) => filter === "all" || m.health === filter)
             .sort((a, b) => rank[a.health] - rank[b.health] || a.name.localeCompare(b.name))
             .map((m) => m.id);
-    }, [monitorState, filter]);
+    }, [monitorState, filter, search]);
 
     const chips: { value: Filter; label: string }[] = [
         { value: "all", label: `All ${summary.total}` },
@@ -67,24 +73,22 @@ export default function MonitorsScreen() {
                     {text.detail}
                 </Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                    {chips.map((chip) => {
-                        const selected = filter === chip.value;
-                        return (
-                            <Pressable
-                                key={chip.value}
-                                accessibilityRole="button"
-                                accessibilityState={{ selected }}
-                                onPress={() => setFilter(chip.value)}
-                                style={[styles.chip, { borderColor: selected ? t.primaryFill : t.line, backgroundColor: selected ? t.primaryFill : "transparent" }]}
-                            >
-                                <Text variant="caption" weight={selected ? "medium" : "regular"} tone={selected ? "onPrimary" : "secondary"}>
-                                    {chip.label}
-                                </Text>
-                            </Pressable>
-                        );
-                    })}
+                    {chips.map((chip) => (
+                        <FilterChip key={chip.value} label={chip.label} active={filter === chip.value} onPress={() => setFilter(chip.value)} />
+                    ))}
                 </ScrollView>
             </Card>
+            <View style={styles.search}>
+                <Field
+                    label="Search"
+                    value={search}
+                    onChangeText={setSearch}
+                    placeholder="Name or address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    clearButtonMode="while-editing"
+                />
+            </View>
         </View>
     );
 
@@ -105,24 +109,27 @@ export default function MonitorsScreen() {
                         </View>
                     ) : summary.total === 0 ? (
                         <EmptyState icon={Pulse} title="Watch your first site" description="Add a monitor and Statusboard checks it around the clock.">
-                            <Button label="Add monitor" onPress={() => router.push("/monitor/new")} />
+                            {canEdit ? <Button label="Add monitor" onPress={() => router.push("/monitor/new")} /> : null}
                         </EmptyState>
                     ) : (
-                        <EmptyState icon={Pulse} title="Nothing matches" description="No monitors in this state right now.">
-                            <Button variant="secondary" label="Clear filters" onPress={() => setFilter("all")} />
+                        <EmptyState icon={Pulse} title="Nothing matches" description="No monitor fits the filter and the search.">
+                            <Button variant="secondary" label="Clear filters" onPress={() => { setFilter("all"); setSearch(""); }} />
                         </EmptyState>
                     )
                 }
+                keyboardShouldPersistTaps="handled"
                 contentContainerStyle={styles.list}
             />
-            <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Add monitor"
-                onPress={() => router.push("/monitor/new")}
-                style={[styles.fab, { backgroundColor: t.primaryFill }]}
-            >
-                <Plus size={24} color={t.primaryLabel} weight="bold" />
-            </Pressable>
+            {canEdit ? (
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Add monitor"
+                    onPress={() => router.push("/monitor/new")}
+                    style={[styles.fab, { backgroundColor: t.primaryFill }]}
+                >
+                    <Plus size={24} color={t.primaryLabel} weight="bold" />
+                </Pressable>
+            ) : null}
         </Screen>
     );
 }
@@ -133,7 +140,7 @@ const styles = StyleSheet.create({
     title: { flex: 1 },
     detail: { marginTop: 2 },
     chips: { gap: space.sm, paddingTop: space.md },
-    chip: { minHeight: 32, paddingHorizontal: space.md, borderWidth: 1, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+    search: { marginTop: space.md },
     list: { paddingBottom: 96 },
     skeletons: { gap: space.sm, paddingHorizontal: space.lg },
     fab: { position: "absolute", right: space.lg, bottom: space.lg, width: 56, height: 56, borderRadius: radius.card, alignItems: "center", justifyContent: "center" },

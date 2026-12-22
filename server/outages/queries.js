@@ -1,6 +1,7 @@
 const { R } = require("redbean-node");
 const { toSqlDateTime } = require("../mobile/time");
 const { listDeliveries } = require("../mobile/delivery");
+const { removeScreenshots } = require("./evidence");
 
 const NOTE_KINDS = ["comment", "postmortem"];
 const MAX_NOTE = 10000;
@@ -259,7 +260,10 @@ async function addOutageNote(userId, id, kind, text, actorId = userId) {
 async function clearOldOutages(keepDays) {
     if (keepDays >= 1) {
         const limit = toSqlDateTime(new Date(Date.now() - keepDays * 24 * 60 * 60 * 1000));
-        await R.knex("outage").where("resolved_at", "<", limit).delete();
+        const old = () => R.knex("outage").where("resolved_at", "<", limit);
+        const pictured = await old().where("evidence", "like", '%"screenshot":"outage-%').pluck("id");
+        await old().delete();
+        await removeScreenshots(pictured);
     }
 }
 

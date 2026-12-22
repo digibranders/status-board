@@ -20,7 +20,12 @@ const RISKY_PORTS = {
 // shortcut: ports from here on are handed out at random, so they are left out; list them when a real service uses one
 const FIRST_RANDOM_PORT = 32768;
 const WARN_BEFORE_DAYS = 90;
+/** A person mistypes a password a few times, a program guesses until it works */
+const GUESSED_AFTER_FAILURES = 10;
+/** Every public server gets some of these a day */
+const MANY_FAILED_LOGINS = 500;
 const DAY_MS = 24 * 60 * 60 * 1000;
+const STAYS_ACCEPTED = ["port", "password", "attempts"];
 const STATES = { accept: "accepted", reopen: "open" };
 
 /**
@@ -48,6 +53,21 @@ function judge(facts, software, now = Date.now()) {
         for (const port of facts.open_ports.filter((number) => number < FIRST_RANDOM_PORT)) {
             const service = RISKY_PORTS[port] ?? null;
             findings.push({ kind: "port", subject: String(port), severity: service ? "high" : "medium", data: { service } });
+        }
+    }
+    if (facts?.logins) {
+        known.add("guessed").add("password").add("attempts");
+        const { failed, accepted } = facts.logins;
+        const withPassword = accepted.filter(({ method }) => /^(password|keyboard-interactive)/.test(method));
+        const guessed = withPassword.filter(({ failures }) => failures >= GUESSED_AFTER_FAILURES);
+        for (const { user, ip, failures } of guessed) {
+            findings.push({ kind: "guessed", subject: `${user}@${ip}`, severity: "high", data: { user, ip, failures } });
+        }
+        for (const user of new Set(withPassword.map((login) => login.user))) {
+            findings.push({ kind: "password", subject: user, severity: "medium", data: {} });
+        }
+        if (failed >= MANY_FAILED_LOGINS) {
+            findings.push({ kind: "attempts", subject: "", severity: "medium", data: { failed } });
         }
     }
     const support = supported(facts, software).map((item) => ({ ...item, end: supportEnd(item) }));
@@ -97,12 +117,12 @@ async function syncFindings(serverId, facts, software, { baseline = false } = {}
 
     const current = new Set(findings.map(keyOf));
     const gone = stored.filter(
-        // An accepted port stays accepted, so a service that restarts does not raise it again
+        // What was accepted for good stays accepted, so a service that restarts or a next sign-in does not raise it again
         (row) =>
             known.has(row.kind) &&
             !current.has(keyOf(row)) &&
             row.state !== "resolved" &&
-            !(row.kind === "port" && row.state === "accepted")
+            !(STAYS_ACCEPTED.includes(row.kind) && row.state === "accepted")
     );
     if (gone.length > 0) {
         await R.knex("server_finding")

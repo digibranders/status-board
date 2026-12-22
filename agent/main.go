@@ -18,6 +18,7 @@ import (
 	"github.com/digibranders/statusboard/agent/internal/docker"
 	"github.com/digibranders/statusboard/agent/internal/hostmetrics"
 	"github.com/digibranders/statusboard/agent/internal/logtail"
+	"github.com/digibranders/statusboard/agent/internal/posture"
 	"github.com/digibranders/statusboard/agent/internal/push"
 	"github.com/digibranders/statusboard/agent/internal/software"
 	"github.com/digibranders/statusboard/agent/internal/spool"
@@ -70,7 +71,7 @@ func main() {
 	flag.DurationVar(&cfg.Interval, "interval", intervalDefault, "Collection interval")
 	flag.StringVar(&cfg.DockerSocket, "docker-socket", envOr("SB_DOCKER_SOCKET", ""), "Optional Docker socket path")
 	flag.StringVar(&cfg.SpoolDir, "spool-dir", envOr("SB_SPOOL_DIR", defaultSpoolDir), "Directory for buffered samples")
-	flag.BoolVar(&cfg.LogTail, "log-tail", envOr("SB_LOG_TAIL", "on") != "off", "Send the last log lines of a unit when it fails")
+	flag.BoolVar(&cfg.LogTail, "log-tail", envOr("SB_LOG_TAIL", "on") != "off", "Send the last log lines of a unit when it fails, and a summary of SSH sign-ins")
 	flag.Parse()
 
 	if cfg.URL == "" || cfg.Token == "" {
@@ -197,6 +198,9 @@ func run(ctx context.Context, cfg Config) error {
 				dockerImgs, _ = dockerCli.Images(ctx)
 			}
 			sw, facts := software.CollectWithProc(ctx, dockerImgs, cfg.ProcRoot)
+			if cfg.LogTail {
+				facts.Logins = posture.Logins(ctx)
+			}
 			payload.Facts = &facts
 			payload.Software = sw
 		}

@@ -5,6 +5,7 @@ const { version } = require("../../package.json");
 
 const LOCATIONS = [{ continent: "EU" }, { continent: "AS" }, { continent: "NA" }];
 const TIMEOUT_MS = 25 * 1000;
+const MAX_ROUTE_LENGTH = 6000;
 const HTTP_TYPES = ["http", "keyword", "json-query", "real-browser"];
 
 /**
@@ -56,6 +57,68 @@ function describeProbe({ probe, result }) {
 }
 
 /**
+ * @param {(client: object) => Promise<*>} work What to ask Globalping
+ * @param {?object} client Globalping client, replaceable in tests
+ * @param {*} otherwise Result when it fails or takes too long
+ * @returns {Promise<*>} Result of the work. Never throws.
+ */
+async function ask(work, client, otherwise) {
+    let timer;
+    try {
+        const globalping =
+            client ??
+            new Globalping({
+                auth: await Settings.get("globalpingApiToken"),
+                agent: `Statusboard/${version}`,
+            });
+        const timeout = new Promise((resolve) => {
+            timer = setTimeout(() => resolve(otherwise), TIMEOUT_MS);
+        });
+        return await Promise.race([work(globalping), timeout]);
+    } catch {
+        return otherwise;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+/**
+ * Follow the way to a monitor from a place that could not reach it, to see where it stops.
+ * @param {object} monitor Monitor
+ * @param {object[]} places What askOtherLocations() returned
+ * @param {object} client Globalping client, replaceable in tests
+ * @returns {Promise<string>} Table of the hops, empty when nobody can be asked. Never throws.
+ */
+async function traceRoute(monitor, places, client = null) {
+    const url = publicTarget(monitor);
+    const from = places.find((place) => !place.ok);
+    if (!url || !from) {
+        return "";
+    }
+    const work = async (globalping) => {
+        const created = await globalping.createMeasurement({
+            type: "mtr",
+            target: url.hostname,
+            inProgressUpdates: false,
+            limit: 1,
+            locations: from.region ? [{ continent: from.region }] : LOCATIONS,
+            measurementOptions: {
+                protocol: "TCP",
+                port: Number(url.port) || (url.protocol === "https:" ? 443 : 80),
+                packets: 3,
+            },
+        });
+        const measurement = created.ok ? await globalping.awaitMeasurement(created.data.id) : created;
+        const [entry] = measurement.ok ? (measurement.data.results ?? []) : [];
+        if (entry?.result?.status !== "finished" || !entry.result.rawOutput) {
+            return "";
+        }
+        return `${describeProbe(entry).place}\n${entry.result.rawOutput}`.slice(0, MAX_ROUTE_LENGTH);
+    };
+    return ask(work, client, "");
+}
+
+/**
  * Load the address of a monitor from a few places in the world.
  * @param {object} monitor Monitor
  * @param {object} client Globalping client, replaceable in tests
@@ -66,41 +129,25 @@ async function measurePlaces(monitor, client = null) {
     if (!url) {
         return [];
     }
-    let timer;
-    try {
-        const probe =
-            client ??
-            new Globalping({
-                auth: await Settings.get("globalpingApiToken"),
-                agent: `Statusboard/${version}`,
-            });
-        const measure = async () => {
-            const created = await probe.createMeasurement({
-                type: "http",
-                target: url.hostname,
-                inProgressUpdates: false,
-                locations: LOCATIONS,
-                measurementOptions: {
-                    protocol: url.protocol === "https:" ? "HTTPS" : "HTTP",
-                    ...(url.port ? { port: Number(url.port) } : {}),
-                    request: { method: "GET", path: url.pathname },
-                },
-            });
-            if (!created.ok) {
-                return [];
-            }
-            const measurement = await probe.awaitMeasurement(created.data.id);
-            return measurement.ok ? (measurement.data.results ?? []).map(describeProbe) : [];
-        };
-        const timeout = new Promise((resolve) => {
-            timer = setTimeout(() => resolve([]), TIMEOUT_MS);
+    const work = async (globalping) => {
+        const created = await globalping.createMeasurement({
+            type: "http",
+            target: url.hostname,
+            inProgressUpdates: false,
+            locations: LOCATIONS,
+            measurementOptions: {
+                protocol: url.protocol === "https:" ? "HTTPS" : "HTTP",
+                ...(url.port ? { port: Number(url.port) } : {}),
+                request: { method: "GET", path: url.pathname },
+            },
         });
-        return await Promise.race([measure(), timeout]);
-    } catch {
-        return [];
-    } finally {
-        clearTimeout(timer);
-    }
+        if (!created.ok) {
+            return [];
+        }
+        const measurement = await globalping.awaitMeasurement(created.data.id);
+        return measurement.ok ? (measurement.data.results ?? []).map(describeProbe) : [];
+    };
+    return ask(work, client, []);
 }
 
 /**
@@ -119,4 +166,4 @@ async function askOtherLocations(monitor, client = null) {
     return { state: reached * 2 > places.length ? "local" : "confirmed", places };
 }
 
-module.exports = { askOtherLocations, measurePlaces, publicTarget };
+module.exports = { askOtherLocations, measurePlaces, publicTarget, traceRoute };

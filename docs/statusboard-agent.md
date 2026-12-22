@@ -32,7 +32,9 @@ When a systemd unit fails, the agent sends its last 50 journal lines, so an inci
 curl -fsSL "<install URL>" | sudo SB_LOG_TAIL=off sh
 ```
 
-The installer adds the agent to the `systemd-journal` group for this. With `SB_LOG_TAIL=off` it does not.
+Every 10 minutes the agent also sums up the SSH sign-ins of the last 24 hours: who got in, from which address and how, and how many tries failed. The server page raises an urgent finding when a password worked after 10 or more failed tries from the same address, and a smaller one for any password sign-in or for 500 failed tries a day.
+
+The installer adds the agent to the `systemd-journal` group for both. With `SB_LOG_TAIL=off` it does not.
 
 ## Security facts
 

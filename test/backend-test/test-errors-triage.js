@@ -1,5 +1,6 @@
 const { describe, test, before, after } = require("node:test");
 const assert = require("node:assert");
+const http = require("node:http");
 const { R } = require("redbean-node");
 
 // Loaded first on purpose: better-auth reads Database.dataDir from the module object it imports
@@ -11,7 +12,8 @@ const { isNoise, normalizeEvent } = require("../../server/errors/normalize");
 const projects = require("../../server/errors/projects");
 const rules = require("../../server/errors/rules");
 const store = require("../../server/errors/store");
-const { listReleases } = require("../../server/errors/triage");
+const { listReleases, recordRelease } = require("../../server/errors/triage");
+const { getSuspects } = require("../../server/errors/suspects");
 
 const testDb = new TestDB("./data/test-errors-triage");
 const HOUR = 60 * 60 * 1000;
@@ -101,6 +103,46 @@ describe("error triage", () => {
         assert.strictEqual((await record("Timed")).change, null);
         assert.strictEqual((await record("Timed", {}, new Date(Date.now() + 6 * HOUR))).change, "woken");
         await assert.rejects(store.updateIssues("alice", [issueId], "ignored", { until: { hours: 0 } }), /hours/);
+    });
+
+    test("the likely cause is a commit of the first release that changed a file in the stack", async () => {
+        const [older, head, other] = ["a", "b", "c"].map((letter) => letter.repeat(40));
+        const shop = await projects.createProject("alice", { name: "Suspects", githubRepo: "acme/shop" });
+        await recordRelease(R.knex, shop.id, older);
+        const frames = [
+            { filename: "webpack-internal:///(ssr)/./node_modules/x/src/cart.ts", in_app: false },
+            { filename: "webpack-internal:///(ssr)/./src/cart.ts", in_app: true },
+        ];
+        const value = { type: "E", value: "E", stacktrace: { frames } };
+        const event = normalizeEvent(raw("E", { release: head, exception: { values: [value] } }));
+        const { issueId } = await store.recordEvent(shop.id, event);
+
+        const asked = [];
+        const commit = (sha, message) => ({ sha, commit: { message, author: { name: "Ann" } } });
+        const github = http.createServer((req, res) => {
+            asked.push(req.url);
+            const compare = { commits: [commit(other, "Docs"), commit(head, "Change cart")], files: [{ filename: "README.md" }, { filename: "src/cart.ts" }] };
+            res.setHeader("Content-Type", "application/json");
+            res.end(JSON.stringify(req.url.includes("/compare/") ? compare : [commit(head, "Change cart\n\nWhy"), commit(older, "Old")]));
+        });
+        await new Promise((resolve) => github.listen(0, "127.0.0.1", resolve));
+        try {
+            const without = await getSuspects("alice", issueId);
+            assert.strictEqual(without.compareUrl, `https://github.com/acme/shop/compare/${older}...${head}`);
+            assert.strictEqual(without.commits, null);
+            process.env.STATUSBOARD_GITHUB_API = `http://127.0.0.1:${github.address().port}`;
+            process.env.STATUSBOARD_GITHUB_TOKEN = "test";
+            const { commits } = await getSuspects("alice", issueId);
+            assert.deepStrictEqual(commits.map(({ sha, title, files }) => [sha, title, files]), [[head, "Change cart", ["src/cart.ts"]]]);
+            assert.strictEqual(asked.length, 2);
+            await getSuspects("alice", issueId);
+            assert.strictEqual(asked.length, 2, "GitHub is asked once");
+            await assert.rejects(getSuspects("bob", issueId), /not found/);
+        } finally {
+            delete process.env.STATUSBOARD_GITHUB_API;
+            delete process.env.STATUSBOARD_GITHUB_TOKEN;
+            github.close();
+        }
     });
 
     test("resolved in the next release ignores versions already out and reopens for a newer one", async () => {

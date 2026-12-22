@@ -80,11 +80,13 @@ function createPushSender(deps = {}) {
          * @param {object} options Options
          * @param {"data"|"system"} options.androidForm Form of the Android message, "data" unless told otherwise
          * @param {?number[]} options.deviceIds Device ids to restrict to, null for every enabled device
+         * @param {?string} options.onlyAccount Whose phones to use. Falls back to all when none of them can be reached.
          * @param {(scope: object) => ?object} options.forScope Push for someone limited to brands, null for none
          * @returns {Promise<{total: number, delivered: number, firstError: ?string, results: {deviceId: number, platform: string, ok: boolean, error: ?string}[]}>} Outcome, which does not throw for a failing device
          * @throws {Error} When push is not configured or the user has no phone
          */
-        async send(userId, spec, { androidForm = "data", deviceIds = null, forScope = () => spec } = {}) {
+        async send(userId, spec, options = {}) {
+            const { androidForm = "data", deviceIds = null, onlyAccount = null, forScope = () => spec } = options;
             // A key that cannot be read must only stop the phones that need it, so each load is kept apart
             const [fcmLoad, apnsLoad] = await Promise.all([settleLoad(loadServiceAccount), settleLoad(loadApnsConfig)]);
             const account = fcmLoad.value ?? null;
@@ -111,6 +113,12 @@ function createPushSender(deps = {}) {
             }
             if (devices.length === 0) {
                 throw new Error("No phone is registered. Sign in on the mobile app to register one.");
+            }
+
+            const theirs = devices.filter((device) => (device.account_id ?? device.user_id) === onlyAccount);
+            const narrowed = theirs.length > 0 && theirs.length < devices.length;
+            if (narrowed) {
+                devices = theirs;
             }
 
             const fcm = account ? createFcm(account) : null;
@@ -150,6 +158,9 @@ function createPushSender(deps = {}) {
                 })
             );
 
+            if (narrowed && !results.some((result) => result.ok)) {
+                return this.send(userId, spec, { ...options, onlyAccount: null });
+            }
             return {
                 total: results.length,
                 delivered: results.filter((result) => result.ok).length,

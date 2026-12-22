@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { CaretRight, CheckCircle, HardDrives, MagnifyingGlass, Plus } from "phosphor-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useApp } from "@/core/app/useApp";
+import { useApp, usePermissions } from "@/core/app/useApp";
 import { messageOf } from "@/core/errors";
 import { getFleet } from "@/core/servers/api";
 import { filterAndSortServers, fleetAttention, formatPercent } from "@/core/servers/format";
@@ -17,6 +17,7 @@ import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { EmptyState } from "@/ui/EmptyState";
 import { Field } from "@/ui/Field";
+import { FilterChip } from "@/ui/FilterChip";
 import { Screen } from "@/ui/Screen";
 import { SegmentedControl } from "@/ui/SegmentedControl";
 import { Skeleton } from "@/ui/Skeleton";
@@ -92,6 +93,7 @@ export default function ServersScreen() {
         [fleet?.servers, search, statusFilter]
     );
 
+    const { isAdmin } = usePermissions();
     const topSwitcher = (
         <View style={styles.topSwitchWrap}>
             <View style={styles.titleRow}>
@@ -99,14 +101,16 @@ export default function ServersScreen() {
                 <Text variant="largeTitle" weight="medium" style={styles.title}>
                     {mode === "fleet" ? "Servers" : "Projects"}
                 </Text>
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Add server"
-                    onPress={() => router.push("/server/new")}
-                    style={[styles.addBtn, { backgroundColor: t.surfaceHigh, borderColor: t.line }]}
-                >
-                    <Plus size={20} color={t.text} weight="bold" />
-                </Pressable>
+                {isAdmin ? (
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Add server"
+                        onPress={() => router.push("/server/new")}
+                        style={[styles.addBtn, { backgroundColor: t.surfaceHigh, borderColor: t.line }]}
+                    >
+                        <Plus size={20} color={t.text} weight="bold" />
+                    </Pressable>
+                ) : null}
             </View>
             <ConnectionBanner />
             <SegmentedControl
@@ -154,28 +158,9 @@ export default function ServersScreen() {
                     />
 
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                        {STATUS_FILTERS.map((opt) => {
-                            const selected = statusFilter === opt.value;
-                            return (
-                                <Pressable
-                                    key={opt.value}
-                                    accessibilityRole="button"
-                                    accessibilityState={{ selected }}
-                                    onPress={() => setStatusFilter(opt.value)}
-                                    style={[
-                                        styles.chip,
-                                        {
-                                            borderColor: selected ? t.primaryFill : t.line,
-                                            backgroundColor: selected ? t.primaryFill : "transparent",
-                                        },
-                                    ]}
-                                >
-                                    <Text variant="caption" weight={selected ? "medium" : "regular"} tone={selected ? "onPrimary" : "secondary"}>
-                                        {opt.label}
-                                    </Text>
-                                </Pressable>
-                            );
-                        })}
+                        {STATUS_FILTERS.map((opt) => (
+                            <FilterChip key={opt.value} label={opt.label} active={statusFilter === opt.value} onPress={() => setStatusFilter(opt.value)} />
+                        ))}
                     </ScrollView>
 
                     {attention.length === 0 ? (
@@ -322,7 +307,7 @@ export default function ServersScreen() {
                             title="No servers yet"
                             description="Install the lightweight agent on a VPS to track its CPU, memory, disk and projects."
                         >
-                            <Button label="Add server" onPress={() => router.push("/server/new")} />
+                            {isAdmin ? <Button label="Add server" onPress={() => router.push("/server/new")} /> : null}
                         </EmptyState>
                     ) : !error ? (
                         <EmptyState icon={MagnifyingGlass} title="Nothing matches" description="No server matches that search or status filter.">
@@ -349,7 +334,6 @@ const styles = StyleSheet.create({
     title: { flex: 1 },
     addBtn: { width: 42, height: 42, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
     chips: { gap: space.xs },
-    chip: { minHeight: 32, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, justifyContent: "center" },
     calmCard: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.md },
     attentionCard: { gap: space.xs },
     attRow: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingTop: space.sm, borderTopWidth: StyleSheet.hairlineWidth },

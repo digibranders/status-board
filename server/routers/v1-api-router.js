@@ -125,6 +125,14 @@ function createV1ApiRouter() {
         }
     });
 
+    router.post("/api/v1/incidents/summary", requireMcpAuth({ requiredScope: "mcp:write" }), async (req, res) => {
+        try {
+            res.json(await service.addIncidentSummary(req.mcpAuth.userId, req.body?.incidentKey, req.body?.summary));
+        } catch (error) {
+            handleApiError(res, error);
+        }
+    });
+
     router.post("/api/v1/incidents/snooze", requireMcpAuth({ requiredScope: "mcp:write" }), async (req, res) => {
         try {
             const state = await service.snoozeIncident(req.mcpAuth.userId, req.body?.incidentKey, req.body?.minutes);

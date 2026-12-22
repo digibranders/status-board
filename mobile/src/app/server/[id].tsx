@@ -3,7 +3,7 @@ import { ArrowCircleUp, FolderSimple, HardDrives, ListBullets, Plus, Warning } f
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Modal, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useApp } from "@/core/app/useApp";
+import { useApp, usePermissions } from "@/core/app/useApp";
 import { messageOf } from "@/core/errors";
 import {
     deleteServer,
@@ -30,6 +30,7 @@ import type {
     TimeRange,
 } from "@/core/servers/types";
 import { CodeBlock } from "@/features/errors/CodeBlock";
+import { Findings } from "@/features/servers/Findings";
 import { ProjectCard } from "@/features/servers/ProjectCard";
 import { RangePicker } from "@/features/servers/RangePicker";
 import { RulesEditorModal } from "@/features/servers/RulesEditorModal";
@@ -54,6 +55,7 @@ import { useNow } from "@/ui/useNow";
 type TabKey = "overview" | "projects" | "software" | "settings";
 
 export default function ServerDetailScreen() {
+    const { isAdmin } = usePermissions();
     const { t } = useTheme();
     const router = useRouter();
     const now = useNow();
@@ -416,7 +418,7 @@ export default function ServerDetailScreen() {
                         { value: "overview", label: "Overview" },
                         { value: "projects", label: "Projects" },
                         { value: "software", label: "Software" },
-                        { value: "settings", label: "Settings" },
+                        ...(isAdmin ? [{ value: "settings" as const, label: "Settings" }] : []),
                     ]}
                     value={tab}
                     onChange={setTab}
@@ -424,6 +426,7 @@ export default function ServerDetailScreen() {
 
                 {tab === "overview" ? (
                     <View style={styles.section}>
+                        <Findings serverId={serverId} />
                         <RangePicker value={range} onChange={setRange} />
 
                         <Text variant="caption" weight="medium" tone="secondary">
@@ -488,12 +491,14 @@ export default function ServerDetailScreen() {
 
                 {tab === "projects" ? (
                     <View style={styles.section}>
-                        <Button
-                            variant="secondary"
-                            label="Add project"
-                            icon={<Plus size={18} color={t.text} />}
-                            onPress={() => setCreateProjectOpen(true)}
-                        />
+                        {isAdmin ? (
+                            <Button
+                                variant="secondary"
+                                label="Add project"
+                                icon={<Plus size={18} color={t.text} />}
+                                onPress={() => setCreateProjectOpen(true)}
+                            />
+                        ) : null}
 
                         {projectsState.loading ? (
                             <Skeleton height={160} />
@@ -510,7 +515,7 @@ export default function ServerDetailScreen() {
                                 title="No projects yet"
                                 description="Group workloads into projects to track status, restarts and resource share."
                             >
-                                <Button label="Create a project from these" onPress={() => setCreateProjectOpen(true)} />
+                                {isAdmin ? <Button label="Create a project from these" onPress={() => setCreateProjectOpen(true)} /> : null}
                             </EmptyState>
                         ) : (
                             <>
@@ -550,7 +555,7 @@ export default function ServerDetailScreen() {
                                                 />
                                             </View>
                                         </View>
-                                        <Button variant="secondary" label="Create a project from these" onPress={() => setCreateProjectOpen(true)} />
+                                        {isAdmin ? <Button variant="secondary" label="Create a project from these" onPress={() => setCreateProjectOpen(true)} /> : null}
                                     </Card>
                                 ) : null}
                             </>
@@ -637,7 +642,7 @@ export default function ServerDetailScreen() {
                     </View>
                 ) : null}
 
-                {tab === "settings" ? (
+                {tab === "settings" && isAdmin ? (
                     <View style={styles.section}>
                         <Card style={styles.settingCard}>
                             <Text variant="headline" weight="medium">

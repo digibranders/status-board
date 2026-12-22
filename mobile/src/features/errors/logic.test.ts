@@ -1,5 +1,11 @@
-import type { Breadcrumb, ErrorEvent, Frame, IssueStatus } from "@/core/errors/types";
+import type { Breadcrumb, ErrorEvent, Frame, Issue, IssueStatus } from "@/core/errors/types";
 import {
+    activityText,
+    filterOfView,
+    issuesOfView,
+    returnText,
+    sameFilter,
+    viewQuery,
     activityLabel,
     contextGroups,
     createLatestGate,
@@ -187,6 +193,44 @@ describe("listFilter()", () => {
     });
 });
 
+describe("saved views", () => {
+    it("reads what the web page saves and writes it back the same way", () => {
+        const query = { status: "all", projectId: "3", assigneeId: "u1", view: "high", release: "1.2", hours: "24" };
+        const state = filterOfView(query);
+        expect(state).toMatchObject({ status: "all", projectId: 3, assigneeId: "u1", view: "high", release: "1.2", hours: 24, environment: "", sort: "lastSeen" });
+        expect(viewQuery(state)).toEqual(query);
+        expect(listFilter(state)).toMatchObject({ priority: "high", assigneeId: "u1", release: "1.2" });
+    });
+
+    it("falls back to the defaults for values it does not know", () => {
+        const state = filterOfView({ environment: "all", assigneeId: "anyone", view: "newer", sort: "newer", layout: "board" });
+        expect(sameFilter(state, DEFAULT_FILTER)).toBe(true);
+        expect(viewQuery(state)).toEqual({});
+    });
+
+    it("decides the stage views on the phone", () => {
+        const issues = [{ id: 1, stage: "pr" }, { id: 2, stage: "triage" }] as Issue[];
+        expect(issuesOfView(issues, "ready").map(({ id }) => id)).toEqual([1]);
+        expect(issuesOfView(issues, "escalating")).toHaveLength(2);
+    });
+});
+
+describe("triage texts", () => {
+    it("says when an issue comes back", () => {
+        const at = (time: string) => `<${time}>`;
+        expect(returnText({ count: 5, ignoreUntil: "2026-12-23 09:00:00" }, at)).toBe("Ignored until <2026-12-23 09:00:00>");
+        expect(returnText({ count: 5, ignoreAtCount: 105 }, at)).toBe("Ignored for 100 more events");
+        expect(returnText({ count: 500, ignoreAtCount: 105 }, at)).toBe("Ignored for 1 more event");
+        expect(returnText({ count: 5 }, at)).toBe("");
+    });
+
+    it("explains an entry of the history", () => {
+        expect(activityText({ kind: "priority", note: "high" })).toBe("High");
+        expect(activityText({ kind: "assigned", note: "" })).toBe("Nobody");
+        expect(activityText({ kind: "resolved", note: "hidden" })).toBe("");
+    });
+});
+
 describe("createLatestGate()", () => {
     it("accepts only the newest request", () => {
         const gate = createLatestGate();
@@ -223,9 +267,9 @@ describe("small helpers", () => {
         expect(activityLabel("regressed")).toBe("Came back");
         expect(activityLabel("unresolved")).toBe("Reopened");
         expect(activityLabel("note")).toBe("Note");
-        expect(activityLabel("autofix")).toBe("Auto-fix dispatched");
-        expect(activityLabel("autofix_pr")).toBe("Auto-fix PR opened");
-        expect(activityLabel("autofix_none")).toBe("Auto-fix found no fix");
+        expect(activityLabel("autofix")).toBe("Auto-fix started");
+        expect(activityLabel("autofix_pr")).toBe("Auto-fix opened a pull request");
+        expect(activityLabel("autofix_none")).toBe("Auto-fix found no code fix");
         expect(activityLabel("autofix_failed")).toBe("Auto-fix failed");
     });
 

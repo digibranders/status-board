@@ -2,6 +2,7 @@ const crypto = require("node:crypto");
 const { R } = require("redbean-node");
 const passwordHash = require("../password-hash");
 const { getSession } = require("../better-auth");
+const { getSessionFromBearer } = require("../mobile/session");
 const { resolveAccess } = require("../team/access");
 
 const COOKIE_DAYS = 30;
@@ -22,14 +23,12 @@ function ticketOf(page) {
 /**
  * @param {object} page status_page row
  * @param {?string} cookies Cookie header
+ * @param {?string} authorization Authorization header of the phone app, which has no cookies
  * @returns {Promise<boolean>} Whether this visitor may see the page
  */
-async function mayView(page, cookies) {
+async function mayView(page, cookies = "", authorization = null) {
     if (!page.password) {
         return true;
-    }
-    if (!cookies) {
-        return false;
     }
     const prefix = `${cookieName(page)}=`;
     const given = cookies
@@ -41,7 +40,9 @@ async function mayView(page, cookies) {
     if (actual.length === expected.length && crypto.timingSafeEqual(actual, expected)) {
         return true;
     }
-    const session = cookies.includes("session_token") && (await getSession(cookies));
+    const session = cookies.includes("session_token")
+        ? await getSession(cookies)
+        : await getSessionFromBearer(authorization);
     const access = session && (await resolveAccess(session.user));
     return Boolean(access && !access.brands && access.role !== "notify");
 }
@@ -67,7 +68,7 @@ function guard(refuse) {
                 return next();
             }
             res.set("Cache-Control", "private, no-store");
-            if (await mayView(page, req.headers.cookie)) {
+            if (await mayView(page, req.headers.cookie, req.headers.authorization)) {
                 return next();
             }
             return refuse(res);

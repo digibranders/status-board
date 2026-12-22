@@ -8,6 +8,7 @@ const TestDB = require("../mock-testdb");
 const { createMobileRouter } = require("../../server/routers/mobile-router");
 const { getSessionFromBearer } = require("../../server/mobile/session");
 const { createAlarmEngine } = require("../../server/mobile/alarm-engine");
+const { mayView } = require("../../server/status-pages/access");
 const { registerDevice } = require("../../server/mobile/devices");
 
 const testDb = new TestDB("./data/test-mobile-router");
@@ -100,6 +101,13 @@ describe("mobile REST routes", () => {
         assert.ok(alice.token, "set-auth-token header missing, is the bearer plugin enabled?");
         const session = await getSessionFromBearer(`Bearer ${alice.token}`);
         assert.strictEqual(session.user.id, alice.id);
+    });
+
+    test("the token of someone on the team opens a status page behind a password", async () => {
+        const page = { id: 1, password: "hash" };
+        assert.strictEqual(await mayView(page, undefined, `Bearer ${alice.token}`), true);
+        assert.strictEqual(await mayView(page, undefined, "Bearer not-a-real-token"), false);
+        assert.strictEqual(await mayView(page, undefined, undefined), false);
     });
 
     test("getSessionFromBearer() returns null for a missing, malformed or wrong token", async () => {

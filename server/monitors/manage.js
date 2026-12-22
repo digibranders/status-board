@@ -25,6 +25,7 @@ const FIELDS = {
     method: "method",
     keyword: "keyword",
     invertKeyword: "invertKeyword",
+    domainExpiry: "domainExpiryNotification",
     jsonPath: "jsonPath",
     jsonPathOperator: "jsonPathOperator",
     expectedValue: "expectedValue",
@@ -34,6 +35,7 @@ const FIELDS = {
     runbook: "runbook",
 };
 const NUMBERS = ["port", "interval", "retryInterval", "retries", "timeout", "recoveryChecks", "slowMs"];
+const BOOLEANS = ["invertKeyword", "domainExpiry"];
 const OTHER_FIELDS = ["statusCodes", "conditions", "options", "group", "channels", "active"];
 
 /**
@@ -291,7 +293,7 @@ async function exportConfig(userId) {
             for (const [key, property] of Object.entries(FIELDS)) {
                 const value = bean[property];
                 if (value !== null && value !== undefined && value !== "") {
-                    entry[key] = key === "invertKeyword" ? Boolean(value) : value;
+                    entry[key] = BOOLEANS.includes(key) ? Boolean(value) : value;
                 }
             }
             const options = optionsOf(bean);
@@ -395,18 +397,26 @@ async function bulkEdit(userId, ids, changes) {
  * Create a website monitor for each address. One that cannot be added does not stop the others.
  * @param {string} userId Owner
  * @param {string[]} addresses Domains or web addresses
- * @param {{interval: number, group: ?string, owned: boolean}} settings Settings for all of them
- * @returns {Promise<{added: string[], skipped: {address: string, reason: string}[]}>} Result
+ * @param {object} settings Settings for all of them
+ * @param {number} settings.interval Seconds between checks
+ * @param {?string} settings.group Group they go in
+ * @param {boolean} settings.newGroup Create the group when it does not exist
+ * @param {string[]} settings.domainExpiry Those of the addresses that also warn before the domain expires
+ * @param {boolean} settings.owned Did the user say that the sites are theirs?
+ * @returns {Promise<{added: string[], ids: number[], skipped: {address: string, reason: string}[]}>} Result
  * @throws {Error} When the user did not say that the sites are theirs
  */
-async function addWebsites(userId, addresses, { interval, group, owned }) {
+async function addWebsites(userId, addresses, { interval, group, newGroup = false, domainExpiry = [], owned }) {
     if (owned !== true) {
         throw new Error("Confirm that you own these websites or may monitor them");
     }
     if (!Array.isArray(addresses) || addresses.length === 0 || addresses.length > MAX_WEBSITES) {
         throw new Error(`Invalid list, expected 1 to ${MAX_WEBSITES} addresses`);
     }
-    const result = { added: [], skipped: [] };
+    const result = { added: [], ids: [], skipped: [] };
+    if (newGroup === true && !(await R.knex("monitor").where({ user_id: userId, type: "group", name: group }).first("id"))) {
+        await createMonitor(userId, { type: "group", name: group });
+    }
     const known = new Set(await R.knex("monitor").where({ user_id: userId, type: "http" }).pluck("url"));
     for (const address of addresses) {
         try {
@@ -415,9 +425,17 @@ async function addWebsites(userId, addresses, { interval, group, owned }) {
                 throw new Error("There is already a monitor for this address");
             }
             const name = `${url.host}${url.pathname === "/" ? "" : url.pathname}`.slice(0, 150);
-            await createMonitor(userId, { name, url: url.href, interval, retryInterval: interval, group });
+            const { monitor } = await createMonitor(userId, {
+                name,
+                url: url.href,
+                interval,
+                retryInterval: interval,
+                group,
+                ...(Array.isArray(domainExpiry) && domainExpiry.includes(address) ? { domainExpiry: true } : {}),
+            });
             known.add(url.href);
             result.added.push(name);
+            result.ids.push(monitor.id);
         } catch (e) {
             result.skipped.push({ address: String(address).slice(0, 200), reason: e.message });
         }

@@ -11,6 +11,7 @@ const { announce, cleanState } = require("../status-pages/updates");
 const { acknowledge, snooze } = require("../mobile/ack");
 const errorProjects = require("../errors/projects");
 const errorStore = require("../errors/store");
+const { reportSummary } = require("../outages/summary");
 const { reportAutofix } = require("../errors/autofix-state");
 const { Notification } = require("../notification");
 
@@ -691,6 +692,7 @@ module.exports = {
     updateErrorIssues,
     addErrorNote,
     reportAutofixResult,
+    addIncidentSummary: reportSummary,
     listStatusPages,
     postStatusPageIncident,
     getActiveAlertsTriageBundle,

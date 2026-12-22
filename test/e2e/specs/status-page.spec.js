@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, openMonitorAdvanced, openStatusPageAdvanced, restoreSqliteSnapshot, screenshot, selectOption } from "../util-test";
+import { disableRetries, login, openMonitorAdvanced, openStatusPageAdvanced, restoreSqliteSnapshot, screenshot, selectOption } from "../util-test";
 
 test.describe("Status Page", () => {
     test.beforeEach(async ({ page }) => {
@@ -38,7 +38,7 @@ test.describe("Status Page", () => {
         // Set up a monitor that can be added to the Status Page
         await page.goto("./add");
         await login(page);
-        await expect(page.getByTestId("monitor-type-select")).toBeVisible();
+        await expect(page.getByTestId("monitor-type-other")).toBeVisible();
         await selectOption(page, "monitor-type-select", "http");
         await page.getByTestId("friendly-name-input").fill(monitorName);
         await page.getByTestId("url-input").fill(monitorUrl);
@@ -238,10 +238,11 @@ test.describe("Status Page", () => {
         await login(page);
 
         // Create first monitor with script tag payload
-        await expect(page.getByTestId("monitor-type-select")).toBeVisible();
+        await expect(page.getByTestId("monitor-type-other")).toBeVisible();
         await selectOption(page, "monitor-type-select", "http");
         await page.getByTestId("friendly-name-input").fill(maliciousMonitorName1);
         await page.getByTestId("url-input").fill("https://malicious1.example.com");
+        await disableRetries(page);
         await page.getByTestId("save-button").click();
         await page.waitForURL("/dashboard/*");
 
@@ -250,6 +251,7 @@ test.describe("Status Page", () => {
         await selectOption(page, "monitor-type-select", "http");
         await page.getByTestId("friendly-name-input").fill(maliciousMonitorName2);
         await page.getByTestId("url-input").fill("https://malicious2.example.com");
+        await disableRetries(page);
         await page.getByTestId("save-button").click();
         await page.waitForURL("/dashboard/*");
 
@@ -258,6 +260,7 @@ test.describe("Status Page", () => {
         await selectOption(page, "monitor-type-select", "http");
         await page.getByTestId("friendly-name-input").fill(normalMonitorName);
         await page.getByTestId("url-input").fill("https://normal.example.com");
+        await disableRetries(page);
         await page.getByTestId("save-button").click();
         await page.waitForURL("/dashboard/*");
 

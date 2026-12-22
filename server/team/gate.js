@@ -15,6 +15,7 @@ const BASIC = [
     "getMonitorChartData",
     "getMonitorExtras",
     "getMonitorList",
+    "getOnCall",
     "getOutage",
     "getOutages",
     "getProjectBrands",
@@ -30,6 +31,8 @@ const RESPOND = ["acknowledgeIncident", "addOutageNote", "snoozeIncident"];
 /** Look at everything else: viewers and members */
 const READ = [
     "checkDomain",
+    // Views belong to the person, so everyone who sees errors may save their own
+    "deleteErrorView",
     "getBrandReports",
     "getCiAttention",
     "getCiCapacity",
@@ -48,6 +51,8 @@ const READ = [
     "getErrorProjects",
     "getErrorReleases",
     "getErrorRules",
+    "getErrorSuspects",
+    "getErrorViews",
     "getEscalationPolicies",
     "getFleet",
     "getGameList",
@@ -64,10 +69,12 @@ const READ = [
     "getServerProjects",
     "getServerSeries",
     "getServerStacked",
+    "getSlowSuggestion",
     "getStatusPage",
     "getVendorComponents",
     "getVendors",
     "getWebVitals",
+    "saveErrorView",
 ];
 /** Change what is monitored and what visitors read: members */
 const EDIT = [
@@ -79,6 +86,8 @@ const EDIT = [
     "addMonitorTag",
     "addTag",
     "addWebsites",
+    // The report names errors and servers of every brand, so people limited to brands cannot ask
+    "askIncidentSummary",
     "bulkEditMonitors",
     "clearEvents",
     "clearHeartbeats",
@@ -98,6 +107,7 @@ const EDIT = [
     "pauseMonitor",
     "postIncident",
     "postIncidentUpdate",
+    "proposeWebsite",
     "resolveIncident",
     "resumeMaintenance",
     "resumeMonitor",
@@ -172,6 +182,7 @@ const ADMIN = [
     "saveServerApp",
     "saveServerProject",
     "saveStatusPage",
+    "setOnCall",
     "setProjectBrands",
     "setSettings",
     "shrinkDatabase",
@@ -193,6 +204,7 @@ const NOT_AUDITED = new Set([
     ...READ,
     ...ADMIN.filter((event) => /^(get|check|test|preview|suggest|init)/.test(event)),
     "testMonitor",
+    "proposeWebsite",
 ]);
 
 const always = () => true;
@@ -204,6 +216,7 @@ const byKey = ([key], scope) => seesMonitor(scope, parseIncidentKey(key).monitor
 const SCOPED = {
     acknowledgeIncident: byKey,
     addOutageNote: byIncident,
+    deleteErrorView: always,
     disconnectOtherSocketClients: always,
     getErrorIssue: async ([id], scope) => {
         const issue = await R.knex("error_issue").where({ id: Number(id) || 0 }).first("project_id");
@@ -212,6 +225,7 @@ const SCOPED = {
     // These lists are cut to the scope by their handlers
     getErrorIssues: always,
     getErrorProjects: always,
+    getErrorViews: always,
     getMarkers: ([what], scope) => !what?.serverId && seesMonitor(scope, what?.monitorId),
     getMobilePushStatus: always,
     getMonitor: byMonitor,
@@ -227,6 +241,7 @@ const SCOPED = {
     monitorImportantHeartbeatListPaged: byMonitor,
     needSetup: always,
     removeMobileDevice: always,
+    saveErrorView: always,
     snoozeIncident: byKey,
 };
 /** Lists that every screen loads. An empty answer keeps the screens quiet for people limited to brands. */
@@ -340,6 +355,8 @@ function cleanAnswer(access, event, answer) {
             nearby: answer.nearby.filter(({ monitorId }) => seesMonitor(access.scope, monitorId)),
             errors: [],
             serverEvents: [],
+            // Written from what happened in every brand
+            timeline: answer.timeline.filter(({ kind }) => kind !== "ai_summary"),
         };
     }
     return answer;

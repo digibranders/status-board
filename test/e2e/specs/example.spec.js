@@ -16,7 +16,7 @@ test.describe("Example Spec", () => {
         await page.goto("./add");
         await login(page);
 
-        await expect(page.getByTestId("monitor-type-select")).toBeVisible();
+        await expect(page.getByTestId("monitor-type-other")).toBeVisible();
         await selectOption(page, "monitor-type-select", "http");
         await page.getByTestId("friendly-name-input").fill("example.com");
         await page.getByTestId("url-input").fill("https://www.example.com/");

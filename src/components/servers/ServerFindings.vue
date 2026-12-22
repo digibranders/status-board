@@ -111,6 +111,12 @@ export default {
                     return data.service
                         ? this.$t("findingPortService", { port: subject, service: data.service })
                         : this.$t("findingPort", { port: subject });
+                case "guessed":
+                    return this.$t("findingGuessed", data);
+                case "password":
+                    return this.$t("findingPassword", { user: subject });
+                case "attempts":
+                    return this.$t("findingAttempts", { count: data.failed });
                 case "support":
                     if (!data.end) {
                         return this.$t("findingSupportOver", { name: subject });

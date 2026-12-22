@@ -136,6 +136,7 @@ async function removeMember(ownerId, userId) {
     await R.knex.transaction(async (trx) => {
         await trx("better_auth_session").where({ userId: id }).delete();
         await trx("mobile_device").where({ account_id: id }).delete();
+        await trx("error_view").where({ account_id: id }).delete();
         if (hasTokens) {
             await trx("mcp_oauth_token").where({ user_id: id }).delete();
         }

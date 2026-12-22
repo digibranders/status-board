@@ -17,12 +17,23 @@
                                     :key="kind.type"
                                     type="button"
                                     class="ui-monitor-form__kind"
-                                    :aria-pressed="monitor.type === kind.type"
-                                    @click="monitor.type = kind.type"
+                                    :aria-pressed="!showTypes && monitor.type === kind.type"
+                                    @click="chooseKind(kind.type)"
                                 >
                                     <font-awesome-icon :icon="kind.icon" />
                                     <span class="ui-monitor-form__kind-name">{{ $t(kind.name) }}</span>
                                     <span class="ui-monitor-form__kind-help">{{ $t(kind.help) }}</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    class="ui-monitor-form__kind"
+                                    :aria-pressed="showTypes"
+                                    data-testid="monitor-type-other"
+                                    @click="otherType = true"
+                                >
+                                    <font-awesome-icon icon="list" />
+                                    <span class="ui-monitor-form__kind-name">{{ $t("monitorKindOther") }}</span>
+                                    <span class="ui-monitor-form__kind-help">{{ $t("monitorKindOtherHelp") }}</span>
                                 </button>
                             </div>
                             <p v-if="isAdd" class="form-text">
@@ -51,6 +62,7 @@
                             <div class="my-3">
                                 <!-- Unsorted, since HTTP is commonly used -->
                                 <AppSelect
+                                    v-if="showTypes"
                                     v-model="monitor.type"
                                     :label="$t('Monitor Type')"
                                     data-testid="monitor-type-select"
@@ -3058,6 +3070,8 @@ export default {
             pm2ProcessError: "",
             testing: false,
             testResult: null,
+            otherType: false,
+            slowAverage: null,
         };
     },
 
@@ -3069,9 +3083,9 @@ export default {
             ];
         },
 
-        /** @returns {string} Help for the slow limit, with a suggestion from the last 24 hours when there is one */
+        /** @returns {string} Help for the slow limit, with a suggestion from the last 7 days when there is one */
         slowHelp() {
-            const average = Math.round(Number(this.$root.avgPingList[this.monitor.id]));
+            const average = this.slowAverage;
             if (!average) {
                 return this.$t("slowThresholdHelp");
             }
@@ -3372,6 +3386,11 @@ message HealthCheckResponse {
 
         monitorKinds() {
             return MONITOR_KINDS;
+        },
+
+        /** @returns {boolean} Show the list of every type? */
+        showTypes() {
+            return !this.isAdd || this.otherType || !MONITOR_KINDS.some(({ type }) => type === this.monitor.type);
         },
 
         isHttp() {
@@ -3746,6 +3765,15 @@ message HealthCheckResponse {
         this.kafkaSaslMechanismOptions = kafkaSaslMechanismOptions;
     },
     methods: {
+        /**
+         * @param {string} type Monitor type
+         * @returns {void}
+         */
+        chooseKind(type) {
+            this.otherType = false;
+            this.monitor.type = type;
+        },
+
         loadPM2ProcessList() {
             this.pm2ProcessLoading = true;
             this.pm2ProcessError = "";
@@ -3828,6 +3856,9 @@ message HealthCheckResponse {
                         }
 
                         this.typeOfOptions = res.monitor.type;
+                        this.$root.getSocket().emit("getSlowSuggestion", res.monitor.id, (reply) => {
+                            this.slowAverage = reply.ok ? reply.average : null;
+                        });
                         this.monitor = { ...res.monitor, options: res.monitor.options ?? {} };
 
                         if (this.isClone) {

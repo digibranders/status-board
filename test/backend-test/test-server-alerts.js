@@ -112,6 +112,30 @@ describe("server alerts, findings and markers", () => {
         await report({ open_ports: [22] });
     });
 
+    test("a guessed password is urgent, and an agent that may not read the log closes nothing", async () => {
+        const login = { user: "root", ip: "203.0.113.9", method: "password", failures: 40 };
+        await report({ logins: { failed: 600, accepted: [login, { ...login, user: "deploy", method: "publickey" }] } });
+        const mine = async () =>
+            (await listFindings("user-a", server.id))
+                .filter(({ kind }) => ["guessed", "password", "attempts"].includes(kind))
+                .map(({ kind, subject, severity, state }) => [kind, subject, severity, state]);
+        const all = [
+            ["guessed", "root@203.0.113.9", "high", "open"],
+            ["attempts", "", "medium", "open"],
+            ["password", "root", "medium", "open"],
+        ];
+        assert.deepStrictEqual(await mine(), all);
+        await report({});
+        assert.deepStrictEqual(await mine(), all);
+
+        const password = (await listFindings("user-a", server.id)).find(({ kind }) => kind === "password");
+        await setFinding("user-a", server.id, password.id, "accept");
+        await report({ logins: { failed: 3, accepted: [] } });
+        await report({ logins: { failed: 3, accepted: [{ ...login, failures: 1 }] } });
+        assert.deepStrictEqual(await mine(), [["password", "root", "medium", "accepted"]]);
+        await report({ logins: { failed: 0, accepted: [] } });
+    });
+
     test("software without support is found, and only product names leave", async () => {
         const facts = { os: "Ubuntu 24.04.1 LTS" };
         const software = [

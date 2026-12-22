@@ -50,6 +50,15 @@
                             <template #icon><font-awesome-icon icon="copy" /></template>
                             {{ $t("incidentCopyForAi") }}
                         </AppButton>
+                        <AppButton
+                            v-if="$root.canEdit"
+                            variant="secondary"
+                            :loading="asking"
+                            :disabled="awaitingSummary"
+                            @click="askForSummary"
+                        >
+                            {{ awaitingSummary ? $t("incidentSummaryAwaited") : $t("incidentAskSummary") }}
+                        </AppButton>
                     </div>
                 </header>
 
@@ -57,7 +66,7 @@
                     <main>
                         <section class="ui-incident__panel">
                             <h2>{{ $t("incidentWhatWeSaw") }}</h2>
-                            <p v-if="seen.length === 0 && !detail.evidence?.body" class="ui-incident__quiet">
+                            <p v-if="seen.length === 0 && !detail.evidence?.body && !screenshot" class="ui-incident__quiet">
                                 {{ $t("incidentNoEvidence") }}
                             </p>
                             <dl v-if="seen.length > 0" class="ui-incident__pairs">
@@ -69,6 +78,12 @@
                             <template v-if="detail.evidence?.body">
                                 <h3>{{ $t("incidentResponseBody") }}</h3>
                                 <pre>{{ detail.evidence.body }}</pre>
+                            </template>
+                            <template v-if="screenshot">
+                                <h3>{{ $t("incidentScreenshot") }}</h3>
+                                <a :href="screenshot" target="_blank" rel="noopener noreferrer">
+                                    <img class="ui-incident__shot" :src="screenshot" :alt="$t('incidentScreenshot')" />
+                                </a>
                             </template>
                         </section>
 
@@ -87,7 +102,11 @@
                                     </div>
                                     <!-- eslint-disable-next-line vue/no-v-html -->
                                     <div v-if="entry.html" class="ui-incident__markdown" v-html="entry.html" />
-                                    <p v-else-if="entry.body">{{ entry.body }}</p>
+                                    <pre v-else-if="entry.kind === 'route'">{{ entry.body }}</pre>
+                                    <p v-else-if="entry.kind === 'ai_asked' && entry.body">
+                                        <a :href="entry.body" target="_blank" rel="noopener noreferrer">{{ $t("incidentOpenSession") }}</a>
+                                    </p>
+                                    <p v-else-if="entry.body" :class="{ 'ui-incident__summary': entry.kind === 'ai_summary' }">{{ entry.body }}</p>
                                 </li>
                             </ol>
                             <form v-if="$root.canRespond" class="ui-incident__note" @submit.prevent="addNote">
@@ -191,6 +210,7 @@ import dayjs from "dayjs";
 import DOMPurify from "dompurify";
 import { marked } from "marked";
 import { incidentMarkdown } from "../util-incident-report";
+import { getResBaseURL } from "../util-frontend";
 
 const LABELS = {
     failed: "incidentEventFailed",
@@ -198,11 +218,16 @@ const LABELS = {
     local: "incidentEventLocal",
     grouped: "incidentEventGrouped",
     escalated: "incidentEventEscalated",
+    route: "incidentEventRoute",
     recovered: "incidentEventRecovered",
     acknowledged: "Acknowledged",
     comment: "Note",
     postmortem: "Post-mortem",
+    ai_asked: "incidentEventAiAsked",
+    ai_summary: "incidentEventAiSummary",
 };
+// The server lets people ask again after this time
+const SUMMARY_WAIT_MINUTES = 10;
 const TONES = { failed: "down", undelivered: "down", local: "pending", recovered: "up" };
 
 export default {
@@ -210,6 +235,7 @@ export default {
         return {
             loading: true,
             saving: false,
+            asking: false,
             detail: null,
             note: "",
             noteKind: "comment",
@@ -251,6 +277,11 @@ export default {
                 ...Object.entries(evidence.headers ?? {}),
             ].filter(([, value]) => value !== null && value !== undefined);
         },
+        /** @returns {string} Address of what the browser saw, which people limited to brands may not load */
+        screenshot() {
+            const name = this.detail.evidence?.screenshot;
+            return typeof name === "string" && !this.$root.access.brands ? `${getResBaseURL()}/screenshots/${name}` : "";
+        },
         timeline() {
             return this.detail.timeline.map((entry) => {
                 const written = entry.kind === "comment" || entry.kind === "postmortem";
@@ -264,6 +295,11 @@ export default {
                     body: entry.kind === "confirmed" || entry.kind === "local" ? this.places(entry.body) : entry.body,
                 };
             });
+        },
+        /** @returns {boolean} Was a summary asked for a short while ago and has not come yet? */
+        awaitingSummary() {
+            const last = this.detail.timeline.filter(({ kind }) => kind === "ai_asked" || kind === "ai_summary").at(-1);
+            return last?.kind === "ai_asked" && this.now.diff(this.$root.toDayjs(last.at), "minute") < SUMMARY_WAIT_MINUTES;
         },
         /** @returns {object[]} Services that failed around the same time and sent their last log lines */
         withLog() {
@@ -324,6 +360,17 @@ export default {
                 this.saving = false;
                 if (res.ok) {
                     this.note = "";
+                    this.load();
+                } else {
+                    this.$root.toastError(res.msg);
+                }
+            });
+        },
+        askForSummary() {
+            this.asking = true;
+            this.$root.getSocket().emit("askIncidentSummary", this.incident.id, (res) => {
+                this.asking = false;
+                if (res.ok) {
                     this.load();
                 } else {
                     this.$root.toastError(res.msg);
@@ -444,6 +491,19 @@ export default {
     overflow-wrap: anywhere;
 }
 
+.ui-incident__timeline pre {
+    margin: var(--space-2) 0;
+    white-space: pre;
+    overflow-wrap: normal;
+}
+
+.ui-incident__shot {
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-control);
+}
+
 .ui-incident__quiet {
     margin: 0;
     font-size: var(--text-size-body-sm);
@@ -512,6 +572,17 @@ export default {
     margin: 0;
     color: var(--text-secondary);
     overflow-wrap: anywhere;
+}
+
+.ui-incident__timeline a {
+    color: var(--color-accent-400);
+    text-decoration: underline;
+}
+
+.ui-incident__timeline .ui-incident__summary {
+    max-width: 65ch;
+    white-space: pre-wrap;
+    color: var(--text-primary);
 }
 
 .ui-incident__note {

@@ -46,5 +46,5 @@ export function SegmentedControl<T extends string | number>({
 
 const styles = StyleSheet.create({
     group: { flexDirection: "row", borderWidth: 1, borderRadius: radius.control, padding: 3, gap: 3 },
-    item: { flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", borderRadius: radius.control - 3, paddingHorizontal: space.sm },
+    item: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.control - 3, paddingHorizontal: space.sm },
 });

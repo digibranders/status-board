@@ -3,7 +3,7 @@ import { useRouter, type Href } from "expo-router";
 import { CaretRight } from "phosphor-react-native";
 import { useEffect } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
-import { appStore, useApp } from "@/core/app/useApp";
+import { appStore, useApp, usePermissions } from "@/core/app/useApp";
 import { checkForUpdates } from "@/core/update/updateStore";
 import { DrawerMenuButton } from "@/features/navigation/DrawerMenuButton";
 import { UpdateRow } from "@/features/update/UpdateRow";
@@ -17,6 +17,7 @@ import { space } from "@/ui/tokens";
 const CONNECTION_LABEL = { live: "Connected", connecting: "Connecting", reconnecting: "Reconnecting", offline: "Offline", "auth-expired": "Signed out" } as const;
 
 export default function SettingsScreen() {
+    const { seesAll, seesErrors } = usePermissions();
     const { scheme } = useTheme();
     const router = useRouter();
     const session = useApp((s) => s.session);
@@ -52,18 +53,22 @@ export default function SettingsScreen() {
                     value={channels.length === 1 ? "1 channel" : `${channels.length} channels`}
                     onPress={() => router.push("/alerts" as Href)}
                 />
-                <NavItem label="All projects" value="Unified view" onPress={() => router.push("/projects" as Href)} />
-                <NavItem
-                    label="Status pages"
-                    value={statusPages.length === 1 ? "1 page" : `${statusPages.length} pages`}
-                    onPress={() => router.push("/pages" as Href)}
-                />
-                <NavItem
-                    label="Maintenance"
-                    value={maintenances.length === 1 ? "1 window" : `${maintenances.length} windows`}
-                    onPress={() => router.push("/maintenance" as Href)}
-                />
-                <NavItem label="Error projects" value="DSNs & platforms" onPress={() => router.push("/error-project" as Href)} />
+                {seesErrors ? <NavItem label="All projects" value="Unified view" onPress={() => router.push("/projects" as Href)} /> : null}
+                {seesAll ? (
+                    <>
+                        <NavItem
+                            label="Status pages"
+                            value={statusPages.length === 1 ? "1 page" : `${statusPages.length} pages`}
+                            onPress={() => router.push("/pages" as Href)}
+                        />
+                        <NavItem
+                            label="Maintenance"
+                            value={maintenances.length === 1 ? "1 window" : `${maintenances.length} windows`}
+                            onPress={() => router.push("/maintenance" as Href)}
+                        />
+                        <NavItem label="Error projects" value="DSNs & platforms" onPress={() => router.push("/error-project" as Href)} />
+                    </>
+                ) : null}
             </Group>
             <Group title="Account">
                 <Item label="Signed in as" value={session?.username ?? ""} />

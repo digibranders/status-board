@@ -1,10 +1,12 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
-import { useApp } from "@/core/app/useApp";
+import { useApp, usePermissions } from "@/core/app/useApp";
 import { messageOf } from "@/core/errors";
 import { monitorDetails } from "@/core/monitors/details";
 import { isEditableType } from "@/core/monitors/edit";
+import { MonitorExtras } from "@/features/monitors/MonitorExtras";
+import { ResponseChart } from "@/features/monitors/ResponseChart";
 import { RecentErrors } from "@/features/errors/RecentErrors";
 import { downSince, latestState } from "@/core/store/monitorState";
 import { Button } from "@/ui/Button";
@@ -23,11 +25,13 @@ export default function MonitorDetailScreen() {
     const router = useRouter();
     const monitorState = useApp((s) => s.monitorState);
     const uptime = useApp((s) => s.uptime24[monitorId]);
+    const info = useApp((s) => s.monitorInfo[monitorId]);
     const channels = useApp((s) => s.channels);
     const request = useApp((s) => s.request);
     const now = useNow();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const { canEdit } = usePermissions();
 
     const monitor = monitorState.monitors[monitorId];
     const beats = useMemo(() => monitorState.beats[monitorId] ?? [], [monitorState, monitorId]);
@@ -94,15 +98,21 @@ export default function MonitorDetailScreen() {
 
             <View style={styles.tiles}>
                 <Tile label="Uptime 24 h" value={formatUptime(uptime)} />
+                <Tile label="30 days" value={formatUptime(info?.uptime30d)} />
+                <Tile label="1 year" value={formatUptime(info?.uptime1y)} />
+            </View>
+            <View style={styles.tiles}>
                 <Tile label="Response" value={last?.ping != null ? `${Math.round(last.ping)} ms` : "-"} />
                 <Tile label="Every" value={formatDuration(monitor.interval)} />
             </View>
+
+            <ResponseChart monitorId={monitorId} />
 
             <Card style={styles.details}>
                 <Text variant="caption" tone="secondary">
                     Details
                 </Text>
-                {monitorDetails(monitor, channels).map((row) => (
+                {monitorDetails(monitor, channels, info).map((row) => (
                     <View key={row.label} style={styles.detailRow}>
                         <Text variant="caption" tone="secondary">
                             {row.label}
@@ -113,6 +123,8 @@ export default function MonitorDetailScreen() {
                     </View>
                 ))}
             </Card>
+
+            <MonitorExtras monitorId={monitorId} lastBeat={monitor.type === "push" ? last?.time : undefined} />
 
             <RecentErrors monitorId={monitorId} />
 
@@ -143,18 +155,20 @@ export default function MonitorDetailScreen() {
                 </Text>
             ) : null}
 
-            <View style={styles.actions}>
-                <Button
-                    variant="secondary"
-                    label={monitor.active ? "Pause" : "Resume"}
-                    loading={busy}
-                    onPress={() => void run(monitor.active ? "pauseMonitor" : "resumeMonitor", monitorId)}
-                />
-                {isEditableType(monitor.type) ? (
-                    <Button variant="secondary" label="Edit" onPress={() => router.push({ pathname: "/monitor/edit", params: { id: String(monitorId) } })} />
-                ) : null}
-                <Button variant="danger" label="Delete monitor" onPress={confirmDelete} />
-            </View>
+            {canEdit ? (
+                <View style={styles.actions}>
+                    <Button
+                        variant="secondary"
+                        label={monitor.active ? "Pause" : "Resume"}
+                        loading={busy}
+                        onPress={() => void run(monitor.active ? "pauseMonitor" : "resumeMonitor", monitorId)}
+                    />
+                    {isEditableType(monitor.type) ? (
+                        <Button variant="secondary" label="Edit" onPress={() => router.push({ pathname: "/monitor/edit", params: { id: String(monitorId) } })} />
+                    ) : null}
+                    <Button variant="danger" label="Delete monitor" onPress={confirmDelete} />
+                </View>
+            ) : null}
         </Screen>
     );
 }

@@ -11,7 +11,7 @@ test.describe("Incident History", () => {
 
         await page.goto("./add");
         await login(page);
-        await expect(page.getByTestId("monitor-type-select")).toBeVisible();
+        await expect(page.getByTestId("monitor-type-other")).toBeVisible();
 
         await page.goto("./add-status-page");
         await page.getByTestId("name-input").fill("Empty Test");
@@ -33,7 +33,7 @@ test.describe("Incident History", () => {
 
         await page.goto("./add");
         await login(page);
-        await expect(page.getByTestId("monitor-type-select")).toBeVisible();
+        await expect(page.getByTestId("monitor-type-other")).toBeVisible();
 
         await page.goto("./add-status-page");
         await page.getByTestId("name-input").fill("Dedup Test");
@@ -65,7 +65,7 @@ test.describe("Incident History", () => {
 
         await page.goto("./add");
         await login(page);
-        await expect(page.getByTestId("monitor-type-select")).toBeVisible();
+        await expect(page.getByTestId("monitor-type-other")).toBeVisible();
 
         await page.goto("./add-status-page");
         await page.getByTestId("name-input").fill("Resolve Test");
@@ -109,7 +109,7 @@ test.describe("Incident History", () => {
 
         await page.goto("./add");
         await login(page);
-        await expect(page.getByTestId("monitor-type-select")).toBeVisible();
+        await expect(page.getByTestId("monitor-type-other")).toBeVisible();
 
         await page.goto("./add-status-page");
         await page.getByTestId("name-input").fill("Pagination Test");

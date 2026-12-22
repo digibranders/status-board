@@ -7,6 +7,7 @@
                 </template>
                 <template #meta>
                     {{ summary }}
+                    <template v-if="onCall">{{ $t("onCallNow", { name: onCall }) }}</template>
                 </template>
             </PageHeader>
 
@@ -106,6 +107,7 @@
 
 <script>
 import dayjs from "dayjs";
+import { onCallAt } from "../util-oncall";
 
 const PAGE_SIZE = 50;
 
@@ -124,6 +126,7 @@ export default {
             nowTimer: null,
             searchTimer: null,
             request: 0,
+            rota: null,
         };
     },
     computed: {
@@ -133,6 +136,12 @@ export default {
                 { value: "open", label: this.$t("Ongoing") },
                 { value: "resolved", label: this.$t("Resolved") },
             ];
+        },
+
+        /** @returns {string} Name of who has the turn, empty when nobody has */
+        onCall() {
+            const id = this.rota && onCallAt(this.rota.rota, this.now.valueOf());
+            return this.rota?.people.find((person) => person.id === id)?.name ?? "";
         },
 
         summary() {
@@ -154,6 +163,10 @@ export default {
         }, 30000);
         this.$root.getSocket().on("outagesChanged", this.refresh);
         this.load();
+        // Not shown to people limited to brands, whom the server refuses
+        this.$root.getSocket().emit("getOnCall", (res) => {
+            this.rota = res.ok ? res : null;
+        });
     },
     beforeUnmount() {
         clearInterval(this.nowTimer);
