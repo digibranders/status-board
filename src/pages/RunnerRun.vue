@@ -117,13 +117,10 @@
                             :inset="inset"
                         />
                     </template>
-                    <p v-else-if="running" class="ui-run__note">{{ $t("This run is still going.") }}</p>
-                    <p v-else-if="run.startedAt === null" class="ui-run__note">{{ $t("This run never started.") }}</p>
-                    <div v-else class="ui-run__none">
-                        <p class="ui-run__none-title">{{ $t("No resource data") }}</p>
-                        <p class="ui-run__note">{{ $t("The agent sent nothing during this run.") }}</p>
+                    <div v-if="panelNote" class="ui-run__none">
+                        <p v-if="panelNote.title" class="ui-run__none-title">{{ $t(panelNote.title) }}</p>
+                        <p class="ui-run__note">{{ $t(panelNote.text) }}</p>
                     </div>
-                    <p v-if="hasChart && running" class="ui-run__note">{{ $t("This run is still going.") }}</p>
                 </section>
 
                 <section v-if="run.steps.length" class="ui-run__section">
@@ -254,10 +251,29 @@ export default {
         },
 
         /**
-         * @returns {boolean} True while GitHub has not reported the job as finished
+         * What to say about the run's resource use, by the run's real state.
+         * @returns {?{title?: string, text: string}} En.json keys, or null when the chart says it all
          */
-        running() {
-            return this.run.status === "in_progress";
+        panelNote() {
+            const run = this.run;
+            if (run.stale) {
+                return { text: "GitHub never reported the end of this run." };
+            }
+            if (run.status === "queued") {
+                return { text: "Waiting for a runner." };
+            }
+            if (run.status === "in_progress") {
+                return { text: "This run is still going." };
+            }
+            if (run.startedAt === null) {
+                return { text: "This run never started." };
+            }
+            if (!this.hasChart) {
+                return run.metricsFinal
+                    ? { title: "No resource data", text: "The agent sent nothing during this run." }
+                    : { text: "Resource numbers arrive within a minute." };
+            }
+            return null;
         },
 
         /**
@@ -326,7 +342,12 @@ export default {
             let end = this.run.completedAt;
             if (!Number.isFinite(end)) {
                 const newest = this.run.samples.at(-1)?.[0];
-                end = Number.isFinite(newest) ? newest : Math.floor(Date.now() / 1000);
+                if (Number.isFinite(newest)) {
+                    end = newest;
+                } else {
+                    // A stale run never ended, so it does not stretch to now
+                    end = this.run.stale ? this.windowFrom + 1 : Math.floor(Date.now() / 1000);
+                }
             }
             return Math.max(end, this.windowFrom + 1);
         },

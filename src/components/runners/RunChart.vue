@@ -130,7 +130,8 @@ export default {
                 if (!Array.isArray(sample) || !Number.isFinite(sample[0])) {
                     continue;
                 }
-                const x = sample[0] * 1000;
+                // A sample's 30 second bucket can reach past the run, so it sits at the nearest edge
+                const x = Math.min(Math.max(sample[0], this.from), this.to) * 1000;
                 cpu.push({
                     x,
                     y: this.cpuCount > 0 && Number.isFinite(sample[1]) ? (sample[1] / (this.cpuCount * 1000)) * 100 : null,
