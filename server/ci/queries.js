@@ -435,4 +435,4 @@ async function clearOldCiRuns(keepDays) {
     }
 }
 
-module.exports = { clearOldCiRuns, getRun, getSummary, listRuns, usualFor };
+module.exports = { clearOldCiRuns, getRun, getSummary, isStale, listRuns, LIST_COLUMNS, ownRuns, toPublicRuns, usualFor };
