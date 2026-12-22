@@ -173,9 +173,19 @@ async function jobRows(userId, runs) {
         groups.map((g) => ({ repo: g[0].repo, workflow_name: g[0].workflowName, job_name: g[0].jobName }))
     );
     const jobs = groups.map((group) =>
-        jobRow(group, histories.get(jobKey({ repo: group[0].repo, workflow_name: group[0].workflowName, job_name: group[0].jobName })))
+        jobRow(
+            group,
+            histories.get(
+                jobKey({ repo: group[0].repo, workflow_name: group[0].workflowName, job_name: group[0].jobName })
+            )
+        )
     );
-    jobs.sort((a, b) => a.repo.localeCompare(b.repo) || a.workflowName.localeCompare(b.workflowName) || a.jobName.localeCompare(b.jobName));
+    jobs.sort(
+        (a, b) =>
+            a.repo.localeCompare(b.repo) ||
+            a.workflowName.localeCompare(b.workflowName) ||
+            a.jobName.localeCompare(b.jobName)
+    );
     return jobs;
 }
 
@@ -229,28 +239,29 @@ async function hasRuns(userId, where) {
 }
 
 /**
- * One bucket per local calendar day, oldest first, ending with the day that holds now.
- * @param {object[]} runs Finished PublicRuns
- * @param {number} count Number of days
+ * One bucket per local calendar day the window touches, oldest first, ending with the day that holds now.
+ * @param {object[]} runs Finished PublicRuns that started inside the window
+ * @param {number} from Start of the window, unix seconds
  * @param {number} shiftSec Seconds the viewer's clock is ahead of UTC
  * @param {number} nowSec Current unix time
- * @returns {Array<[number, number, number]>} [local midnight in unix seconds, runs, failed]
+ * @returns {Array<[number, number, number]>} [local midnight in unix seconds, runs, failed]; the first day is partial when the window starts mid-day
  */
-function dayBuckets(runs, count, shiftSec, nowSec) {
-    const first = Math.floor((nowSec + shiftSec) / DAY_SEC) - count + 1;
-    const buckets = Array.from({ length: count }, (_, i) => [(first + i) * DAY_SEC - shiftSec, 0, 0]);
+function dayBuckets(runs, from, shiftSec, nowSec) {
+    const first = Math.floor((from + shiftSec) / DAY_SEC);
+    // The instant of a local midnight still belongs to the day that just ended, so a window of whole days gives exactly that many buckets
+    const last = Math.floor((nowSec - 1 + shiftSec) / DAY_SEC);
+    const buckets = Array.from({ length: last - first + 1 }, (_, i) => [(first + i) * DAY_SEC - shiftSec, 0, 0]);
     for (const run of runs) {
-        const bucket = buckets[Math.floor((run.startedAt + shiftSec) / DAY_SEC) - first];
-        if (bucket) {
-            bucket[1]++;
-            bucket[2] += isFailed(run) ? 1 : 0;
-        }
+        // A start after now (clock skew) lands in the last day, so no counted run goes missing
+        const bucket = buckets[Math.min(Math.floor((run.startedAt + shiftSec) / DAY_SEC) - first, buckets.length - 1)];
+        bucket[1]++;
+        bucket[2] += isFailed(run) ? 1 : 0;
     }
     return buckets;
 }
 
 /**
- * One repo: its totals for the window, a bucket per local day, its jobs and its newest runs.
+ * One repo: its totals for the window, a bucket per local day the window touches, its jobs and its newest runs.
  * @param {string} userId Owner
  * @param {string} repo Repo name
  * @param {{days?: number, offsetMinutes?: number}} options days is 7 or 30, anything else means 7; offsetMinutes is the viewer's minutes east of UTC
@@ -265,14 +276,20 @@ async function getRepo(userId, repo, options, nowSec) {
     const days = cleanDays(options);
     const finished = await loadFinished(userId, days, nowSec);
     const own = finished.filter((r) => r.repo === repo);
-    const row = repoRows(finished).repos.find((r) => r.repo === repo) ?? { seconds: 0, share: 0, runs: 0, usualSeconds: null, failedShare: 0 };
+    const row = repoRows(finished).repos.find((r) => r.repo === repo) ?? {
+        seconds: 0,
+        share: 0,
+        runs: 0,
+        usualSeconds: null,
+        failedShare: 0,
+    };
     return {
         runs: row.runs,
         seconds: row.seconds,
         share: row.share,
         failedShare: row.failedShare,
         usualSeconds: row.usualSeconds,
-        days: dayBuckets(own, days, cleanOffset(options) * 60, nowSec),
+        days: dayBuckets(own, nowSec - days * DAY_SEC, cleanOffset(options) * 60, nowSec),
         jobs: await jobRows(userId, own),
         recent: await recentRuns(userId, { "ci_run.repo": repo }, nowSec),
     };
@@ -286,8 +303,15 @@ async function getRepo(userId, repo, options, nowSec) {
 function stepUsuals(runs) {
     const seconds = new Map();
     for (const run of runs) {
+        // One value per run and name: a name repeated inside a run counts as the sum of its occurrences
+        const perName = new Map();
         for (const step of run.steps) {
-            seconds.set(step.name, [...(seconds.get(step.name) ?? []), ...(Number.isFinite(step.seconds) ? [step.seconds] : [])]);
+            if (Number.isFinite(step.seconds)) {
+                perName.set(step.name, (perName.get(step.name) ?? 0) + step.seconds);
+            }
+        }
+        for (const [name, total] of perName) {
+            seconds.set(name, [...(seconds.get(name) ?? []), total]);
         }
     }
     return new Map([...seconds].map(([name, list]) => [name, usualFor(list)]));
@@ -305,7 +329,10 @@ function stepGrowth(runs) {
         .map((name) => {
             const usualSeconds = now.get(name) ?? null;
             const earlierSeconds = before.get(name) ?? null;
-            const growth = usualSeconds !== null && earlierSeconds ? Math.round((usualSeconds / earlierSeconds) * 100) / 100 : null;
+            const growth =
+                usualSeconds !== null && earlierSeconds
+                    ? Math.round((usualSeconds / earlierSeconds) * 100) / 100
+                    : null;
             return { name, usualSeconds, earlierSeconds, growth };
         })
         .sort((a, b) => (b.growth ?? -Infinity) - (a.growth ?? -Infinity) || a.name.localeCompare(b.name));
@@ -342,13 +369,19 @@ async function getWorkflow(userId, { repo, workflowName, jobName, days }, nowSec
     const history = (await loadHistories(userId, [key])).get(jobKey(key));
     // Only the steps of the runs the comparison reads, not of the job's whole history
     const latest = await ownRuns(userId)
-        .whereIn("ci_run.id", history.slice(-2 * USUAL_WINDOW).map((h) => h.id))
+        .whereIn(
+            "ci_run.id",
+            history.slice(-2 * USUAL_WINDOW).map((h) => h.id)
+        )
         .select([...LIST_COLUMNS, "ci_run.steps"])
         .orderBy([
             { column: "ci_run.started_at", order: "asc" },
             { column: "ci_run.id", order: "asc" },
         ]);
-    const withSteps = (await toPublicRuns(userId, latest, nowSec)).map((run, i) => ({ ...run, steps: readSteps(latest[i].steps) }));
+    const withSteps = (await toPublicRuns(userId, latest, nowSec)).map((run, i) => ({
+        ...run,
+        steps: readSteps(latest[i].steps),
+    }));
     const row = runs.length > 0 ? jobRow(runs, history) : null;
 
     return {
@@ -365,6 +398,8 @@ async function getWorkflow(userId, { repo, workflowName, jobName, days }, nowSec
             slow: r.slow,
             cpuSeconds: r.cpuSeconds,
             memPeak: r.memPeak,
+            memTotal: r.memTotal,
+            heavy: r.heavy,
         })),
         steps: stepGrowth(withSteps),
         recent: await recentRuns(userId, where, nowSec),

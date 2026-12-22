@@ -117,7 +117,7 @@ describe("runner and CI socket events", () => {
         const repo = await socket.call("getCiRepo", { repo: "digibranders/web", days: 30 });
         assert.strictEqual(repo.ok, true);
         assert.strictEqual(repo.runs, 1);
-        assert.strictEqual(repo.days.length, 30);
+        assert.ok([30, 31].includes(repo.days.length), `${repo.days.length} day buckets`);
         assert.strictEqual(
             repo.days.reduce((sum, [, runs]) => sum + runs, 0),
             1
@@ -125,7 +125,7 @@ describe("runner and CI socket events", () => {
         const workflow = await socket.call("getCiWorkflow", { repo: "digibranders/web", workflowName: "CI", jobName: "test", days: 90 });
         assert.strictEqual(workflow.ok, true);
         assert.strictEqual(workflow.points.length, 1);
-                assert.strictEqual((await socket.call("getCiRepo", { repo: "nope/nope" })).msg, "Repo not found");
+        assert.strictEqual((await socket.call("getCiRepo", { repo: "nope/nope" })).msg, "Repo not found");
         assert.strictEqual((await socket.call("getCiWorkflow", { repo: "nope/nope", workflowName: "", jobName: "x" })).msg, "Workflow not found");
     });
 

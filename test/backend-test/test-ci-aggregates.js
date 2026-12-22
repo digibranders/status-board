@@ -327,7 +327,11 @@ describe("repo, workflow and capacity aggregates", () => {
             const plain = await getCapacity("alice", { days: 7 }, nowSec);
             assert.ok(plain.hours.some(([, busy]) => busy > 0));
             for (const offsetMinutes of ["330", 1000, -721, 12.5, null, NaN, undefined, 0]) {
-                assert.deepStrictEqual(await getCapacity("alice", { days: 7, offsetMinutes }, nowSec), plain, String(offsetMinutes));
+                assert.deepStrictEqual(
+                    await getCapacity("alice", { days: 7, offsetMinutes }, nowSec),
+                    plain,
+                    String(offsetMinutes)
+                );
             }
         });
 
@@ -348,7 +352,7 @@ describe("repo, workflow and capacity aggregates", () => {
         // Midnight UTC of the day that holds nowSec (08:30 UTC)
         const midnight = hourStart - 8 * HOUR;
 
-        test("days has one bucket per local day, oldest first, zero days included, failures counted apart", async () => {
+        test("days has one bucket per local day, oldest first, zero days included, failures counted apart, one extra for the partial first day", async () => {
             await addRun(midnight - 2 * DAY + HOUR, 10);
             await addRun(midnight + HOUR, 10, { conclusion: "failure" });
             await addRun(midnight + 2 * HOUR, 10, { conclusion: "timed_out" });
@@ -356,14 +360,23 @@ describe("repo, workflow and capacity aggregates", () => {
             const answer = await getRepo("alice", "digibranders/app", { days: 7 }, nowSec);
             assert.deepStrictEqual(
                 answer.days.map(([ts]) => ts),
-                [6, 5, 4, 3, 2, 1, 0].map((back) => midnight - back * DAY)
+                [7, 6, 5, 4, 3, 2, 1, 0].map((back) => midnight - back * DAY)
             );
             assert.deepStrictEqual(
                 answer.days.map(([, runs, failed]) => [runs, failed]),
-                [[0, 0], [0, 0], [0, 0], [0, 0], [1, 0], [0, 0], [3, 2]]
+                [
+                    [0, 0],
+                    [0, 0],
+                    [0, 0],
+                    [0, 0],
+                    [0, 0],
+                    [1, 0],
+                    [0, 0],
+                    [3, 2],
+                ]
             );
-            assert.strictEqual((await getRepo("alice", "digibranders/app", { days: 30 }, nowSec)).days.length, 30);
-            assert.strictEqual((await getRepo("alice", "digibranders/app", { days: 5 }, nowSec)).days.length, 7);
+            assert.strictEqual((await getRepo("alice", "digibranders/app", { days: 30 }, nowSec)).days.length, 31);
+            assert.strictEqual((await getRepo("alice", "digibranders/app", { days: 5 }, nowSec)).days.length, 8);
         });
 
         test("at offsetMinutes 330 a run that started at 19:00 UTC lands in the next local day", async () => {
@@ -393,9 +406,52 @@ describe("repo, workflow and capacity aggregates", () => {
                 assert.strictEqual(answer.share, row.share);
                 assert.strictEqual(answer.failedShare, row.failedShare);
                 assert.strictEqual(answer.usualSeconds, row.usualSeconds);
-                assert.deepStrictEqual(answer.jobs, jobs.filter((j) => j.repo === row.repo));
+                assert.deepStrictEqual(
+                    answer.jobs,
+                    jobs.filter((j) => j.repo === row.repo)
+                );
             }
             assert.strictEqual((await getRepo("alice", "digibranders/big", {}, nowSec)).usualSeconds, 60);
+        });
+
+        test("bucket runs and failures sum to runs and the failed count, the first hour of the window lands in the first bucket", async () => {
+            for (const days of [7, 30]) {
+                await R.knex("ci_run").del();
+                const from = nowSec - days * DAY;
+                await addRun(from, 10, { conclusion: "failure" });
+                await addRun(from + HOUR, 10);
+                await addRun(from + DAY, 10, { conclusion: "timed_out" });
+                await addRun(midnight - 1, 10);
+                await addRun(midnight + 5 * HOUR, 10);
+                await addRun(from - 1, 10);
+                for (const offsetMinutes of [0, 330, -480]) {
+                    const answer = await getRepo("alice", "digibranders/app", { days, offsetMinutes }, nowSec);
+                    assert.strictEqual(answer.runs, 5, `${days} ${offsetMinutes}`);
+                    assert.strictEqual(
+                        answer.days.reduce((sum, [, runs]) => sum + runs, 0),
+                        answer.runs
+                    );
+                    assert.strictEqual(
+                        answer.days.reduce((sum, [, , failed]) => sum + failed, 0),
+                        2
+                    );
+                    assert.strictEqual(answer.failedShare, 40);
+                    assert.deepStrictEqual(answer.days[0].slice(1), [2, 1]);
+                }
+            }
+        });
+
+        test("the length is days + 1 when the window starts mid-day and days when it starts on a local midnight", async () => {
+            await addRun(nowSec - DAY, 10);
+            for (const days of [7, 30]) {
+                assert.strictEqual(
+                    (await getRepo("alice", "digibranders/app", { days }, nowSec)).days.length,
+                    days + 1
+                );
+                const onMidnight = await getRepo("alice", "digibranders/app", { days }, midnight);
+                assert.strictEqual(onMidnight.days.length, days);
+                assert.strictEqual(onMidnight.days[0][0], midnight - days * DAY);
+            }
         });
 
         test("recent is the newest 10 runs of the repo in any state, newest first", async () => {
@@ -420,14 +476,16 @@ describe("repo, workflow and capacity aggregates", () => {
             assert.strictEqual(answer.failedShare, 0);
             assert.strictEqual(answer.usualSeconds, null);
             assert.deepStrictEqual(answer.jobs, []);
-            assert.strictEqual(answer.days.length, 7);
+            assert.strictEqual(answer.days.length, 8);
             assert.ok(answer.days.every(([, runs, failed]) => runs === 0 && failed === 0));
             assert.strictEqual(answer.recent.length, 1);
         });
 
         test("an unknown repo rejects, and bob cannot see alice's repo", async () => {
             await addRun(nowSec - DAY, 100);
-            await assert.rejects(() => getRepo("alice", "digibranders/nope", {}, nowSec), { message: "Repo not found" });
+            await assert.rejects(() => getRepo("alice", "digibranders/nope", {}, nowSec), {
+                message: "Repo not found",
+            });
             await assert.rejects(() => getRepo("bob", "digibranders/app", {}, nowSec), { message: "Repo not found" });
         });
     });
@@ -439,15 +497,24 @@ describe("repo, workflow and capacity aggregates", () => {
          * @param {...[string, number]} list Step name and length in seconds
          * @returns {string} steps column
          */
-        const steps = (...list) => JSON.stringify(list.map(([name, seconds]) => ({ name, startedAt: 1000, completedAt: 1000 + seconds })));
+        const steps = (...list) =>
+            JSON.stringify(list.map(([name, seconds]) => ({ name, startedAt: 1000, completedAt: 1000 + seconds })));
 
         test("a step at 40 s for 20 runs then 318 s for 20 runs has growth 7.95; steps sort by growth, nulls last, then name", async () => {
             for (let i = 0; i < 20; i++) {
-                await addRun(nowSec - 20 * DAY + i * 100, 60, { steps: steps(["Install", 40], ["Test", 50], ["Zeta", 5], ["Alpha", 5]) });
+                await addRun(nowSec - 20 * DAY + i * 100, 60, {
+                    steps: steps(["Install", 40], ["Test", 50], ["Zeta", 5], ["Alpha", 5]),
+                });
             }
             for (let i = 0; i < 20; i++) {
                 await addRun(nowSec - 5 * DAY + i * 100, 400, {
-                    steps: steps(["Install", 318], ["Test", 100], ["Zeta", 5], ["Alpha", 5], ...(i < 4 ? [["Fresh", 9]] : [])),
+                    steps: steps(
+                        ["Install", 318],
+                        ["Test", 100],
+                        ["Zeta", 5],
+                        ["Alpha", 5],
+                        ...(i < 4 ? [["Fresh", 9]] : [])
+                    ),
                 });
             }
             const answer = await getWorkflow("alice", job, nowSec);
@@ -462,15 +529,51 @@ describe("repo, workflow and capacity aggregates", () => {
 
         test("under 5 runs with a step on either side gives null for that side and null growth; an earlier 0 gives null growth", async () => {
             for (let i = 0; i < 20; i++) {
-                await addRun(nowSec - 20 * DAY + i * 100, 60, { steps: steps(["Old", 10], ["Zero", 0], ...(i < 4 ? [["Late", 8]] : [])) });
+                await addRun(nowSec - 20 * DAY + i * 100, 60, {
+                    steps: steps(["Old", 10], ["Zero", 0], ...(i < 4 ? [["Late", 8]] : [])),
+                });
             }
             for (let i = 0; i < 20; i++) {
-                await addRun(nowSec - 5 * DAY + i * 100, 60, { steps: steps(["Zero", 7], ["Late", 8], ...(i < 4 ? [["Old", 3]] : [])) });
+                await addRun(nowSec - 5 * DAY + i * 100, 60, {
+                    steps: steps(["Zero", 7], ["Late", 8], ...(i < 4 ? [["Old", 3]] : [])),
+                });
             }
             const byName = Object.fromEntries((await getWorkflow("alice", job, nowSec)).steps.map((s) => [s.name, s]));
             assert.deepStrictEqual(byName.Old, { name: "Old", usualSeconds: null, earlierSeconds: 10, growth: null });
             assert.deepStrictEqual(byName.Late, { name: "Late", usualSeconds: 8, earlierSeconds: null, growth: null });
             assert.deepStrictEqual(byName.Zero, { name: "Zero", usualSeconds: 7, earlierSeconds: 0, growth: null });
+        });
+
+        test("a step name repeated inside one run counts once per run, as the sum of its occurrences", async () => {
+            for (let i = 0; i < 20; i++) {
+                await addRun(nowSec - 20 * DAY + i * 100, 60, { steps: steps(["Build", 10]) });
+            }
+            for (let i = 0; i < 20; i++) {
+                await addRun(nowSec - 5 * DAY + i * 100, 60, {
+                    steps: steps(
+                        ["Build", 10],
+                        ...(i < 3
+                            ? [
+                                  ["Test", 4],
+                                  ["Test", 4],
+                                  ["Test", 4],
+                              ]
+                            : []),
+                        ...(i < 10
+                            ? [
+                                  ["Lint", 2],
+                                  ["Lint", 3],
+                              ]
+                            : [])
+                    ),
+                });
+            }
+            const byName = Object.fromEntries((await getWorkflow("alice", job, nowSec)).steps.map((s) => [s.name, s]));
+            // 3 runs with three occurrences each are still only 3 runs
+            assert.strictEqual(byName.Test.usualSeconds, null);
+            assert.strictEqual(byName.Test.growth, null);
+            // 10 runs with 2 s and 3 s count as 10 values of 5 s
+            assert.strictEqual(byName.Lint.usualSeconds, 5);
         });
 
         test("the usual comes from the history of any age, and the window only limits runs and points", async () => {
@@ -513,6 +616,16 @@ describe("repo, workflow and capacity aggregates", () => {
                 ]
             );
             assert.ok(points.every((p) => Number.isInteger(p.id)));
+            assert.deepStrictEqual(
+                points.map((p) => [p.memTotal, p.heavy]),
+                [
+                    [10e9, false],
+                    [null, false],
+                ]
+            );
+            await addRun(nowSec - HOUR, 20, { mem_peak: 9e9, mem_total: 10e9 });
+            const heavy = (await getWorkflow("alice", job, nowSec)).points.at(-1);
+            assert.deepStrictEqual([heavy.memTotal, heavy.heavy], [10e9, true]);
             assert.strictEqual(recent.length, 4);
             assert.strictEqual(recent[0].startedAt, nowSec - 600);
         });
@@ -523,7 +636,10 @@ describe("repo, workflow and capacity aggregates", () => {
             }
             await addRun(nowSec - 2 * DAY, 400);
             const { points } = await getWorkflow("alice", job, nowSec);
-            assert.deepStrictEqual(points.map((p) => p.slow), [false, false, false, false, false, true]);
+            assert.deepStrictEqual(
+                points.map((p) => p.slow),
+                [false, false, false, false, false, true]
+            );
         });
 
         test("slower is null for a steady job and set for a job whose last 4 runs slowed down", async () => {
@@ -555,7 +671,9 @@ describe("repo, workflow and capacity aggregates", () => {
 
         test("an unknown job rejects, and bob cannot see alice's job", async () => {
             await addRun(nowSec - DAY, 100);
-            await assert.rejects(() => getWorkflow("alice", { ...job, jobName: "nope" }, nowSec), { message: "Workflow not found" });
+            await assert.rejects(() => getWorkflow("alice", { ...job, jobName: "nope" }, nowSec), {
+                message: "Workflow not found",
+            });
             await assert.rejects(() => getWorkflow("bob", job, nowSec), { message: "Workflow not found" });
         });
 
