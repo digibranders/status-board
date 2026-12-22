@@ -221,13 +221,20 @@ function createServerIngest({ onChange = () => undefined } = {}) {
                     job: entry.job,
                 });
             }
+            // A sample without the job flag (for example when the agent's systemctl read timed out) must not
+            // clear a stored one, so rows that are not jobs leave the job column alone on conflict.
+            const upsertGroups = [
+                { rows: workloadRows.filter((row) => row.job), columns: ["last_seen", "retired", "job"] },
+                { rows: workloadRows.filter((row) => !row.job), columns: ["last_seen", "retired"] },
+            ];
             await R.knex.transaction(async (trx) => {
-                for (let i = 0; i < workloadRows.length; i += WORKLOAD_UPSERT_CHUNK) {
-                    const chunk = workloadRows.slice(i, i + WORKLOAD_UPSERT_CHUNK);
-                    await trx("server_workload")
-                        .insert(chunk)
-                        .onConflict(["server_id", "kind", "name"])
-                        .merge(["last_seen", "retired", "job"]);
+                for (const { rows, columns } of upsertGroups) {
+                    for (let i = 0; i < rows.length; i += WORKLOAD_UPSERT_CHUNK) {
+                        await trx("server_workload")
+                            .insert(rows.slice(i, i + WORKLOAD_UPSERT_CHUNK))
+                            .onConflict(["server_id", "kind", "name"])
+                            .merge(columns);
+                    }
                 }
             });
         }

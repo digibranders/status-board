@@ -468,6 +468,22 @@ describe("agent ingest pipeline and router", () => {
         assert.doesNotMatch(afterCrash.detail, /cron-backup/);
     });
 
+    test("a later report without the job flag does not clear a stored job flag", async () => {
+        const created = await servers.createServer("alice", { name: "vps-job-sticky" });
+        const ts = Math.floor(Date.now() / 1000) - 120;
+        const where = { server_id: created.server.id, name: "cron-backup.service" };
+        const asJob = { kind: "systemd", name: "cron-backup.service", state: "running", job: true, cpu_millicores: 5, mem_bytes: 50 };
+        const noFlag = { kind: "systemd", name: "cron-backup.service", state: "running", cpu_millicores: 5, mem_bytes: 50 };
+
+        assert.strictEqual((await postIngest(makePayload(ts, [asJob]), { authToken: created.token })).status, 202);
+        // The agent's systemctl read failed or timed out for this sample, so no job flag arrives
+        assert.strictEqual((await postIngest(makePayload(ts + 30, [noFlag]), { authToken: created.token })).status, 202);
+
+        const stored = await R.knex("server_workload").where(where).first();
+        assert.ok(stored.job, "the job flag survives a sample that lacks it");
+        assert.ok(stored.last_seen, "last_seen is still refreshed");
+    });
+
     test("61st failed token attempt from the same IP in a minute returns 429 with Retry-After", async () => {
         let clockMs = 1700000000000;
         const app = express();
