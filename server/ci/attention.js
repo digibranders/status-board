@@ -71,14 +71,17 @@ function grownStep(recent, earlier) {
 
 /**
  * Jobs whose last runs take clearly longer than they used to.
+ * Sees only runs started in the last LOAD_SEC, whoever calls it: the Overview and the workflow page share this one selection.
  * @param {object[]} runs Runs of any age
- * @param {number} weekStart Start of the week that counts
+ * @param {number} nowSec Current unix time
  * @returns {object[]} Items
  */
-function slowerItems(runs, weekStart) {
+function slowerItems(runs, nowSec) {
     const items = [];
+    const weekStart = nowSec - WEEK_SEC;
     for (const group of groupBy(runs, jobOf).values()) {
         const ok = group
+            .filter((r) => r.startedAt !== null && r.startedAt >= nowSec - LOAD_SEC)
             .filter((r) => r.status === "completed" && r.conclusion === "success" && r.startedAt !== null && r.durationSeconds !== null)
             .sort((a, b) => a.startedAt - b.startedAt || a.id - b.id);
         const recent = ok.slice(-RECENT);
@@ -107,7 +110,7 @@ function slowerItems(runs, weekStart) {
  * @returns {?{value: number, detail: object}} The ratio and its detail, null when the rule does not fire
  */
 function slowerOf(runs, nowSec) {
-    const [item] = slowerItems(runs, nowSec - WEEK_SEC);
+    const [item] = slowerItems(runs, nowSec);
     return item ? { value: item.value, detail: item.detail } : null;
 }
 
@@ -188,7 +191,7 @@ function attentionItems(runs, nowSec, offsetMinutes = 0) {
     const weekStart = nowSec - WEEK_SEC;
     const week = runs.filter((r) => (r.startedAt ?? r.queuedAt) !== null && (r.startedAt ?? r.queuedAt) >= weekStart);
     const text = (value) => value ?? "";
-    return [...slowerItems(runs, weekStart), ...failsItems(week), ...memoryItems(week), ...queueItems(week, offsetMinutes * 60)]
+    return [...slowerItems(runs, nowSec), ...failsItems(week), ...memoryItems(week), ...queueItems(week, offsetMinutes * 60)]
         .sort(
             (a, b) =>
                 KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) ||

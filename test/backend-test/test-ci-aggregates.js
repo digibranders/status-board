@@ -6,6 +6,7 @@ require("../../server/better-auth");
 const TestDB = require("../mock-testdb");
 const servers = require("../../server/servers/servers");
 const { getRepo, getRepos, getWorkflow, getWorkflows, getCapacity } = require("../../server/ci/aggregates");
+const { getAttention } = require("../../server/ci/attention");
 const { USUAL_WINDOW } = require("../../server/ci/constants");
 
 const testDb = new TestDB("./data/test-ci-aggregates");
@@ -659,6 +660,41 @@ describe("repo, workflow and capacity aggregates", () => {
             assert.strictEqual(slower.detail.usualSeconds, 235);
             assert.strictEqual(slower.detail.recentSeconds, 542);
             assert.strictEqual(slower.detail.step, "Install");
+        });
+
+        describe("the slower badge is the Needs attention rule for the job", () => {
+            const cases = [
+                ["20 successes 40 to 60 days ago, then 4 slow ones this week", [[-60, 20, 235], [-1, 4, 542]], false],
+                ["4 slow runs about 10 days ago and nothing since", [[-20, 20, 235], [-10, 4, 542]], false],
+                ["20 fast runs then 4 slow ones, all inside the last week", [[-5, 20, 235], [-1, 4, 542]], true],
+                ["a steady job", [[-5, 24, 235]], false],
+            ];
+            for (const [name, groups, flags] of cases) {
+                test(name, async () => {
+                    for (const [daysAgo, count, seconds] of groups) {
+                        for (let i = 0; i < count; i++) {
+                            await addRun(nowSec + daysAgo * DAY + i * 100, seconds);
+                        }
+                    }
+                    const { slower } = await getWorkflow("alice", job, nowSec);
+                    const item = (await getAttention("alice", nowSec)).find((i) => i.kind === "slower" && i.jobName === job.jobName);
+                    assert.strictEqual(slower !== null, flags);
+                    assert.strictEqual(item !== undefined, flags);
+                    assert.deepStrictEqual(slower, item ? { value: item.value, detail: item.detail } : null);
+                });
+            }
+        });
+
+        test("with 30 successes at 235 s and then 12 at 540 s, the baseline of the sentence is 235 while usualSeconds is 540", async () => {
+            for (let i = 0; i < 30; i++) {
+                await addRun(nowSec - 20 * DAY + i * 100, 235);
+            }
+            for (let i = 0; i < 12; i++) {
+                await addRun(nowSec - DAY + i * 100, 540);
+            }
+            const answer = await getWorkflow("alice", job, nowSec);
+            assert.strictEqual(answer.slower.detail.usualSeconds, 235);
+            assert.strictEqual(answer.usualSeconds, 540);
         });
 
         test("an empty workflowName works, and the job triple keeps jobs apart", async () => {
