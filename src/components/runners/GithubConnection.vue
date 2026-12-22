@@ -17,8 +17,8 @@
             </AppButton>
         </div>
 
-        <form v-else-if="!saved" class="ui-ghc__form" novalidate @submit.prevent="save">
-            <p class="ui-ghc__note">{{ $t("githubSetupIntro") }}</p>
+        <form v-else-if="!saved || editing" class="ui-ghc__form" novalidate @submit.prevent="save">
+            <p v-if="!saved" class="ui-ghc__note">{{ $t("githubSetupIntro") }}</p>
             <AppInput
                 v-model="nameInput"
                 :label="$t('Runner name')"
@@ -40,7 +40,10 @@
             </p>
             <div class="ui-ghc__actions">
                 <AppButton variant="primary" type="submit" :loading="saving">
-                    {{ $t("Save runner") }}
+                    {{ saved ? $t("Save") : $t("Save runner") }}
+                </AppButton>
+                <AppButton v-if="saved" variant="secondary" :disabled="saving" @click="cancelEdit">
+                    {{ $t("Cancel") }}
                 </AppButton>
             </div>
         </form>
@@ -55,10 +58,22 @@
                 <span>{{ verified ? $t("Connected") : $t("Waiting for GitHub") }}</span>
             </div>
 
-            <p class="ui-ghc__meta">
-                <span class="ui-ghc__mono">{{ nameInput }}</span>
-                <span v-if="labelsInput" class="ui-ghc__mono">{{ labelsInput }}</span>
-            </p>
+            <div class="ui-ghc__saved">
+                <dl class="ui-ghc__meta">
+                    <div>
+                        <dt>{{ $t("Runner name") }}</dt>
+                        <dd class="ui-ghc__mono">{{ savedName }}</dd>
+                    </div>
+                    <div>
+                        <dt>{{ $t("Labels") }}</dt>
+                        <dd class="ui-ghc__mono">{{ savedLabels || "-" }}</dd>
+                    </div>
+                </dl>
+                <AppButton size="sm" variant="secondary" @click="startEdit">
+                    <template #icon><font-awesome-icon icon="edit" /></template>
+                    {{ $t("Edit") }}
+                </AppButton>
+            </div>
 
             <CodeBlock :code="url" :title="$t('Payload URL')" />
             <CodeBlock v-if="secret" :code="secret" :title="$t('Secret')" />
@@ -117,6 +132,9 @@ export default {
             loading: true,
             loadError: "",
             saved: false,
+            editing: false,
+            savedName: "",
+            savedLabels: "",
             saving: false,
             rotating: false,
             formError: "",
@@ -184,6 +202,7 @@ export default {
             this.stopPolling();
             this.reqId++;
             this.saved = false;
+            this.editing = false;
             this.secret = null;
             this.verified = false;
             this.nameInput = "";
@@ -203,6 +222,28 @@ export default {
             this.saved = Boolean(res.webhookSecret) || res.runnerName !== "";
             this.nameInput = res.runnerName || res.detectedName || "";
             this.labelsInput = (res.labels || []).join(", ");
+            this.savedName = res.runnerName || "";
+            this.savedLabels = this.labelsInput;
+        },
+
+        /**
+         * Reopen the form with the saved name and labels.
+         * @returns {void}
+         */
+        startEdit() {
+            this.nameInput = this.savedName;
+            this.labelsInput = this.savedLabels;
+            this.formError = "";
+            this.editing = true;
+        },
+
+        /**
+         * Leave the form and show the saved values again.
+         * @returns {void}
+         */
+        cancelEdit() {
+            this.editing = false;
+            this.formError = "";
         },
 
         /**
@@ -236,18 +277,17 @@ export default {
         },
 
         /**
-         * Ask again whether GitHub has connected, keeping what is on screen.
-         * @returns {Promise<void>} Resolves when the request settles
+         * Ask again whether GitHub has connected. A failed or refused answer keeps what is on screen.
+         * @returns {void}
          */
         refresh() {
             const reqId = this.reqId;
-            return this.callServers("getRunnerSetup", this.serverId)
-                .then((res) => {
-                    if (reqId === this.reqId) {
-                        this.verified = Boolean(res.verified);
-                    }
-                })
-                .catch(() => {});
+            // Not callServers: it toasts every refusal, and a background check must stay silent
+            this.$root.getSocket().emit("getRunnerSetup", this.serverId, (res) => {
+                if (res?.ok && reqId === this.reqId) {
+                    this.verified = Boolean(res.verified);
+                }
+            });
         },
 
         /**
@@ -280,9 +320,15 @@ export default {
                         .map((label) => label.trim())
                         .filter(Boolean)
                         .join(", ");
-                    this.secret = res.webhookSecret;
-                    this.verified = false;
+                    this.savedName = runnerName;
+                    this.savedLabels = this.labelsInput;
+                    if (!this.saved) {
+                        // First save: nothing has reached GitHub yet. A later save keeps the secret and the status.
+                        this.secret = res.webhookSecret;
+                        this.verified = false;
+                    }
                     this.saved = true;
+                    this.editing = false;
                 })
                 .catch((err) => {
                     this.formError = err.message;
@@ -390,12 +436,29 @@ export default {
     color: var(--color-up);
 }
 
+.ui-ghc__saved {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
 .ui-ghc__meta {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-3);
+    gap: var(--space-2) var(--space-5);
     margin: 0;
-    color: var(--text-secondary);
+}
+
+.ui-ghc__meta dt {
+    font-size: var(--text-size-caption);
+    color: var(--text-tertiary);
+}
+
+.ui-ghc__meta dd {
+    margin: 0;
+    color: var(--text-primary);
 }
 
 .ui-ghc__mono {
