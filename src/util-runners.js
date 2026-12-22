@@ -104,3 +104,36 @@ export function lanePosition(start, end, from, to) {
     const width = Math.max(0.4, right - left);
     return { left: Math.min(left, 100 - width), width };
 }
+
+/**
+ * How far a running job is through its usual duration.
+ * @param {number} elapsedSeconds Time the job has run
+ * @param {?number} usualSeconds Usual duration of the job
+ * @returns {?number} 0 to 100 rounded, or null without a usual time
+ */
+export function progressPercent(elapsedSeconds, usualSeconds) {
+    if (!Number.isFinite(elapsedSeconds) || !(usualSeconds > 0)) {
+        return null;
+    }
+    return Math.min(100, Math.max(0, Math.round((elapsedSeconds / usualSeconds) * 100)));
+}
+
+/**
+ * A job duration: "58s", "3m 21s" or "1h 04m".
+ * @param {?number} seconds Duration in seconds
+ * @returns {string} Text, or "-" when the value is not a finite, non-negative number
+ */
+export function runDuration(seconds) {
+    if (!Number.isFinite(seconds) || seconds < 0) {
+        return "-";
+    }
+    const total = Math.floor(seconds);
+    const pad = (n) => String(n).padStart(2, "0");
+    if (total < 60) {
+        return `${total}s`;
+    }
+    if (total < 3600) {
+        return `${Math.floor(total / 60)}m ${pad(total % 60)}s`;
+    }
+    return `${Math.floor(total / 3600)}h ${pad(Math.floor((total % 3600) / 60))}m`;
+}

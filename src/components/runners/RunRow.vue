@@ -14,8 +14,8 @@
 </template>
 
 <script>
-import { runState } from "../../util-runners";
-import { formatBytes, formatDuration } from "../../util-servers";
+import { runDuration, runState } from "../../util-runners";
+import { formatBytes } from "../../util-servers";
 
 export default {
     name: "RunRow",
@@ -39,7 +39,7 @@ export default {
          * @returns {string} Formatted duration
          */
         duration() {
-            return Number.isFinite(this.run.durationSeconds) ? formatDuration(this.run.durationSeconds) : "-";
+            return runDuration(this.run.durationSeconds);
         },
 
         /**

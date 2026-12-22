@@ -2819,5 +2819,20 @@
     "vitalsDaily": "Per day (UTC)",
     "vitalsSetup": "Script for your site",
     "vitalsSetupHelp": "Put this in the head of every page. It sets no cookies and sends only the path and three numbers. Values show what three in four visits stayed under.",
-    "teamNoBrands": "There are no brands yet. Create one on the Projects page to limit someone to it."
+    "teamNoBrands": "There are no brands yet. Create one on the Projects page to limit someone to it.",
+    "Running now": "Running now",
+    "Idle": "Idle",
+    "Elapsed against usual time": "Elapsed against usual time",
+    "Last job finished {time}": "Last job finished {time}",
+    "Up next ({n} waiting)": "Up next ({n} waiting)",
+    "Nothing is waiting": "Nothing is waiting",
+    "waited {time}": "waited {time}",
+    "starts in about {time}": "starts in about {time}",
+    "+{n} more": "+{n} more",
+    "CPU {n} of {cores} cores, memory {size}": "CPU {n} of {cores} cores, memory {size}",
+    "CPU {n} cores, memory {size}": "CPU {n} cores, memory {size}",
+    "No runs in this range": "No runs in this range",
+    "Hover or focus a run to see its details.": "Hover or focus a run to see its details.",
+    "runTimelineLine": "{time}, {repo}, {job}, waited {waited}, ran {ran}, {state}",
+    "Failed to load the overview": "Failed to load the overview"
 }

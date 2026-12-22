@@ -55,7 +55,7 @@ function foldLanes(runs, max = 6) {
 async function getOverview(userId, options, nowSec) {
     const range = OVERVIEW_RANGES.includes(options?.range) ? options.range : DEFAULT_RANGE;
     const window = { from: nowSec - RANGES[range], to: nowSec };
-    const empty = { running: null, queue: [], idleSince: null, range: window, series: [], lanes: [], load1: null };
+    const empty = { running: null, queue: [], idleSince: null, range: window, series: [], lanes: [], load1: null, cpuCount: null };
 
     // shortcut: one machine on the overview, add a machine picker when a second runner exists.
     const machine = await R.knex("server")
@@ -134,6 +134,7 @@ async function getOverview(userId, options, nowSec) {
         series: points.map((p) => ({ ts: p.ts, cpu: p.cpu, mem: p.mem, memTotal: p.memTotal })),
         lanes: foldLanes(publicRuns),
         load1: newest?.load1 ?? null,
+        cpuCount,
     };
 }
 

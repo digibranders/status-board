@@ -1,16 +1,30 @@
 <template>
     <div class="ui-lane">
         <span class="ui-lane__label" :style="{ width: `${inset.left}px` }">{{ label }}</span>
-        <div class="ui-lane__track" :style="{ marginRight: `${inset.right}px` }">
+        <div
+            class="ui-lane__track"
+            :class="{ 'ui-lane__track--waits': hasThin }"
+            :style="{ marginRight: `${inset.right}px` }"
+        >
             <template v-for="(item, index) in placed" :key="index">
+                <span
+                    v-if="item.thin"
+                    class="ui-lane__bar ui-lane__bar--thin"
+                    :style="item.style"
+                    aria-hidden="true"
+                />
                 <router-link
-                    v-if="item.to"
+                    v-else-if="item.to"
                     :to="item.to"
                     class="ui-lane__bar"
                     :class="`ui-lane__bar--${item.tone}`"
                     :style="item.style"
                     :title="item.title"
                     :aria-label="item.title"
+                    @mouseenter="$emit('hover', item.id ?? null)"
+                    @mouseleave="$emit('hover', null)"
+                    @focus="$emit('hover', item.id ?? null)"
+                    @blur="$emit('hover', null)"
                 >
                     <span class="ui-lane__text">{{ item.text }}</span>
                 </router-link>
@@ -23,6 +37,10 @@
                     :aria-label="item.title"
                     role="img"
                     tabindex="0"
+                    @mouseenter="$emit('hover', item.id ?? null)"
+                    @mouseleave="$emit('hover', null)"
+                    @focus="$emit('hover', item.id ?? null)"
+                    @blur="$emit('hover', null)"
                 >
                     <span class="ui-lane__text">{{ item.text }}</span>
                 </span>
@@ -44,7 +62,10 @@ export default {
             type: String,
             required: true,
         },
-        /** { start, end, tone (neutral | pending | down | up | accent), title, to?, text? } in unix seconds */
+        /**
+         * { start, end, tone (neutral | pending | down | up | accent), title, to?, text?, id?, thin? } in unix seconds.
+         * A thin item is a decorative line under the lane, not a stop for the keyboard.
+         */
         items: {
             type: Array,
             default: () => [],
@@ -63,7 +84,15 @@ export default {
             default: () => ({ left: 0, right: 0 }),
         },
     },
+    emits: [ "hover" ],
     computed: {
+        /**
+         * @returns {boolean} True when a thin line needs room under the bars
+         */
+        hasThin() {
+            return this.items.some((item) => item.thin);
+        },
+
         /**
          * Items that fall inside the lane, with their position.
          * @returns {object[]} Items with a style and the text that fits
@@ -109,6 +138,14 @@ export default {
     min-width: 0;
 }
 
+.ui-lane__track--waits {
+    height: 2.125rem;
+}
+
+.ui-lane__track--waits .ui-lane__bar:not(.ui-lane__bar--thin) {
+    bottom: 0.375rem;
+}
+
 .ui-lane__bar {
     position: absolute;
     top: 0;
@@ -124,6 +161,15 @@ export default {
     color: var(--text-primary);
     text-decoration: none;
     overflow: hidden;
+}
+
+.ui-lane__bar--thin {
+    top: auto;
+    height: 0.25rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-pending);
 }
 
 .ui-lane__bar--pending {

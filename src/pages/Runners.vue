@@ -43,6 +43,7 @@
                         :key="machine.id"
                         :to="`/runners/machines/${machine.id}`"
                         class="ui-runners__machine"
+                        :class="{ 'ui-runners__machine--load': showLoad }"
                     >
                         <StatusPill :status="machine.status || 'unknown'" />
                         <span class="ui-runners__machine-name">{{ machine.name }}</span>
@@ -70,8 +71,32 @@
                                 />
                             </span>
                         </div>
+                        <div v-if="showLoad" class="ui-runners__meter">
+                            <span class="ui-runners__meter-top">
+                                <span class="ui-runners__meter-label">{{ $t("Load") }}</span>
+                                <span class="ui-runners__meter-value">{{ overview.load1.toFixed(2) }}</span>
+                            </span>
+                        </div>
                     </router-link>
                 </section>
+
+                <template v-if="overview">
+                    <RunningNow :overview="overview" />
+                    <RunTimeline :overview="overview" :range="range" @update:range="changeRange" />
+                </template>
+                <div v-else-if="overviewError" class="ui-runners__error" role="alert">
+                    <span class="ui-runners__error-text">
+                        <font-awesome-icon icon="exclamation-circle" aria-hidden="true" />
+                        {{ overviewError }}
+                    </span>
+                    <AppButton size="sm" variant="secondary" @click="loadOverview()">
+                        {{ $t("Try again") }}
+                    </AppButton>
+                </div>
+                <template v-else>
+                    <Skeleton height="7rem" />
+                    <Skeleton height="16rem" />
+                </template>
 
                 <section class="ui-runners__section" :aria-labelledby="recentId">
                     <div class="ui-runners__section-head">
@@ -91,16 +116,19 @@
 
 <script>
 import RunRow from "../components/runners/RunRow.vue";
+import RunningNow from "../components/runners/RunningNow.vue";
 import RunnersNav from "../components/runners/RunnersNav.vue";
+import RunTimeline from "../components/runners/RunTimeline.vue";
 import StatusPill from "../components/servers/StatusPill.vue";
 import servers from "../mixins/servers";
 import { formatPercent, serverTone } from "../util-servers";
 
 const RELOAD_DEBOUNCE_MS = 500;
+const OVERVIEW_REFRESH_MS = 30000;
 
 export default {
     name: "Runners",
-    components: { RunRow, RunnersNav, StatusPill },
+    components: { RunRow, RunningNow, RunnersNav, RunTimeline, StatusPill },
     mixins: [ servers ],
     data() {
         return {
@@ -110,6 +138,11 @@ export default {
             machines: [],
             summary: null,
             reloadTimer: null,
+            overview: null,
+            overviewError: "",
+            overviewReq: 0,
+            overviewTimer: null,
+            range: "6h",
             recentId: "runners-recent-heading",
         };
     },
@@ -121,15 +154,35 @@ export default {
         recent() {
             return this.summary?.recent ?? [];
         },
+
+        /**
+         * The load figure belongs to the one machine the overview reads, so it shows with a single machine.
+         * @returns {boolean} True when the strip has a load figure to show
+         */
+        showLoad() {
+            return this.machines.length === 1 && Number.isFinite(this.overview?.load1);
+        },
     },
     mounted() {
         this.$root.emitter.on("ciRunsChanged", this.scheduleLoad);
         this.$root.emitter.on("serversChanged", this.scheduleLoad);
+        document.addEventListener("visibilitychange", this.onVisibility);
+        this.overviewTimer = setInterval(() => {
+            if (!document.hidden) {
+                this.loadOverview();
+            }
+        }, OVERVIEW_REFRESH_MS);
         this.load();
+        this.loadOverview();
     },
     beforeUnmount() {
         this.$root.emitter.off("ciRunsChanged", this.scheduleLoad);
         this.$root.emitter.off("serversChanged", this.scheduleLoad);
+        document.removeEventListener("visibilitychange", this.onVisibility);
+        clearInterval(this.overviewTimer);
+        this.overviewTimer = null;
+        // A reply that arrives after this is dropped
+        this.overviewReq++;
         if (this.reloadTimer) {
             clearTimeout(this.reloadTimer);
             this.reloadTimer = null;
@@ -179,7 +232,48 @@ export default {
             this.reloadTimer = setTimeout(() => {
                 this.reloadTimer = null;
                 this.load({ silent: true });
+                this.loadOverview();
             }, RELOAD_DEBOUNCE_MS);
+        },
+
+        /**
+         * Fetch the running job, the queue and the timeline. Failures stay silent once something is on screen.
+         * @returns {void}
+         */
+        loadOverview() {
+            const reqId = ++this.overviewReq;
+            // Not callServers: it toasts every refusal, and a background reload must stay silent
+            this.$root.getSocket().emit("getCiOverview", { range: this.range }, (res) => {
+                if (reqId !== this.overviewReq) {
+                    return;
+                }
+                if (res?.ok) {
+                    this.overview = res;
+                    this.overviewError = "";
+                } else if (!this.overview) {
+                    this.overviewError = res?.msg || this.$t("Failed to load the overview");
+                }
+            });
+        },
+
+        /**
+         * Show another time range and fetch it, keeping the old picture until the reply.
+         * @param {string} range 1h, 6h or 24h
+         * @returns {void}
+         */
+        changeRange(range) {
+            this.range = range;
+            this.loadOverview();
+        },
+
+        /**
+         * Catch up when the tab comes back after the timer paused.
+         * @returns {void}
+         */
+        onVisibility() {
+            if (!document.hidden) {
+                this.loadOverview();
+            }
         },
 
         /**
@@ -363,8 +457,13 @@ export default {
     color: var(--text-secondary);
 }
 
+.ui-runners__machine--load {
+    grid-template-columns: auto minmax(0, 1fr) repeat(3, minmax(5.5rem, 8rem)) minmax(3rem, 4rem);
+}
+
 @media (max-width: 720px) {
-    .ui-runners__machine {
+    .ui-runners__machine,
+    .ui-runners__machine--load {
         grid-template-columns: auto minmax(0, 1fr);
     }
 

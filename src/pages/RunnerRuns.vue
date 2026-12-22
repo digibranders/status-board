@@ -178,8 +178,8 @@
 
 <script>
 import RunnersNav from "../components/runners/RunnersNav.vue";
-import { memShare, runState, slowRatio } from "../util-runners";
-import { formatBytes, formatDuration } from "../util-servers";
+import { memShare, runDuration, runState, slowRatio } from "../util-runners";
+import { formatBytes } from "../util-servers";
 import servers from "../mixins/servers";
 
 const RELOAD_DEBOUNCE_MS = 500;
@@ -535,7 +535,7 @@ export default {
          * @returns {string} Compact duration, or a dash when unknown
          */
         seconds(value) {
-            return Number.isFinite(value) ? formatDuration(value) : "-";
+            return runDuration(value);
         },
 
         /**

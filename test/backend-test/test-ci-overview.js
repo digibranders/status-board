@@ -127,6 +127,7 @@ describe("getOverview", () => {
         assert.strictEqual(o.running.cpuCount, 8);
         assert.strictEqual(o.idleSince, null);
         assert.strictEqual(o.load1, 2.5);
+        assert.strictEqual(o.cpuCount, 8);
         assert.deepStrictEqual(o.range, { from: nowSec - 3600, to: nowSec });
         assert.deepStrictEqual(o.series.map((p) => p.cpu), [1000, 3500]);
         assert.strictEqual(o.queue.length, 1);
@@ -159,6 +160,7 @@ describe("getOverview", () => {
             series: [],
             lanes: [],
             load1: null,
+            cpuCount: null,
         });
     });
 
