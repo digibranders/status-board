@@ -23,6 +23,7 @@ const ErrorProjectSetup = () => import("./pages/ErrorProjectSetup.vue");
 const ErrorProjectSettings = () => import("./pages/ErrorProjectSettings.vue");
 const Servers = () => import("./pages/Servers.vue");
 const Runners = () => import("./pages/Runners.vue");
+const RunnerMachines = () => import("./pages/RunnerMachines.vue");
 const RunnerRuns = () => import("./pages/RunnerRuns.vue");
 const RunnerRun = () => import("./pages/RunnerRun.vue");
 const ServerNew = () => import("./pages/ServerNew.vue");
@@ -194,6 +195,20 @@ const routes = [
                     {
                         path: "/runners/runs/:runId(\\d+)",
                         component: RunnerRun,
+                    },
+                    {
+                        path: "/runners/machines",
+                        component: RunnerMachines,
+                    },
+                    {
+                        path: "/runners/machines/:id(\\d+)",
+                        component: ServerDetail,
+                        props: { runner: true },
+                    },
+                    {
+                        path: "/runners/new",
+                        component: ServerNew,
+                        props: { runner: true },
                     },
                     {
                         path: "/settings",

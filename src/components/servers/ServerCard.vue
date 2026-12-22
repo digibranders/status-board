@@ -168,6 +168,11 @@ export default {
             type: Object,
             required: true,
         },
+        /** Address of the detail page, for pages that show the card outside /servers */
+        to: {
+            type: String,
+            default: "",
+        },
     },
     computed: {
         /**
@@ -175,7 +180,7 @@ export default {
          * @returns {string} Server detail URL
          */
         serverUrl() {
-            return `/servers/${this.server.id}`;
+            return this.to || `/servers/${this.server.id}`;
         },
 
         /**

@@ -28,8 +28,8 @@
                     <AppButton v-if="!pageNotFound" variant="secondary" @click="loadAll()">
                         {{ $t("Try again") }}
                     </AppButton>
-                    <AppButton variant="primary" to="/servers">
-                        {{ $t("Back to servers") }}
+                    <AppButton variant="primary" :to="listPath">
+                        {{ runner ? $t("Back to machines") : $t("Back to servers") }}
                     </AppButton>
                 </EmptyState>
             </section>
@@ -37,7 +37,12 @@
             <template v-else-if="server">
                 <PageHeader :title="server.name">
                     <template #breadcrumb>
-                        <router-link to="/servers">{{ $t("Servers") }}</router-link>
+                        <template v-if="runner">
+                            <router-link to="/runners">{{ $t("Runners") }}</router-link>
+                            <span aria-hidden="true">/</span>
+                            <router-link to="/runners/machines">{{ $t("Machines") }}</router-link>
+                        </template>
+                        <router-link v-else to="/servers">{{ $t("Servers") }}</router-link>
                         <span aria-hidden="true">/</span>
                         <span>{{ server.name }}</span>
                     </template>
@@ -90,6 +95,10 @@
                     @update:model-value="setTab"
                 >
                     <TabsContent value="overview" class="ui-sdetail__panel">
+                        <GithubConnection
+                            v-if="runner && $root.canOpen('/runners/new')"
+                            :server-id="serverId"
+                        />
                         <section class="ui-sdetail__section">
                             <h2 class="ui-sdetail__section-title">{{ $t("Who is using this server") }}</h2>
                             <div class="ui-sdetail__chart-grid">
@@ -462,6 +471,9 @@
                     <template #title>{{ $t("Delete server") }}</template>
                     <template #description>
                         {{ $t("serverDeleteConfirmText", { name: server.name }) }}
+                        <template v-if="server.ciRunCount > 0">
+                            {{ $t("deleteRunsNote", { count: server.ciRunCount }) }}
+                        </template>
                     </template>
 
                     <AppInput
@@ -502,6 +514,7 @@
 
 <script>
 import { TabsContent } from "reka-ui";
+import GithubConnection from "../components/runners/GithubConnection.vue";
 import ProjectCard from "../components/servers/ProjectCard.vue";
 import RangePicker from "../components/servers/RangePicker.vue";
 import RulesEditor from "../components/servers/RulesEditor.vue";
@@ -548,6 +561,7 @@ export default {
     name: "ServerDetail",
     components: {
         TabsContent,
+        GithubConnection,
         MarkerList,
         ProjectCard,
         RangePicker,
@@ -560,6 +574,13 @@ export default {
         UsageChart,
     },
     mixins: [ servers ],
+    props: {
+        /** True under /runners/machines/:id, where the page is a runner machine */
+        runner: {
+            type: Boolean,
+            default: false,
+        },
+    },
     data() {
         return {
             markers: [],
@@ -631,6 +652,14 @@ export default {
          */
         serverId() {
             return Number(this.$route.params.id);
+        },
+
+        /**
+         * Where the list of machines or servers lives.
+         * @returns {string} List route
+         */
+        listPath() {
+            return this.runner ? "/runners/machines" : "/servers";
         },
 
         /**
@@ -1052,6 +1081,14 @@ export default {
                         this.pageError = this.$t("serverNotFoundText");
                         return false;
                     }
+                    // A runner machine lives under /runners and a plain server under /servers
+                    const isRunner = res.server.runnerName != null;
+                    if (isRunner !== this.runner) {
+                        this.$router.replace({
+                            path: `${isRunner ? "/runners/machines" : "/servers"}/${this.serverId}`,
+                            query: this.$route.query,
+                        });
+                    }
                     const previousName = this.server?.name;
                     this.server = res.server;
                     if (!silent || this.renameInput === previousName || !this.renameInput) {
@@ -1389,7 +1426,7 @@ export default {
         },
 
         /**
-         * Delete the server after exact name confirmation and redirect to /servers.
+         * Delete the server after exact name confirmation and return to the list it came from.
          * @returns {void}
          */
         confirmDeleteServer() {
@@ -1401,7 +1438,7 @@ export default {
                 .then(() => {
                     this.deleteDialogOpen = false;
                     this.$root.toastSuccess(this.$t("Deleted."));
-                    this.$router.push("/servers");
+                    this.$router.push(this.listPath);
                 })
                 .catch(() => {})
                 .finally(() => {
