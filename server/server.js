@@ -218,6 +218,7 @@ const { projectBrandsSocketHandler } = require("./socket-handlers/project-brands
 const { createServerIngest } = require("./servers/ingest");
 const { createServerAgentRouter } = require("./routers/server-agent-router");
 const { createGithubWebhookRouter } = require("./routers/github-webhook-router");
+const { finalizeRuns } = require("./ci/totals");
 const { createMcpOAuthRouter } = require("./mcp/oauth");
 const { createMcpRouter } = require("./routers/mcp-router");
 const { createV1ApiRouter } = require("./routers/v1-api-router");
@@ -234,7 +235,16 @@ app.use(
 );
 
 const serverIngest = createServerIngest({
-    onChange: (userId, serverId) => io.to(userId).emit("serversChanged", serverId),
+    onChange: (userId, serverId) => {
+        io.to(userId).emit("serversChanged", serverId);
+        finalizeRuns(serverId)
+            .then((count) => {
+                if (count > 0) {
+                    io.to(userId).emit("ciRunsChanged", serverId);
+                }
+            })
+            .catch((e) => log.error("ci", e));
+    },
 });
 app.use(createServerAgentRouter({ ingest: serverIngest }));
 app.use(
