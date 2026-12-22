@@ -64,7 +64,7 @@ function ciSocketHandler(socket) {
 
     handle("getCiSummary", () => queries.getSummary(socket.userID));
     handle("getCiRuns", (options) => queries.listRuns(socket.userID, options));
-    handle("getCiRun", async (runId) => ({ run: await queries.getRun(socket.userID, requireId(runId, "run")) }));
+    handle("getCiRun", (runId) => queries.getRun(socket.userID, requireId(runId, "run")));
     handle("getRunnerSetup", (serverId) => runners.getRunnerSetup(socket.userID, requireId(serverId, "server")));
     handle("saveRunner", (serverId, input) =>
         runners.saveRunner(socket.userID, requireId(serverId, "server"), requireRunnerInput(input))

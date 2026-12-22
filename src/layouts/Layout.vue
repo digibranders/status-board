@@ -96,6 +96,7 @@
                     v-if="$root.canOpen('/runners')"
                     to="/runners"
                     class="ui-sidebar__link"
+                    :class="{ 'ui-sidebar__link--active': $route.path.startsWith('/runners/') }"
                     active-class="ui-sidebar__link--active"
                     :title="sidebarCollapsed ? $t('Runners') : null"
                 >

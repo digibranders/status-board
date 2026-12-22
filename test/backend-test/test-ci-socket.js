@@ -68,6 +68,24 @@ describe("runner and CI socket events", () => {
         assert.strictEqual(summary.running, 0);
     });
 
+    test("getCiRun answers with the run itself, not a run inside a run", async () => {
+        const [id] = await R.knex("ci_run").insert({
+            server_id: serverId,
+            job_id: 1,
+            repo: "digibranders/app",
+            workflow_name: "CI",
+            job_name: "build",
+            status: "completed",
+            conclusion: "success",
+            started_at: 1000,
+            completed_at: 1060,
+        });
+        const answer = await socket.call("getCiRun", Number(id));
+        assert.strictEqual(answer.ok, true);
+        assert.strictEqual(answer.run.id, Number(id));
+        assert.ok(Array.isArray(answer.run.steps));
+    });
+
     test("a signed-out socket is refused", async () => {
         const anon = makeSocket(null);
         ciSocketHandler(anon);
