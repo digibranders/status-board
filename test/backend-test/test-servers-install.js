@@ -136,8 +136,22 @@ describe("agent distribution and installer", () => {
                 env: { PATH: `${binDir}:${process.env.PATH}` },
             });
             const textWithout = fs.readFileSync(unitWithout, "utf8");
-            assert.strictEqual(textWithout.includes("SupplementaryGroups="), false);
+            assert.strictEqual(textWithout.includes("SupplementaryGroups=docker"), false);
             assert.ok(textWithout.includes("User=statusboard-agent"));
+
+            // The log group is only asked for where it exists and log lines are wanted
+            const fakeGetent = path.join(binDir, "getent");
+            fs.writeFileSync(fakeGetent, "#!/bin/sh\nexit 0\n");
+            fs.chmodSync(fakeGetent, 0o755);
+            for (const [setting, expected] of [["on", true], ["off", false]]) {
+                const unitLogs = path.join(sandbox, `logs-${setting}.service`);
+                execFileSync("sh", ["-eu"], {
+                    input: `UNIT_PATH='${unitLogs}'\n${unitSnippet}\n`,
+                    env: { PATH: `${binDir}:${process.env.PATH}`, SB_LOG_TAIL: setting },
+                });
+                const text = fs.readFileSync(unitLogs, "utf8");
+                assert.strictEqual(text.includes("SupplementaryGroups=systemd-journal"), expected);
+            }
 
             const fakeSock = path.join(sandbox, "docker.sock");
             fs.writeFileSync(fakeSock, "");

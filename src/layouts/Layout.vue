@@ -62,6 +62,7 @@
                     <span v-if="$root.stats.down > 0" class="ui-sidebar__count ui-sidebar__link-text">{{ $root.stats.down }}</span>
                 </router-link>
                 <router-link
+                    v-if="$root.canOpen('/projects')"
                     to="/projects"
                     class="ui-sidebar__link"
                     active-class="ui-sidebar__link--active"
@@ -71,6 +72,7 @@
                     <span class="ui-sidebar__link-text">{{ $t("Projects") }}</span>
                 </router-link>
                 <router-link
+                    v-if="$root.canOpen('/errors')"
                     to="/errors"
                     class="ui-sidebar__link"
                     active-class="ui-sidebar__link--active"
@@ -80,6 +82,7 @@
                     <span class="ui-sidebar__link-text">{{ $t("Errors") }}</span>
                 </router-link>
                 <router-link
+                    v-if="$root.canOpen('/servers')"
                     to="/servers"
                     class="ui-sidebar__link"
                     active-class="ui-sidebar__link--active"
@@ -90,6 +93,7 @@
                     <span v-if="$root.serversDown > 0" class="ui-sidebar__count ui-sidebar__link-text">{{ $root.serversDown }}</span>
                 </router-link>
                 <router-link
+                    v-if="$root.canOpen('/manage-status-page')"
                     to="/manage-status-page"
                     class="ui-sidebar__link"
                     active-class="ui-sidebar__link--active"
@@ -99,6 +103,17 @@
                     <span class="ui-sidebar__link-text">{{ $t("Status Pages") }}</span>
                 </router-link>
                 <router-link
+                    v-if="$root.canOpen('/reports')"
+                    to="/reports"
+                    class="ui-sidebar__link"
+                    active-class="ui-sidebar__link--active"
+                    :title="sidebarCollapsed ? $t('Reports') : null"
+                >
+                    <font-awesome-icon icon="file" />
+                    <span class="ui-sidebar__link-text">{{ $t("Reports") }}</span>
+                </router-link>
+                <router-link
+                    v-if="$root.canOpen('/maintenance')"
                     to="/maintenance"
                     class="ui-sidebar__link"
                     active-class="ui-sidebar__link--active"
@@ -108,7 +123,7 @@
                     <span class="ui-sidebar__link-text">{{ $t("Maintenance") }}</span>
                 </router-link>
                 <router-link
-                    to="/settings/general"
+                    :to="$root.isAdmin ? '/settings/general' : '/settings/appearance'"
                     class="ui-sidebar__link"
                     active-class="ui-sidebar__link--active"
                     :title="sidebarCollapsed ? $t('Settings') : null"
@@ -196,19 +211,19 @@
                 <font-awesome-icon icon="exclamation-triangle" />
                 <span>{{ $t("Incidents") }}</span>
             </router-link>
-            <router-link to="/projects" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
+            <router-link v-if="$root.canOpen('/projects')" to="/projects" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
                 <font-awesome-icon icon="folder" />
                 <span>{{ $t("Projects") }}</span>
             </router-link>
-            <router-link to="/errors" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
+            <router-link v-if="$root.canOpen('/errors')" to="/errors" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
                 <font-awesome-icon icon="bug" />
                 <span>{{ $t("Errors") }}</span>
             </router-link>
-            <router-link to="/servers" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
+            <router-link v-if="$root.canOpen('/servers')" to="/servers" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
                 <font-awesome-icon icon="server" />
                 <span>{{ $t("Servers") }}</span>
             </router-link>
-            <router-link to="/add" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
+            <router-link v-if="$root.canOpen('/add')" to="/add" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
                 <font-awesome-icon icon="plus" />
                 <span>{{ $t("Add") }}</span>
             </router-link>

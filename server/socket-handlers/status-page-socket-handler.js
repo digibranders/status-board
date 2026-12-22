@@ -8,6 +8,8 @@ const apicache = require("../modules/apicache");
 const StatusPage = require("../model/status_page");
 const { StatusboardServer } = require("../statusboard-server");
 const { Settings } = require("../settings");
+const { findPage, mayView, nextPassword } = require("../status-pages/access");
+const { announce, cleanState, postUpdate } = require("../status-pages/updates");
 
 /**
  * Validates incident data
@@ -60,6 +62,9 @@ module.exports.statusPageSocketHandler = (socket) => {
             incidentBean.pin = true;
             incidentBean.active = true;
             incidentBean.status_page_id = statusPageID;
+            if (incident.state) {
+                incidentBean.state = cleanState(incident.state);
+            }
 
             if (incident.id) {
                 incidentBean.last_updated_date = R.isoDateTime(dayjs.utc());
@@ -68,6 +73,11 @@ module.exports.statusPageSocketHandler = (socket) => {
             }
 
             await R.store(incidentBean);
+            if (incident.id) {
+                apicache.clear();
+            } else {
+                announce(statusPageID, incident.title, incidentBean.state, incident.content);
+            }
 
             callback({
                 ok: true,
@@ -78,6 +88,16 @@ module.exports.statusPageSocketHandler = (socket) => {
                 ok: false,
                 msg: error.message,
             });
+        }
+    });
+
+    socket.on("postIncidentUpdate", async (slug, incidentID, update, callback) => {
+        try {
+            checkLogin(socket);
+            const statusPageID = await StatusPage.slugToID(slug);
+            callback({ ok: true, incident: await postUpdate(statusPageID, incidentID, update ?? {}) });
+        } catch (error) {
+            callback({ ok: false, msg: error.message });
         }
     });
 
@@ -105,6 +125,10 @@ module.exports.statusPageSocketHandler = (socket) => {
             let statusPageID = await StatusPage.slugToID(slug);
             if (!statusPageID) {
                 throw new Error("slug is not found");
+            }
+
+            if (!socket.userID && !(await mayView(await findPage(slug), socket.request.headers.cookie))) {
+                throw new Error("Password required");
             }
 
             const isPublic = !socket.userID;
@@ -249,6 +273,7 @@ module.exports.statusPageSocketHandler = (socket) => {
             }
 
             await bean.resolve();
+            announce(statusPageID, bean.title, "resolved", "");
 
             callback({
                 ok: true,
@@ -329,7 +354,9 @@ module.exports.statusPageSocketHandler = (socket) => {
             //statusPage.published = ;
             //statusPage.search_engine_index = ;
             statusPage.show_tags = config.showTags;
-            //statusPage.password = null;
+            statusPage.password = await nextPassword(statusPage.password, config);
+            statusPage.show_daily_bars = config.showDailyBars !== false;
+            statusPage.allow_subscribe = !!config.allowSubscribe;
             statusPage.footer_text = config.footerText;
             statusPage.custom_css = config.customCSS;
             statusPage.show_powered_by = config.showPoweredBy;
@@ -498,6 +525,10 @@ module.exports.statusPageSocketHandler = (socket) => {
                 // But for incident & group, it is hard to add cascade foreign key during migration, so they have to be deleted manually.
 
                 // Delete incident
+                await R.exec(
+                    "DELETE FROM incident_update WHERE incident_id IN (SELECT id FROM incident WHERE status_page_id = ?)",
+                    [statusPageID]
+                );
                 await R.exec("DELETE FROM incident WHERE status_page_id = ? ", [statusPageID]);
 
                 // Delete group

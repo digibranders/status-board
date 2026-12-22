@@ -5,6 +5,7 @@ const { R } = require("redbean-node");
 const { escape: htmlEscape } = require("html-escaper");
 const { Settings } = require("../settings");
 const { checkPassword, getDisableAuthSession, getSession } = require("../better-auth");
+const { adminOwnerOf } = require("../team/access");
 const {
     hashToken,
     getRequestOrigin,
@@ -16,7 +17,9 @@ const {
 const CODE_TTL_MINUTES = 10;
 const ACCESS_TOKEN_TTL_SECONDS = 3600;
 const REFRESH_TOKEN_TTL_DAYS = 30;
-const ALLOWED_SCOPES = ["mcp:read", "mcp:write"];
+const DEFAULT_SCOPES = ["mcp:read", "mcp:write"];
+// Granted only when the app asks for it, and the consent page then says so
+const ALLOWED_SCOPES = [...DEFAULT_SCOPES, "mcp:manage"];
 
 /**
  * Escape HTML special characters safely.
@@ -72,7 +75,7 @@ function pkceS256(verifier) {
 function normalizeScopes(rawScope) {
     const requested = typeof rawScope === "string" ? rawScope.split(/\s+/).filter(Boolean) : [];
     const granted = requested.filter((s) => ALLOWED_SCOPES.includes(s));
-    return (granted.length > 0 ? granted : ALLOWED_SCOPES).join(" ");
+    return (granted.length > 0 ? granted : DEFAULT_SCOPES).join(" ");
 }
 
 /**
@@ -141,6 +144,7 @@ function renderAuthorizePage({
       <ul>
         <li><code>mcp:read</code> — Read monitors, heartbeats, status pages, incidents, and error stack traces</li>
         <li><code>mcp:write</code> — Acknowledge/snooze incidents, update error issue status, and post notes</li>
+        ${normalizeScopes(scope).split(" ").includes("mcp:manage") ? "<li><code>mcp:manage</code>: Create, change and delete monitors</li>" : ""}
       </ul>
     </div>
     <form method="POST" action="/oauth/authorize">
@@ -400,6 +404,10 @@ function createMcpOAuthRouter() {
                         }
                     }
                 }
+            }
+
+            if (userId && !(await adminOwnerOf(userId))) {
+                userId = null;
             }
 
             if (!userId) {

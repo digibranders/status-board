@@ -152,7 +152,7 @@ module.exports.generalSocketHandler = (socket, server) => {
     socket.on("disconnectOtherSocketClients", async () => {
         try {
             checkLogin(socket);
-            server.disconnectAllSocketClients(socket.userID, socket.id);
+            server.disconnectAllSocketClients(socket.access?.accountId ?? socket.userID, socket.id);
         } catch (e) {
             log.warn("disconnectAllSocketClients", e.message);
         }

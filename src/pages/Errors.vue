@@ -4,6 +4,8 @@
             <PageHeader :title="$t('Issues')">
                 <template #meta>{{ loading ? "" : $t("errorsSummary", { count: issues.length }) }}</template>
                 <template #actions>
+                    <AppButton variant="secondary" to="/errors/releases">{{ $t("Releases") }}</AppButton>
+                    <AppButton variant="secondary" to="/errors/speed">{{ $t("Page speed") }}</AppButton>
                     <AppButton variant="secondary" to="/errors/projects">{{ $t("Projects") }}</AppButton>
                     <AppButton v-if="projects.length > 0" variant="primary" to="/errors/projects/new">
                         <template #icon><font-awesome-icon icon="plus" /></template>
@@ -11,6 +13,19 @@
                     </AppButton>
                 </template>
             </PageHeader>
+
+            <div class="ui-errors__toolbar">
+                <SegmentedControl v-model="view" :options="viewOptions" :label="$t('View')" />
+                <SegmentedControl
+                    v-model="layout"
+                    class="ui-errors__layout"
+                    :options="[
+                        { value: 'list', label: $t('List') },
+                        { value: 'board', label: $t('Board') },
+                    ]"
+                    :label="$t('Layout')"
+                />
+            </div>
 
             <div class="ui-errors__toolbar">
                 <AppSelect v-model="filter.projectId" :options="projectOptions" :aria-label="$t('Project')" />
@@ -27,19 +42,65 @@
             </div>
 
             <div class="ui-errors__toolbar">
-                <SegmentedControl v-model="filter.status" :options="statusOptions" :label="$t('Status')" />
-                <div v-if="selected.length > 0" class="ui-errors__bulk" role="toolbar">
+                <SegmentedControl
+                    v-if="layout === 'list'"
+                    v-model="filter.status"
+                    :options="statusOptions"
+                    :label="$t('Status')"
+                />
+                <AppSelect v-model="filter.assigneeId" :options="assigneeOptions" :aria-label="$t('Assignee')" />
+                <div v-if="$root.canEdit && selected.length > 0" class="ui-errors__bulk" role="toolbar">
                     <span>{{ $t("errorSelected", { count: selected.length }) }}</span>
                     <AppButton size="sm" variant="primary" @click="bulk('resolved')">{{ $t("Resolve") }}</AppButton>
                     <AppButton size="sm" variant="secondary" @click="bulk('ignored')">{{ $t("Ignore") }}</AppButton>
                     <AppButton size="sm" variant="secondary" @click="bulk('unresolved')">{{ $t("Reopen") }}</AppButton>
+                    <AppButton
+                        v-if="selected.length > 1"
+                        size="sm"
+                        variant="secondary"
+                        @click="$refs.confirmMerge.show()"
+                    >
+                        {{ $t("Merge") }}
+                    </AppButton>
+                    <AppSelect
+                        :model-value="null"
+                        :options="priorityOptions"
+                        :placeholder="$t('Set priority')"
+                        :aria-label="$t('Set priority')"
+                        @update:model-value="setFields({ priority: $event })"
+                    />
+                    <AppSelect
+                        :model-value="null"
+                        :options="peopleOptions"
+                        :placeholder="$t('Assign to')"
+                        :aria-label="$t('Assign to')"
+                        @update:model-value="setFields({ assigneeId: $event === 'nobody' ? '' : $event })"
+                    />
                     <AppButton size="sm" variant="danger" @click="$refs.confirmDelete.show()">
                         {{ $t("Delete") }}
                     </AppButton>
                 </div>
             </div>
 
-            <div class="ui-errors__panel">
+            <div v-if="layout === 'board' && !loading && projects.length > 0" class="ui-errors__board">
+                <section v-for="column in columns" :key="column.stage">
+                    <h2>
+                        {{ column.label }}
+                        <span>{{ column.issues.length }}</span>
+                    </h2>
+                    <p v-if="column.issues.length === 0">{{ $t("Nothing here") }}</p>
+                    <router-link v-for="issue in column.issues" :key="issue.id" :to="`/errors/${issue.id}`">
+                        <strong>{{ issue.type }}</strong>
+                        <span>{{ issue.value }}</span>
+                        <small>
+                            {{ issue.projectName }}, {{ ago(issue.lastSeen) }}
+                            <template v-if="issue.assigneeId">, {{ personName(issue.assigneeId) }}</template>
+                        </small>
+                    </router-link>
+                </section>
+            </div>
+
+            <div v-else class="ui-errors__panel">
                 <div v-if="loading" class="ui-errors__skeleton">
                     <Skeleton v-for="n in 6" :key="n" height="3.5rem" />
                 </div>
@@ -63,7 +124,7 @@
                 <table v-else class="ui-errors__table">
                     <thead>
                         <tr>
-                            <th class="ui-errors__check">
+                            <th v-if="$root.canEdit" class="ui-errors__check">
                                 <AppCheckbox
                                     :model-value="selected.length === issues.length"
                                     :aria-label="$t('Select all')"
@@ -95,7 +156,7 @@
                             :key="issue.id"
                             :class="{ 'ui-errors__picked': selected.includes(issue.id) }"
                         >
-                            <td class="ui-errors__check">
+                            <td v-if="$root.canEdit" class="ui-errors__check">
                                 <AppCheckbox
                                     :model-value="selected.includes(issue.id)"
                                     :aria-label="issue.title"
@@ -116,8 +177,14 @@
                                     <PlatformIcon :id="issue.projectPlatform" />
                                     <span>{{ issue.projectName }}</span>
                                     <AppBadge v-if="!issue.handled" variant="down">{{ $t("Unhandled") }}</AppBadge>
+                                    <AppBadge v-if="issue.escalating" variant="down">{{ $t("Escalating") }}</AppBadge>
+                                    <AppBadge v-if="issue.priority === 'high'" variant="pending">
+                                        {{ $t("High priority") }}
+                                    </AppBadge>
+                                    <AppBadge v-if="issue.stage === 'pr'" variant="up">{{ $t("Fix ready") }}</AppBadge>
                                     <AppBadge v-if="issue.regressed" variant="pending">{{ $t("Regressed") }}</AppBadge>
                                     <AppBadge v-else-if="isNew(issue)" variant="accent">{{ $t("New") }}</AppBadge>
+                                    <span v-if="issue.assigneeId">{{ personName(issue.assigneeId) }}</span>
                                     <span v-if="issue.environment">{{ issue.environment }}</span>
                                     <span class="ui-errors__culprit">{{ issue.culprit }}</span>
                                 </div>
@@ -141,6 +208,9 @@
                 </table>
             </div>
 
+            <Confirm ref="confirmMerge" :yes-text="$t('Merge')" :no-text="$t('Cancel')" @yes="merge">
+                {{ $t("mergeErrorIssuesMsg", { count: selected.length }) }}
+            </Confirm>
             <Confirm
                 ref="confirmDelete"
                 btn-style="btn-danger"
@@ -161,30 +231,78 @@ import Sparkline from "../components/errors/Sparkline.vue";
 import errors from "../mixins/errors";
 
 const NEW_FOR_DAYS = 7;
+const VIEWS = ["all", "triage", "high", "escalating", "ready"];
+const STAGES = ["triage", "fixing", "pr", "watching"];
+// What the address remembers, so a filtered list can be bookmarked or sent to someone
+const DEFAULTS = {
+    status: "unresolved",
+    projectId: 0,
+    environment: "all",
+    hours: 0,
+    sort: "lastSeen",
+    trend: "24h",
+    search: "",
+    assigneeId: "anyone",
+    release: "",
+};
 const SEARCH_DELAY_MS = 250;
 
 export default {
     components: { Confirm, PlatformIcon, Sparkline },
     mixins: [errors],
     data() {
+        const query = this.$route.query;
+        const filter = { ...DEFAULTS };
+        for (const key of Object.keys(DEFAULTS)) {
+            if (typeof query[key] === "string") {
+                filter[key] = typeof DEFAULTS[key] === "number" ? Number(query[key]) || 0 : query[key];
+            }
+        }
+        // Older links use this name
+        filter.projectId ||= Number(query.project) || 0;
         return {
             loading: true,
             projects: [],
-            issues: [],
+            people: [],
+            loaded: [],
             environments: [],
             selected: [],
-            filter: {
-                status: "unresolved",
-                projectId: Number(this.$route.query.project) || 0,
-                environment: "all",
-                hours: 0,
-                sort: "lastSeen",
-                trend: "24h",
-                search: "",
-            },
+            view: VIEWS.includes(query.view) ? query.view : "all",
+            layout: query.layout === "board" ? "board" : "list",
+            filter,
         };
     },
     computed: {
+        /** @returns {object[]} Issues of the chosen view. The server filters what it can, the stage is decided here. */
+        issues() {
+            const stage = { triage: "triage", ready: "pr" }[this.view];
+            return stage ? this.loaded.filter((issue) => issue.stage === stage) : this.loaded;
+        },
+        columns() {
+            return STAGES.map((stage) => ({
+                stage,
+                label: this.$t(`errorStage_${stage}`),
+                issues: this.issues.filter((issue) => issue.stage === stage),
+            }));
+        },
+        viewOptions() {
+            return VIEWS.map((value) => ({ value, label: this.$t(`errorView_${value}`) }));
+        },
+        priorityOptions() {
+            return ["high", "medium", "low"].map((value) => ({ value, label: this.$t(`errorPriority_${value}`) }));
+        },
+        peopleOptions() {
+            return [
+                { value: "nobody", label: this.$t("Nobody") },
+                ...this.people.map((person) => ({ value: person.id, label: person.name })),
+            ];
+        },
+        assigneeOptions() {
+            return [
+                { value: "anyone", label: this.$t("Any assignee") },
+                ...this.people.map((person) => ({ value: person.id, label: person.name })),
+            ];
+        },
         statusOptions() {
             return ["unresolved", "resolved", "ignored", "all"].map((value) => ({
                 value,
@@ -229,10 +347,18 @@ export default {
                 this.searchTimer = setTimeout(this.loadIssues, SEARCH_DELAY_MS);
             },
         },
+        view() {
+            this.loadIssues();
+        },
+        layout() {
+            this.selected = [];
+            this.loadIssues();
+        },
     },
     mounted() {
         this.$root.emitter.on("errorsChanged", this.loadIssues);
         this.callErrors("getErrorProjects").then((res) => (this.projects = res.projects));
+        this.callErrors("getErrorPeople").then((res) => (this.people = res.people));
         this.loadIssues();
     },
     beforeUnmount() {
@@ -243,17 +369,53 @@ export default {
         loadIssues() {
             // Answers can arrive out of order while typing, only the newest request counts
             const request = (this.request = (this.request ?? 0) + 1);
-            const environment = this.filter.environment === "all" ? "" : this.filter.environment;
-            this.callErrors("getErrorIssues", { ...this.filter, environment })
+            this.rememberFilter();
+            const filter = {
+                ...this.filter,
+                environment: this.filter.environment === "all" ? "" : this.filter.environment,
+                assigneeId: this.filter.assigneeId === "anyone" ? "" : this.filter.assigneeId,
+                // The board has a column for fixed issues
+                status: this.layout === "board" ? "all" : this.filter.status,
+                priority: this.view === "high" ? "high" : undefined,
+                escalating: this.view === "escalating",
+            };
+            this.callErrors("getErrorIssues", filter)
                 .then((res) => {
                     if (request === this.request) {
-                        this.issues = res.issues;
+                        this.loaded = res.issues;
                         this.environments = res.environments;
                         // An issue that left the list must not stay selected and be acted on unseen
                         this.selected = this.selected.filter((id) => res.issues.some((issue) => issue.id === id));
                     }
                 })
                 .finally(() => (this.loading = false));
+        },
+        rememberFilter() {
+            const query = {};
+            for (const [key, value] of Object.entries({ ...this.filter, view: this.view, layout: this.layout })) {
+                if (value !== { ...DEFAULTS, view: "all", layout: "list" }[key]) {
+                    query[key] = String(value);
+                }
+            }
+            this.$router.replace({ query });
+        },
+        personName(id) {
+            return this.people.find((person) => person.id === id)?.name ?? "";
+        },
+        setFields(fields) {
+            this.callErrors("setErrorIssueFields", this.selected, fields).then(this.afterBulk);
+        },
+        merge() {
+            // The issue with the most events is the one people already know
+            const [keep, ...others] = this.issues
+                .filter((issue) => this.selected.includes(issue.id))
+                .sort((a, b) => b.count - a.count)
+                .map((issue) => issue.id);
+            this.callErrors("mergeErrorIssues", keep, others).then(this.afterBulk);
+        },
+        afterBulk() {
+            this.selected = [];
+            this.loadIssues();
         },
         select(id, on) {
             this.selected = on ? [...this.selected, id] : this.selected.filter((existing) => existing !== id);
@@ -262,10 +424,7 @@ export default {
             this.selected = checked ? this.issues.map((issue) => issue.id) : [];
         },
         bulk(action) {
-            this.callErrors("updateErrorIssues", this.selected, action).then(() => {
-                this.selected = [];
-                this.loadIssues();
-            });
+            this.callErrors("updateErrorIssues", this.selected, action).then(this.afterBulk);
         },
         isNew(issue) {
             return this.$root.toDayjs(issue.firstSeen).isAfter(this.$root.toDayjs().subtract(NEW_FOR_DAYS, "day"));
@@ -298,6 +457,58 @@ export default {
     margin-left: auto;
     font-size: var(--text-size-body-sm);
     color: var(--text-secondary);
+}
+
+.ui-errors__layout {
+    margin-left: auto;
+}
+
+.ui-errors__board {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-4);
+}
+
+.ui-errors__board h2 {
+    margin: 0 0 var(--space-3);
+    font-size: var(--text-size-body-sm);
+    font-weight: 600;
+}
+
+.ui-errors__board h2 span,
+.ui-errors__board p {
+    color: var(--text-tertiary);
+}
+
+.ui-errors__board p {
+    font-size: var(--text-size-body-sm);
+}
+
+.ui-errors__board :deep(a) {
+    display: grid;
+    gap: 0.25rem;
+    margin-bottom: var(--space-2);
+    padding: 0.75rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-panel);
+    background-color: var(--surface-raised);
+    font-size: var(--text-size-body-sm);
+    color: var(--text-primary);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.ui-errors__board :deep(a:hover) {
+    background-color: var(--surface-hover);
+}
+
+.ui-errors__board :deep(a) span {
+    color: var(--text-secondary);
+}
+
+.ui-errors__board :deep(a) small {
+    color: var(--text-tertiary);
 }
 
 .ui-errors__panel {
@@ -439,6 +650,14 @@ export default {
 }
 
 @media (max-width: 900px) {
+    .ui-errors__board {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ui-errors__layout {
+        margin-left: 0;
+    }
+
     .ui-errors__table .ui-errors__trend,
     .ui-errors__table .ui-errors__when,
     .ui-errors__table .ui-errors__num + .ui-errors__num {

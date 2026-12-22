@@ -3,7 +3,7 @@
         <div class="ui-mlist__header">
             <!-- Line 1: Checkbox + Status + Tags + Search Bar -->
             <div class="ui-mlist__filter-row">
-                <div class="ui-mlist__select-all">
+                <div v-if="$root.canEdit" class="ui-mlist__select-all">
                     <AppCheckbox
                         v-if="!selectMode"
                         :model-value="selectMode"
@@ -71,6 +71,9 @@
                     <AppMenuItem icon="play" @select="resumeSelected">
                         {{ $t("Resume") }}
                     </AppMenuItem>
+                    <AppMenuItem icon="edit" @select="$refs.bulkEdit.show(Object.keys(selectedMonitors).map(Number))">
+                        {{ $t("Edit") }}
+                    </AppMenuItem>
                     <AppMenuItem icon="trash" danger @select="$refs.confirmDelete.show()">
                         {{ $t("Delete") }}
                     </AppMenuItem>
@@ -119,6 +122,8 @@
         </div>
     </div>
 
+    <BulkEditDialog ref="bulkEdit" @saved="cancelSelectMode" />
+
     <Confirm ref="confirmPause" :yes-text="$t('Yes')" :no-text="$t('No')" @yes="pauseSelected">
         {{ $t("pauseMonitorMsg") }}
     </Confirm>
@@ -129,6 +134,7 @@
 </template>
 
 <script>
+import BulkEditDialog from "./monitor/BulkEditDialog.vue";
 import Confirm from "../components/Confirm.vue";
 import MonitorListItem from "../components/MonitorListItem.vue";
 import MonitorListFilter from "./MonitorListFilter.vue";
@@ -136,6 +142,7 @@ import { getMonitorRelativeURL } from "../util.ts";
 
 export default {
     components: {
+        BulkEditDialog,
         Confirm,
         MonitorListItem,
         MonitorListFilter,

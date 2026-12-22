@@ -24,6 +24,8 @@ const LEVELS = ["fatal", "error", "warning", "info", "debug"];
 
 const NOISE_FRAME = /^(chrome|moz|safari|safari-web)-extension:\/\//;
 const NOISE_MESSAGE = [/window\.ethereum/, /ResizeObserver loop/];
+// Only for errors in a browser: what a crawler triggers on a server is a real error
+const BOT = /bot\b|crawler|spider|headlesschrome|lighthouse|facebookexternalhit/i;
 
 /**
  * @param {string} text Text from an event
@@ -177,6 +179,7 @@ function normalizeEvent(raw) {
     const logentry = clean.logentry ?? (typeof clean.message === "object" ? clean.message : null);
 
     return {
+        traceId: /^[0-9a-f]{32}$/.test(raw.contexts?.trace?.trace_id) ? raw.contexts.trace.trace_id : "",
         eventId: textOf(raw.event_id, 36).replaceAll("-", "").slice(0, 32),
         level: LEVELS.includes(clean.level) ? clean.level : "error",
         platform: textOf(clean.platform, 30),
@@ -211,7 +214,7 @@ function normalizeEvent(raw) {
 }
 
 /**
- * Errors that come from the visitor's browser extensions or from harmless browser behaviour.
+ * Errors that come from the visitor's browser extensions, from crawlers or from harmless browser behaviour.
  * @param {object} event Normalised event
  * @returns {boolean} True when the event should be dropped
  */
@@ -219,6 +222,11 @@ function isNoise(event) {
     const last = event.exceptions.at(-1);
     const frame = last?.frames.at(-1);
     if (NOISE_FRAME.test(frame?.abs_path || frame?.filename || "")) {
+        return true;
+    }
+    const headers = Object.entries(event.request?.headers ?? {});
+    const agent = headers.find(([name]) => name.toLowerCase() === "user-agent")?.[1];
+    if (event.platform === "javascript" && BOT.test(String(agent ?? ""))) {
         return true;
     }
     const text = last ? last.value : event.message;
@@ -229,4 +237,5 @@ module.exports = {
     normalizeEvent,
     isNoise,
     scrubCode,
+    scrubText,
 };

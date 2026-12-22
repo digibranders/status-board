@@ -21,7 +21,7 @@
                 </template>
                 <template #actions>
                     <AppButton
-                        v-if="unacknowledgedIncident"
+                        v-if="$root.canRespond && unacknowledgedIncident"
                         variant="secondary"
                         data-testid="acknowledge-incident"
                         @click="acknowledgeIncident"
@@ -29,21 +29,21 @@
                         {{ $t("Acknowledge") }}
                     </AppButton>
                     <AppButton
-                        v-if="unacknowledgedIncident && !isSnoozed(unacknowledgedIncident)"
+                        v-if="$root.canRespond && unacknowledgedIncident && !isSnoozed(unacknowledgedIncident)"
                         variant="secondary"
                         data-testid="snooze-incident"
                         @click="snoozeIncident"
                     >
                         {{ $t("Snooze 1 h") }}
                     </AppButton>
-                    <AppButton v-if="monitor.active" variant="secondary" @click="pauseDialog">
+                    <AppButton v-if="$root.canEdit && monitor.active" variant="secondary" @click="pauseDialog">
                         <template #icon>
                             <font-awesome-icon icon="pause" />
                         </template>
                         {{ $t("Pause") }}
                     </AppButton>
                     <AppButton
-                        v-if="!monitor.active"
+                        v-if="$root.canEdit && !monitor.active"
                         variant="primary"
                         :disabled="monitor.forceInactive"
                         @click="resumeMonitor"
@@ -59,7 +59,7 @@
                         </template>
                         {{ $t("Edit") }}
                     </AppButton>
-                    <AppDropdownMenu align="end">
+                    <AppDropdownMenu v-if="$root.canEdit" align="end">
                         <template #trigger>
                             <span>
                                 <AppButton variant="secondary" :aria-label="$t('More actions')">
@@ -67,7 +67,7 @@
                                 </AppButton>
                             </span>
                         </template>
-                        <AppMenuItem icon="bell" @select="testNotification">
+                        <AppMenuItem v-if="$root.isAdmin" icon="bell" @select="testNotification">
                             {{ $t("Send test notification") }}
                         </AppMenuItem>
                         <AppMenuItem icon="clone" @select="$router.push('/clone/' + monitor.id)">
@@ -211,6 +211,8 @@
                 </div>
             </AppCard>
 
+            <MonitorExtras v-if="hasExtras" :monitor-id="monitor.id" class="ui-detail__section" />
+
             <!-- Push Examples -->
             <MonitorErrors :monitor-id="monitor.id" class="ui-detail__section" />
 
@@ -316,12 +318,14 @@
             <!-- Ping Chart -->
             <AppCard v-if="showPingChartBox" class="ui-detail__section">
                 <PingChart
+                    :markers="markers"
                     :monitor-id="monitor.id"
                     :points="range === 'recent' ? null : points"
                     :bucket="bucket"
                     :hours="rangeHours"
                     :loading="chartLoading"
                 />
+                <MarkerList :markers="markers" />
             </AppCard>
 
             <!-- Screenshot -->
@@ -460,6 +464,7 @@ import Datetime from "../components/Datetime.vue";
 import CountUp from "../components/CountUp.vue";
 import Uptime from "../components/Uptime.vue";
 import Pagination from "v-pagination-3";
+import MonitorExtras from "../components/monitor/MonitorExtras.vue";
 import MonitorErrors from "../components/MonitorErrors.vue";
 const PingChart = defineAsyncComponent(() => import("../components/PingChart.vue"));
 import Tag from "../components/Tag.vue";
@@ -474,6 +479,8 @@ import "prismjs/components/prism-clike";
 import "prismjs/components/prism-javascript";
 import "prismjs/components/prism-css";
 import { PrismEditor } from "vue-prism-editor";
+import MarkerList from "../components/MarkerList.vue";
+import { loadMarkers } from "../util-chart-markers";
 import "vue-prism-editor/dist/prismeditor.min.css";
 import ScreenshotDialog from "../components/ScreenshotDialog.vue";
 import Datepicker from "@vuepic/vue-datepicker";
@@ -491,8 +498,10 @@ export default {
         Confirm,
         Status,
         Pagination,
+        MarkerList,
         PingChart,
         MonitorErrors,
+        MonitorExtras,
         Tag,
         CertificateInfo,
         PrismEditor,
@@ -501,6 +510,7 @@ export default {
     },
     data() {
         return {
+            markers: [],
             page: 1,
             perPage: 25,
             heartBeatList: [],
@@ -512,6 +522,7 @@ export default {
             },
             cacheTime: Date.now(),
             importantHeartBeatListLength: 0,
+            stateSince: null,
             displayedRecords: [],
             pushMonitor: {
                 showPushExamples: false,
@@ -533,6 +544,10 @@ export default {
         };
     },
     computed: {
+        hasExtras() {
+            return ["push", "http", "keyword", "json-query"].includes(this.monitor.type);
+        },
+
         rangeOptions() {
             return [
                 { value: "recent", label: this.$t("recent") },
@@ -613,34 +628,11 @@ export default {
             return this.dotState === "paused" || this.dotState === "unknown" ? "" : this.dotState;
         },
 
-        /**
-         * Start of the current status run, taken from the heartbeats held in memory.
-         * @returns {{since: dayjs.Dayjs|null, truncated: boolean}} Start time and whether the run reaches the oldest loaded beat
-         */
-        stateRun() {
-            const beats = this.$root.heartbeatList[this.monitor.id] || [];
-            const last = beats[beats.length - 1];
-            if (!last) {
-                return { since: null,
-                    truncated: false };
-            }
-            let index = beats.length - 1;
-            while (index > 0 && beats[index - 1].status === last.status) {
-                index--;
-            }
-            return { since: this.$root.toDayjs(beats[index].time),
-                truncated: index === 0 && beats.length >= 100 };
-        },
-
         stateDuration() {
             if (!this.monitor.active) {
                 return this.$t("Paused");
             }
-            const { since, truncated } = this.stateRun;
-            if (!since) {
-                return "-";
-            }
-            return this.now.from(since, true) + (truncated ? "+" : "");
+            return this.stateSince ? this.now.from(this.$root.toDayjs(this.stateSince), true) : "-";
         },
 
         lastCheckedText() {
@@ -781,7 +773,10 @@ export default {
         "monitor.id"() {
             this.points = [];
             this.page = 1;
+            this.stateSince = null;
+            this.getStateSince();
             this.getEvents();
+            this.getMarkers();
             this.getRangeStats();
         },
 
@@ -821,6 +816,7 @@ export default {
             this.range = saved;
         } else {
             this.getEvents();
+            this.getMarkers();
         }
         this.rangeTimer = setInterval(() => {
             if (this.range in RANGE_HOURS) {
@@ -829,6 +825,7 @@ export default {
         }, 5 * 60 * 1000);
 
         this.$root.emitter.on("newImportantHeartbeat", this.onNewImportantHeartbeat);
+        this.getStateSince();
 
         if (this.monitor && this.monitor.type === "push") {
             if (this.lastHeartBeat.status === -1) {
@@ -1075,6 +1072,7 @@ export default {
          */
         applyRange() {
             this.points = [];
+            this.getMarkers();
             this.getRangeStats();
             this.applyFilters();
         },
@@ -1089,6 +1087,12 @@ export default {
             } else {
                 this.page = 1;
             }
+        },
+
+        /** @returns {void} */
+        getMarkers() {
+            // The live view shows the last beats, which are well within a day
+            loadMarkers(this, { monitorId: this.monitor.id }, this.rangeHours || 24);
         },
 
         /**
@@ -1149,11 +1153,30 @@ export default {
         },
 
         /**
+         * Load when the current state began: the time of the last state change.
+         * @returns {void}
+         */
+        getStateSince() {
+            const id = this.monitor?.id;
+            if (!id) {
+                return;
+            }
+            this.$root.getSocket().emit("getMonitorEvents", id, { offset: 0, limit: 1 }, (res) => {
+                if (res.ok && id === this.monitor?.id) {
+                    this.stateSince = res.data[0]?.time ?? null;
+                }
+            });
+        },
+
+        /**
          * Reloads the events when a new important heartbeat arrives, so filters still apply.
          * @param {object} heartbeat - The heartbeat object received.
          * @returns {void}
          */
         onNewImportantHeartbeat(heartbeat) {
+            if (heartbeat.monitorID === this.monitor?.id) {
+                this.stateSince = heartbeat.time;
+            }
             if (heartbeat.monitorID === this.monitor?.id && this.page === 1) {
                 this.getEvents();
             }

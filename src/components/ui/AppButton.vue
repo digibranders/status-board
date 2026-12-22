@@ -1,6 +1,8 @@
 <template>
+    <!-- A link to a screen the role cannot use is no link at all -->
+    <template v-if="to && !$root.canOpen(to)" />
     <router-link
-        v-if="to"
+        v-else-if="to"
         :to="to"
         class="ui-btn"
         :class="[`ui-btn--${variant}`, `ui-btn--${size}`, { 'ui-btn--icon-only': iconOnly, 'is-disabled': disabled || loading }]"

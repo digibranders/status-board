@@ -118,7 +118,11 @@
                                             </div>
                                         </div>
                                         <div :key="$root.userHeartbeatBar" class="ui-pgl__hb-col">
-                                            <HeartbeatBar size="mid" :monitor-id="monitor.element.id" />
+                                            <DailyBars
+                                                v-if="!editMode && daily?.[monitor.element.id]"
+                                                :days="daily[monitor.element.id]"
+                                            />
+                                            <HeartbeatBar v-else size="mid" :monitor-id="monitor.element.id" />
                                         </div>
                                     </div>
                                 </div>
@@ -135,6 +139,7 @@
 <script>
 import MonitorSettingDialog from "./MonitorSettingDialog.vue";
 import Draggable from "vuedraggable";
+import DailyBars from "./DailyBars.vue";
 import HeartbeatBar from "./HeartbeatBar.vue";
 import Uptime from "./Uptime.vue";
 import Tag from "./Tag.vue";
@@ -144,6 +149,7 @@ export default {
     components: {
         MonitorSettingDialog,
         Draggable,
+        DailyBars,
         HeartbeatBar,
         Uptime,
         Tag,
@@ -162,6 +168,11 @@ export default {
         /** Should expiry be shown? */
         showCertificateExpiry: {
             type: Boolean,
+        },
+        /** Uptime per day keyed by monitor id. Null shows the recent checks instead. */
+        daily: {
+            type: Object,
+            default: null,
         },
         /** Should only the last heartbeat be shown? */
         showOnlyLastHeartbeat: {

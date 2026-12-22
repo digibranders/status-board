@@ -73,6 +73,7 @@ const apiRateLimiter = new StatusboardRateLimiter({
 });
 
 module.exports = {
+    StatusboardRateLimiter,
     loginRateLimiter,
     apiRateLimiter,
 };

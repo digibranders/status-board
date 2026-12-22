@@ -40,7 +40,7 @@
                             <div class="ui-status-list__item-title">{{ statusPage.title }}</div>
                             <div class="ui-status-list__slug">/status/{{ statusPage.slug }}</div>
                         </div>
-                        <div class="ui-status-list__actions" @click.stop.prevent>
+                        <div v-if="$root.isAdmin" class="ui-status-list__actions" @click.stop.prevent>
                             <AppDropdownMenu align="end">
                                 <template #trigger>
                                     <span>

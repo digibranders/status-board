@@ -8,6 +8,11 @@ const Database = require("../database");
 const config = require("../config");
 const { RemoteBrowser } = require("../remote-browser");
 const { commandExists } = require("../util-server");
+const { optionsOf } = require("../monitors/options");
+
+const STEP_TIMEOUT_MS = 15 * 1000;
+
+let localQueue = Promise.resolve();
 
 /**
  * Cached instance of a browser
@@ -242,6 +247,53 @@ async function testRemoteBrowser(remoteBrowserURL) {
         throw new Error(e.message);
     }
 }
+/**
+ * @param {object} page Playwright page
+ * @param {{action: string, target: string}} step Step
+ * @returns {object} The element a person would mean, or the CSS selector after "css="
+ */
+function locate(page, { action, target }) {
+    if (target.startsWith("css=")) {
+        return page.locator(target).first();
+    }
+    if (action === "fill") {
+        return page.getByLabel(target).or(page.getByPlaceholder(target)).first();
+    }
+    if (action === "click") {
+        return page
+            .getByRole("button", { name: target })
+            .or(page.getByRole("link", { name: target }))
+            .or(page.getByText(target))
+            .first();
+    }
+    return page.getByText(target).first();
+}
+
+/**
+ * @param {object} page Playwright page
+ * @param {object[]} steps Steps, see server/monitors/options.js
+ * @returns {Promise<void>}
+ * @throws {Error} Naming the step that failed
+ */
+async function runSteps(page, steps) {
+    page.setDefaultTimeout(STEP_TIMEOUT_MS);
+    for (const [index, step] of steps.entries()) {
+        try {
+            if (step.action === "open") {
+                await page.goto(step.target);
+            } else if (step.action === "fill") {
+                await locate(page, step).fill(step.value);
+            } else if (step.action === "click") {
+                await locate(page, step).click();
+            } else {
+                await locate(page, step).waitFor();
+            }
+        } catch (e) {
+            throw new Error(`Step ${index + 1} failed (${step.action} "${step.target}"): ${e.message.split("\n")[0]}`);
+        }
+    }
+}
+
 class RealBrowserMonitorType extends MonitorType {
     name = "real-browser";
 
@@ -249,6 +301,23 @@ class RealBrowserMonitorType extends MonitorType {
      * @inheritdoc
      */
     async check(monitor, heartbeat, server) {
+        if (monitor.remote_browser) {
+            return this.visit(monitor, heartbeat);
+        }
+        // One page at a time, or a few flows together would fill the memory of the server
+        const turn = localQueue.then(() => this.visit(monitor, heartbeat));
+        localQueue = turn.catch(() => {});
+        return turn;
+    }
+
+    /**
+     * Open the page and go through its steps
+     * @param {object} monitor Monitor
+     * @param {object} heartbeat Heartbeat to fill in
+     * @returns {Promise<void>}
+     * @throws {Error} Naming the step that failed
+     */
+    async visit(monitor, heartbeat) {
         const browser = monitor.remote_browser
             ? await getRemoteBrowser(monitor.remote_browser, monitor.user_id)
             : await getBrowser();
@@ -273,11 +342,15 @@ class RealBrowserMonitorType extends MonitorType {
                 await page.waitForTimeout(monitor.screenshot_delay);
             }
 
-            let filename = monitor.id + ".png";
-
-            await page.screenshot({
-                path: path.join(Database.screenshotDir, filename),
-            });
+            // Also after a failed step, so the monitor shows what the visitor would have seen
+            const screenshot = () => page.screenshot({ path: path.join(Database.screenshotDir, monitor.id + ".png") });
+            try {
+                await runSteps(page, optionsOf(monitor).steps ?? []);
+            } catch (e) {
+                await screenshot().catch(() => {});
+                throw e;
+            }
+            await screenshot();
 
             if (res.status() >= 200 && res.status() < 400) {
                 heartbeat.status = UP;
@@ -296,6 +369,7 @@ class RealBrowserMonitorType extends MonitorType {
 
 module.exports = {
     RealBrowserMonitorType,
+    runSteps,
     testChrome,
     resetChrome,
     testRemoteBrowser,

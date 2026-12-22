@@ -1,9 +1,15 @@
+const { scrubText } = require("../errors/normalize");
+
 const MAX_SAMPLES = 130;
 const MAX_WORKLOADS = 256;
 const MAX_NAME = 200;
 const MAX_LABELS = 20;
 const MAX_LABEL_LEN = 200;
 const MAX_SOFTWARE = 100;
+const MAX_PORTS = 200;
+const MAX_LOGS = 5;
+const MAX_LOG_LINES = 50;
+const MAX_LOG_LINE = 500;
 const MAX_FUTURE_SKEW_SEC = 300;
 const MAX_PAST_SKEW_SEC = 7200;
 
@@ -169,6 +175,26 @@ function parseHost(raw) {
 }
 
 /**
+ * Normalize the last lines of units that failed. The agent removes secrets, and this removes what it missed.
+ * @param {unknown} raw Raw logs
+ * @returns {{unit: string, text: string}[]} Logs
+ */
+function parseLogs(raw) {
+    if (!Array.isArray(raw)) {
+        return [];
+    }
+    return raw
+        .slice(0, MAX_LOGS)
+        .map((entry) => ({
+            unit: cleanString(entry?.unit, MAX_NAME),
+            text: (Array.isArray(entry?.lines) ? entry.lines.slice(-MAX_LOG_LINES) : [])
+                .map((line) => scrubText(cleanString(line, MAX_LOG_LINE)))
+                .join("\n"),
+        }))
+        .filter(({ unit, text }) => unit && text);
+}
+
+/**
  * Normalize optional host facts metadata.
  * @param {unknown} raw Raw facts object
  * @returns {?object} Normalized facts or null
@@ -186,6 +212,13 @@ function parseFacts(raw) {
         mem_total: nonNegInt(raw.mem_total),
         uptime_s: nonNegInt(raw.uptime_s),
         reboot_required: Boolean(raw.reboot_required),
+        // Agents before 0.2.0 do not send these, and null means "not known"
+        swap_total: raw.swap_total === undefined ? null : nonNegInt(raw.swap_total),
+        updates: Number.isInteger(raw.updates) ? nonNegInt(raw.updates) : null,
+        security_updates: Number.isInteger(raw.security_updates) ? nonNegInt(raw.security_updates) : null,
+        open_ports: Array.isArray(raw.open_ports)
+            ? raw.open_ports.filter((port) => Number.isInteger(port) && port > 0 && port < 65536).slice(0, MAX_PORTS)
+            : null,
     };
 }
 
@@ -265,17 +298,23 @@ function parsePayload(body, now = Math.floor(Date.now() / 1000)) {
             ts: sec,
             host: parseHost(rawSample.host),
             workloads,
+            logs: parseLogs(rawSample.logs),
         });
     }
 
     samples.sort((a, b) => a.ts - b.ts);
     const boundedSamples = samples.length > MAX_SAMPLES ? samples.slice(-MAX_SAMPLES) : samples;
 
+    const facts = parseFacts(body.facts);
+    if (facts) {
+        facts.booted_at = facts.uptime_s > 0 && body.sent_at ? nonNegInt(body.sent_at) - facts.uptime_s : null;
+    }
+
     return {
         v: 1,
         agent_version: cleanString(body.agent_version, 32),
         sent_at: nonNegInt(body.sent_at),
-        facts: parseFacts(body.facts),
+        facts,
         samples: boundedSamples,
         software: parseSoftware(body.software),
     };

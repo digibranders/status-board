@@ -72,6 +72,7 @@ const SETTINGS_SECTIONS = [
     [ "docker-hosts", "Docker Hosts" ],
     [ "remote-browsers", "Remote Browsers" ],
     [ "security", "Security" ],
+    [ "team", "Team" ],
     [ "api-keys", "API Keys" ],
     [ "proxies", "Proxies" ],
     [ "about", "About" ],
@@ -169,7 +170,7 @@ export default {
                 action: "toggleTheme",
             });
 
-            return items;
+            return items.filter(({ to }) => !to || this.$root.canOpen(to));
         },
 
         monitorItems() {

@@ -20,6 +20,11 @@ type Facts struct {
 	MemTotal       int64  `json:"mem_total"`
 	UptimeS        int64  `json:"uptime_s"`
 	RebootRequired bool   `json:"reboot_required"`
+	SwapTotal      int64  `json:"swap_total"`
+	// Nil when the host does not say
+	Updates         *int  `json:"updates,omitempty"`
+	SecurityUpdates *int  `json:"security_updates,omitempty"`
+	OpenPorts       []int `json:"open_ports"`
 }
 
 // Sample holds one interval reading of host and workload metrics.
@@ -27,6 +32,13 @@ type Sample struct {
 	TS        int64      `json:"ts"`
 	Host      Host       `json:"host"`
 	Workloads []Workload `json:"workloads"`
+	Logs      []Log      `json:"logs,omitempty"`
+}
+
+// Log holds the last lines of a unit that just failed, without secrets.
+type Log struct {
+	Unit  string   `json:"unit"`
+	Lines []string `json:"lines"`
 }
 
 // Host holds host-level resource usage and throughput rates.

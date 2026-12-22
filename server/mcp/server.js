@@ -1,6 +1,7 @@
 const { McpServer } = require("@modelcontextprotocol/sdk/server/mcp.js");
 const { z } = require("zod");
 const service = require("./service");
+const manage = require("../monitors/manage");
 const { DASHBOARD_APP_URI, renderDashboardAppHtml } = require("./ui-app");
 const packageJson = require("../../package.json");
 
@@ -343,6 +344,42 @@ function createStatusboardMcpServer(authContext) {
     // -------------------------------------------------------------------------
     // Action / Remediation Tools
     // -------------------------------------------------------------------------
+    server.registerTool(
+        "save_monitor",
+        {
+            title: "Create or Change a Monitor",
+            description:
+                "Create a monitor, or change one when monitorId is given. Fields: name, type, url, hostname, port, interval, retryInterval, retries, timeout, method, statusCodes, keyword, invertKeyword, jsonPath, jsonPathOperator, expectedValue, conditions, options, severity, group, channels, recoveryChecks, slowMs, runbook, description, active. Fields left out keep their value.",
+            inputSchema: {
+                monitorId: z.number().int().positive().optional(),
+                fields: z.record(z.string(), z.unknown()),
+            },
+            annotations: { destructiveHint: false },
+        },
+        async ({ monitorId, fields }) => {
+            assertScope(authContext, "mcp:manage");
+            const result = monitorId
+                ? await manage.updateMonitor(userId, monitorId, fields)
+                : await manage.createMonitor(userId, fields);
+            return okToolResult(`Saved monitor "${result.monitor.name}".`, result);
+        }
+    );
+
+    server.registerTool(
+        "delete_monitor",
+        {
+            title: "Delete a Monitor",
+            description: "Delete a monitor with its history. This cannot be undone.",
+            inputSchema: { monitorId: z.number().int().positive() },
+            annotations: { destructiveHint: true },
+        },
+        async ({ monitorId }) => {
+            assertScope(authContext, "mcp:manage");
+            const result = await manage.deleteMonitor(userId, monitorId);
+            return okToolResult(`Deleted monitor "${result.name}".`, result);
+        }
+    );
+
     server.registerTool(
         "update_error_issues",
         {

@@ -11,6 +11,23 @@
             <form @submit.prevent="submit" @invalid.capture="advancedOpen = true">
                 <div class="ui-monitor-form">
                     <FormSection :title="$t('What to monitor')" :help="$t('whatToMonitorHelp')">
+                            <div v-if="isAdd" class="ui-monitor-form__kinds" role="group" :aria-label="$t('monitorKind')">
+                                <button
+                                    v-for="kind in monitorKinds"
+                                    :key="kind.type"
+                                    type="button"
+                                    class="ui-monitor-form__kind"
+                                    :aria-pressed="monitor.type === kind.type"
+                                    @click="monitor.type = kind.type"
+                                >
+                                    <font-awesome-icon :icon="kind.icon" />
+                                    <span class="ui-monitor-form__kind-name">{{ $t(kind.name) }}</span>
+                                    <span class="ui-monitor-form__kind-help">{{ $t(kind.help) }}</span>
+                                </button>
+                            </div>
+                            <p v-if="isAdd" class="form-text">
+                                <router-link to="/add-websites">{{ $t("addWebsitesLink") }}</router-link>
+                            </p>
 
                             <i18n-t
                                 v-if="monitor.type === 'globalping'"
@@ -57,7 +74,9 @@
                                             { value: 'group', label: $t('Group') },
                                         ] },
                                         { group: $t('Passive Monitor Type'), options: [
-                                            { value: 'push', label: 'Push' },
+                                            { value: 'push', label: $t('monitorKindJob') },
+                                            { value: 'vendor', label: $t('monitorKindVendor') },
+                                            { value: 'server-metric', label: $t('monitorKindServer') },
                                             { value: 'manual', label: $t('Manual') },
                                         ] },
                                         { group: $t('Specific Monitor Type'), options: [
@@ -229,7 +248,27 @@
                                 <AppButton variant="primary" @click="resetToken">
                                     {{ $t("Reset Token") }}
                                 </AppButton>
+                                <HeartbeatOptions v-model="monitor.options" :push-url="pushURL" />
                             </div>
+
+                            <VendorOptions
+                                v-if="monitor.type === 'vendor'"
+                                v-model="monitor.options"
+                                v-model:url="monitor.url"
+                                @named="monitor.name ||= $event"
+                            />
+
+                            <ServerMetricOptions
+                                v-if="monitor.type === 'server-metric' && monitor.options.metric"
+                                v-model="monitor.options"
+                                @named="monitor.name ||= $event"
+                            />
+
+                            <BrowserSteps
+                                v-if="monitor.type === 'real-browser'"
+                                :model-value="monitor.options.steps"
+                                @update:model-value="monitor.options = { ...monitor.options, steps: $event }"
+                            />
 
                             <!-- Keyword -->
                             <div v-if="monitor.type === 'keyword' || monitor.type === 'grpc-keyword'" class="my-3">
@@ -1358,6 +1397,14 @@
                                 class="my-3"
                             />
 
+                            <div v-if="isHttp" class="my-3">
+                                <AppCheckbox v-model="monitor.options.trace">{{ $t("monitorTrace") }}</AppCheckbox>
+                                <div class="form-text">{{ $t("monitorTraceHelp") }}</div>
+                                <AppCheckbox v-model="monitor.options.regions" class="mt-3">
+                                    {{ $t("monitorRegions") }}
+                                </AppCheckbox>
+                                <div class="form-text">{{ $t("monitorRegionsHelp") }}</div>
+                            </div>
                     </FormSection>
 
                     <FormSection :title="$t('How often to check')" :help="$t('howOftenHelp')">
@@ -1409,6 +1456,31 @@
                                 </div>
                             </div>
 
+                            <div class="my-3">
+                                <AppInput
+                                    v-model="monitor.recoveryThreshold"
+                                    type="number"
+                                    :label="$t('recoveryThreshold')"
+                                    :help="$t('recoveryThresholdHelp')"
+                                    required
+                                    min="1"
+                                    max="20"
+                                    step="1"
+                                />
+                            </div>
+
+                            <div class="my-3">
+                                <AppInput
+                                    v-model="monitor.slowThreshold"
+                                    type="number"
+                                    :label="$t('slowThreshold')"
+                                    :help="slowHelp"
+                                    min="0"
+                                    max="600000"
+                                    step="1"
+                                />
+                            </div>
+
                             <div v-if="monitor.maxretries" class="my-3">
                                 <AppInput
                                     v-model="monitor.retryInterval"
@@ -1441,6 +1513,26 @@
                                 <div class="form-text">
                                     {{ $t("alertSeverityHelp") }}
                                 </div>
+                            </div>
+
+                            <div v-if="escalationPolicies.length > 0" class="my-3">
+                                <AppSelect
+                                    v-model="monitor.escalationPolicyId"
+                                    :label="$t('Escalation policy')"
+                                    :options="escalationOptions"
+                                />
+                                <div class="form-text">
+                                    {{ $t("escalationPolicyHelp") }}
+                                </div>
+                            </div>
+
+                            <div class="my-3">
+                                <AppTextarea
+                                    v-model="monitor.runbook"
+                                    :label="$t('Runbook')"
+                                    :help="$t('runbookHelp')"
+                                    maxlength="10000"
+                                />
                             </div>
 
                             <p v-if="$root.notificationList.length === 0">
@@ -2706,9 +2798,34 @@
                             </template>
                     </FormSection>
 
+                    <p class="ui-monitor-form__summary" data-testid="monitor-summary">{{ summary }}</p>
+                    <p
+                        v-if="testResult"
+                        class="ui-monitor-form__result"
+                        :class="{ 'ui-monitor-form__result--down': !testResult.up }"
+                        role="status"
+                    >
+                        <font-awesome-icon :icon="testResult.up ? 'check-circle' : 'times-circle'" />
+                        <span>
+                            <strong>{{ $t(testResult.up ? "monitorTestUp" : "monitorTestDown") }}</strong>
+                            {{ testResult.message }}
+                            <template v-if="testResult.ping !== null">({{ testResult.ping }} ms)</template>
+                        </span>
+                    </p>
+
                     <div class="ui-monitor-form__bar">
                         <AppButton variant="ghost" type="button" :to="cancelRoute">
                             {{ $t("Cancel") }}
+                        </AppButton>
+                        <AppButton
+                            v-if="canTest"
+                            variant="secondary"
+                            type="button"
+                            :loading="testing"
+                            data-testid="test-button"
+                            @click="test"
+                        >
+                            {{ $t("monitorTest") }}
                         </AppButton>
                         <AppButton
                             id="monitor-submit-btn"
@@ -2765,6 +2882,10 @@ import { timeDurationFormatter } from "../util-frontend";
 import isFQDN from "validator/lib/isFQDN";
 import isIP from "validator/lib/isIP";
 import HiddenInput from "../components/HiddenInput.vue";
+import BrowserSteps from "../components/monitor/BrowserSteps.vue";
+import HeartbeatOptions from "../components/monitor/HeartbeatOptions.vue";
+import ServerMetricOptions from "../components/monitor/ServerMetricOptions.vue";
+import VendorOptions from "../components/monitor/VendorOptions.vue";
 import EditMonitorConditions from "../components/EditMonitorConditions.vue";
 
 const toast = useToast();
@@ -2782,6 +2903,21 @@ const defaultValueList = {
     },
 };
 
+const MONITOR_KINDS = [
+    { type: "http", icon: "link", name: "monitorKindWebsite", help: "monitorKindWebsiteHelp" },
+    { type: "push", icon: "clock", name: "monitorKindJob", help: "monitorKindJobHelp" },
+    { type: "real-browser", icon: "desktop", name: "monitorKindBrowser", help: "monitorKindBrowserHelp" },
+    { type: "vendor", icon: "stream", name: "monitorKindVendor", help: "monitorKindVendorHelp" },
+    { type: "server-metric", icon: "tachometer-alt", name: "monitorKindServer", help: "monitorKindServerHelp" },
+    { type: "port", icon: "server", name: "monitorKindPort", help: "monitorKindPortHelp" },
+];
+
+const FIRST_OPTIONS = {
+    vendor: { vendor: "" },
+    // A forecast that disks fill up is the alert most people miss
+    "server-metric": { serverId: null, metric: "disk_days", limit: 14, minutes: 5 },
+};
+
 const monitorDefaults = {
     type: "http",
     name: "",
@@ -2797,7 +2933,11 @@ const monitorDefaults = {
     retryInterval: 60,
     resendInterval: 0,
     severity: "normal",
-    maxretries: 0,
+    maxretries: 1,
+    escalationPolicyId: null,
+    recoveryThreshold: 1,
+    slowThreshold: 0,
+    runbook: "",
     retryOnlyOnStatusCodeFailure: false,
     notificationIDList: {},
     ignoreTls: false,
@@ -2850,6 +2990,10 @@ const monitorDefaults = {
 
 export default {
     components: {
+        BrowserSteps,
+        HeartbeatOptions,
+        ServerMetricOptions,
+        VendorOptions,
         HiddenInput,
         ActionSelect,
         ProxyDialog,
@@ -2870,6 +3014,7 @@ export default {
             processing: false,
             monitor: {
                 notificationIDList: {},
+                options: {},
                 // Do not add default value here, please check init() method
             },
             domainExpiryUnsupportedReason: null,
@@ -2902,6 +3047,7 @@ export default {
                 mongodb: "mongodb://username:password@host:port/database",
             },
             draftGroupName: null,
+            escalationPolicies: [],
             remoteBrowsersEnabled: false,
             lowIntervalConfirmation: {
                 confirmed: false,
@@ -2910,10 +3056,29 @@ export default {
             pm2ProcessOptions: [],
             pm2ProcessLoading: false,
             pm2ProcessError: "",
+            testing: false,
+            testResult: null,
         };
     },
 
     computed: {
+        escalationOptions() {
+            return [
+                { value: null, label: this.$t("escalationNone") },
+                ...this.escalationPolicies.map((policy) => ({ value: policy.id, label: policy.name })),
+            ];
+        },
+
+        /** @returns {string} Help for the slow limit, with a suggestion from the last 24 hours when there is one */
+        slowHelp() {
+            const average = Math.round(Number(this.$root.avgPingList[this.monitor.id]));
+            if (!average) {
+                return this.$t("slowThresholdHelp");
+            }
+            const suggested = Math.ceil((average * 3) / 100) * 100;
+            return `${this.$t("slowThresholdHelp")} ${this.$t("slowThresholdAverage", { average, suggested })}`;
+        },
+
         timeoutStep() {
             return this.monitor.type === "ping" ? 1 : 0.1;
         },
@@ -3205,6 +3370,37 @@ message HealthCheckResponse {
             }
         },
 
+        monitorKinds() {
+            return MONITOR_KINDS;
+        },
+
+        isHttp() {
+            return ["http", "keyword", "json-query"].includes(this.monitor.type);
+        },
+
+        canTest() {
+            return !["push", "group", "manual", "server-agent", "server-project"].includes(this.monitor.type);
+        },
+
+        /** @returns {string} What this monitor will do, in a sentence */
+        summary() {
+            const { type, url, hostname, name, interval, maxretries, notificationIDList, options } = this.monitor;
+            const target = (["vendor", "server-metric"].includes(type) ? name : hostname || url) || name || this.$t("summaryTarget");
+            const every = timeDurationFormatter.secondsToHumanReadableFormat(interval);
+            const channels = this.$root.notificationList
+                .filter((channel) => notificationIDList?.[channel.id])
+                .map((channel) => channel.name)
+                .join(", ");
+            const what =
+                type === "push"
+                    ? this.$t(options.schedule ? "summaryCron" : "summaryPush", { every, schedule: options.schedule })
+                    : this.$t("summaryCheck", { target, every });
+            const alert = channels
+                ? this.$t("summaryAlert", { count: Number(maxretries || 0) + 1, channels })
+                : this.$t("summaryNoAlert");
+            return `${what} ${alert}`;
+        },
+
         supportsConditions() {
             return this.$root.monitorTypeList[this.monitor.type]?.supportsConditions || false;
         },
@@ -3281,6 +3477,15 @@ message HealthCheckResponse {
 
         "monitor.type"(newType, oldType) {
             this.checkDomain();
+            this.testResult = null;
+
+            if (oldType && (this.isAdd || this.typeOfOptions !== newType)) {
+                this.monitor.options = structuredClone(FIRST_OPTIONS[newType] ?? {});
+            }
+            this.typeOfOptions = newType;
+            if (["vendor", "server-metric"].includes(newType) && this.monitor.url === defaultValueList.http.url) {
+                this.monitor.url = "";
+            }
 
             if (newType === "pm2") {
                 this.loadPM2ProcessList();
@@ -3496,6 +3701,9 @@ message HealthCheckResponse {
     },
     mounted() {
         this.init();
+        this.$root.getSocket().emit("getEscalationPolicies", (res) => {
+            this.escalationPolicies = res.ok ? res.policies : [];
+        });
 
         let acceptedStatusCodeOptions = ["100-199", "200-299", "300-399", "400-499", "500-599"];
 
@@ -3579,11 +3787,22 @@ message HealthCheckResponse {
             if (this.isAdd) {
                 this.monitor = {
                     ...monitorDefaults,
+                    options: {},
                     ping_count: 3,
                     ping_numeric: true,
                     packetSize: 56,
                     ping_per_request_timeout: 2,
                 };
+                // Link from a server page
+                if (this.$route.query.type === "server-metric") {
+                    this.monitor.type = "server-metric";
+                    this.monitor.url = "";
+                    this.monitor.options = {
+                        ...FIRST_OPTIONS["server-metric"],
+                        serverId: Number(this.$route.query.server) || null,
+                    };
+                    this.typeOfOptions = "server-metric";
+                }
 
                 if (this.$root.proxyList && !this.monitor.proxyId) {
                     const proxy = this.$root.proxyList.find((proxy) => proxy.default);
@@ -3608,7 +3827,8 @@ message HealthCheckResponse {
                             }
                         }
 
-                        this.monitor = res.monitor;
+                        this.typeOfOptions = res.monitor.type;
+                        this.monitor = { ...res.monitor, options: res.monitor.options ?? {} };
 
                         if (this.isClone) {
                             /*
@@ -3823,6 +4043,22 @@ message HealthCheckResponse {
             }
 
             return true;
+        },
+
+        /**
+         * Run the check once, without saving
+         * @returns {void}
+         */
+        test() {
+            if (!this.isInputValid()) {
+                return;
+            }
+            this.testing = true;
+            this.testResult = null;
+            this.$root.getSocket().emit("testMonitor", this.monitor, (res) => {
+                this.testing = false;
+                this.testResult = res.ok ? res : { up: false, message: res.msg, ping: null };
+            });
         },
 
         resetToken() {
@@ -4194,5 +4430,65 @@ message HealthCheckResponse {
 
 .ui-editmonitor__btn-group :deep(.ui-btn) {
     flex: 1;
+}
+
+.ui-monitor-form__kinds {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+    gap: var(--space-2);
+}
+
+.ui-monitor-form__kind {
+    display: grid;
+    gap: var(--space-1);
+    justify-items: start;
+    align-content: start;
+    padding: var(--space-3);
+    font: inherit;
+    text-align: left;
+    color: var(--text-primary);
+    background-color: var(--surface-raised);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-control);
+    cursor: pointer;
+}
+
+.ui-monitor-form__kind:hover {
+    background-color: var(--surface-hover);
+}
+
+.ui-monitor-form__kind[aria-pressed="true"] {
+    border-color: var(--color-accent-500);
+    box-shadow: inset 0 0 0 1px var(--color-accent-500);
+}
+
+.ui-monitor-form__kind-name {
+    font-weight: 500;
+}
+
+.ui-monitor-form__kind-help {
+    font-size: var(--text-size-caption);
+    color: var(--text-secondary);
+}
+
+.ui-monitor-form__summary {
+    margin: 0;
+    max-width: 65ch;
+    color: var(--text-primary);
+}
+
+.ui-monitor-form__result {
+    display: flex;
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-3);
+    color: var(--text-primary);
+    border: 1px solid var(--color-up);
+    border-radius: var(--radius-control);
+    overflow-wrap: anywhere;
+}
+
+.ui-monitor-form__result--down {
+    border-color: var(--color-down);
 }
 </style>

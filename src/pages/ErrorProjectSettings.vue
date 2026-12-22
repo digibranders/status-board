@@ -25,6 +25,8 @@
                     </div>
                 </form>
 
+                <ProjectRules class="ui-eset__section" :project-id="project.id" />
+
                 <section class="ui-eset__section">
                     <h2>{{ $t("Client key (DSN)") }}</h2>
                     <p class="ui-eset__note">{{ $t("errorDsnHelp") }}</p>
@@ -87,11 +89,12 @@
 import Confirm from "../components/Confirm.vue";
 import CodeBlock from "../components/errors/CodeBlock.vue";
 import ProjectFields from "../components/errors/ProjectFields.vue";
+import ProjectRules from "../components/errors/ProjectRules.vue";
 import errors from "../mixins/errors";
 import { PLATFORMS } from "../util-error-platforms";
 
 export default {
-    components: { Confirm, CodeBlock, ProjectFields },
+    components: { Confirm, CodeBlock, ProjectFields, ProjectRules },
     mixins: [errors],
     data() {
         return {

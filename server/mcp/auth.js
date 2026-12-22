@@ -5,6 +5,7 @@ const passwordHash = require("../password-hash");
 const { Settings } = require("../settings");
 const { getSession, getDisableAuthSession, auth } = require("../better-auth");
 const { getSessionFromBearer } = require("../mobile/session");
+const { adminOwnerOf } = require("../team/access");
 
 let oauthTablesReady = false;
 
@@ -174,7 +175,7 @@ async function verifyStatusboardApiKey(key) {
         userId: String(row.user_id),
         method: "api_key",
         keyId: row.id,
-        scopes: ["mcp:read", "mcp:write"],
+        scopes: ["mcp:read", "mcp:write", ...(row.can_manage ? ["mcp:manage"] : [])],
     };
 }
 
@@ -245,13 +246,25 @@ async function verifyOAuthAccessToken(token, req) {
 }
 
 /**
- * Resolve the authenticated Statusboard user from an HTTP request.
+ * Resolve the workspace an HTTP request may work on. API and MCP can change everything, so an account that is not an
+ * admin of the team gets nothing, also when its key or token was made while it still was one.
+ * @param {import("express").Request} req Express request
+ * @returns {Promise<?object>} Auth context whose userId is the owner of the data, or null
+ */
+async function resolveRequestAuth(req) {
+    const ctx = await authenticate(req);
+    const userId = ctx && (await adminOwnerOf(ctx.userId));
+    return userId ? { ...ctx, userId } : null;
+}
+
+/**
+ * Find the account that sent an HTTP request.
  * Supports: disableAuth, Statusboard API keys (`uk...`), BetterAuth API keys, OAuth 2.1 tokens,
  * BetterAuth Bearer session tokens, and BetterAuth HTTP-only session cookies.
  * @param {import("express").Request} req Express request
  * @returns {Promise<?{userId: string, method: string, scopes: string[], clientId?: string, keyId?: number}>} Auth context or null
  */
-async function resolveRequestAuth(req) {
+async function authenticate(req) {
     let disableAuth = false;
     try {
         disableAuth = Boolean(await Settings.get("disableAuth"));

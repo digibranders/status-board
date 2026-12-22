@@ -32,6 +32,16 @@
             :options="conditionVariables.map((v) => ({ value: v.id, label: $t(v.id) }))"
         />
 
+        <AppInput
+            v-if="takesArgument"
+            v-model="model.argument"
+            type="text"
+            :aria-label="$t(`conditionArgument_${model.variable}`)"
+            :placeholder="$t(`conditionArgument_${model.variable}`)"
+            data-testid="condition-argument"
+            required
+        />
+
         <AppSelect
             v-model="model.operator"
             data-testid="condition-operator"
@@ -105,6 +115,24 @@ export default {
             set(value) {
                 this.$emit("update:modelValue", value);
             },
+        },
+
+        /** @returns {boolean} True for a header or a JSON field, which needs a name */
+        takesArgument() {
+            return Boolean(this.conditionVariables.find((v) => v.id === this.model.variable)?.argument);
+        },
+    },
+
+    watch: {
+        "model.variable"(variable) {
+            if (!this.takesArgument) {
+                delete this.model.argument;
+            }
+            // Text and numbers have different operators
+            const operators = this.getVariableOperators(variable);
+            if (!operators.some((operator) => operator.id === this.model.operator)) {
+                this.model.operator = operators[0]?.id;
+            }
         },
     },
 

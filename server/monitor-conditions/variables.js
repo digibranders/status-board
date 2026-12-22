@@ -17,10 +17,18 @@ class ConditionVariable {
     operators = {};
 
     /**
+     * True when the condition also names which one, such as the name of a header
+     * @type {boolean}
+     */
+    argument;
+
+    /**
      * @param {string} id ID of variable
      * @param {import("./operators").ConditionOperator[]} operators Operators the condition supports
+     * @param {boolean} argument Whether the condition also names which one
      */
-    constructor(id, operators = []) {
+    constructor(id, operators = [], argument = false) {
+        this.argument = argument;
         this.id = id;
         this.operators = operators;
     }

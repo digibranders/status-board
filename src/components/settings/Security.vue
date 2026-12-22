@@ -64,7 +64,7 @@
                 </div>
             </div>
 
-            <div class="ui-security__section ui-security__section--bordered">
+            <div v-if="$root.isAdmin" class="ui-security__section ui-security__section--bordered">
                 <!-- Advanced -->
                 <h5 class="ui-security__subheading">{{ $t("Advanced") }}</h5>
 

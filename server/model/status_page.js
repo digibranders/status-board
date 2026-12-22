@@ -8,6 +8,7 @@ const { marked } = require("marked");
 const { Feed } = require("feed");
 const config = require("../config");
 const dayjs = require("dayjs");
+const { withUpdates } = require("../status-pages/updates");
 
 const { setting } = require("../util-server");
 const {
@@ -320,7 +321,7 @@ class StatusPage extends BeanModel {
             "pin = 1 AND active = 1 AND status_page_id = ? ORDER BY created_date DESC",
             [statusPage.id]
         );
-        incidents = incidents.map((i) => i.toPublicJSON());
+        incidents = await withUpdates(incidents.map((i) => i.toPublicJSON()));
 
         let maintenanceList = await StatusPage.getMaintenanceList(statusPage.id);
 
@@ -447,6 +448,7 @@ class StatusPage extends BeanModel {
             published: !!this.published,
             showTags: !!this.show_tags,
             domainNameList: this.getDomainNameList(),
+            hasPassword: !!this.password,
             customCSS: this.custom_css,
             footerText: this.footer_text,
             showPoweredBy: !!this.show_powered_by,
@@ -456,6 +458,8 @@ class StatusPage extends BeanModel {
             showCertificateExpiry: !!this.show_certificate_expiry,
             showOnlyLastHeartbeat: !!this.show_only_last_heartbeat,
             rssTitle: this.rss_title,
+            showDailyBars: !!this.show_daily_bars,
+            allowSubscribe: !!this.allow_subscribe,
         };
     }
 
@@ -483,6 +487,8 @@ class StatusPage extends BeanModel {
             showCertificateExpiry: !!this.show_certificate_expiry,
             showOnlyLastHeartbeat: !!this.show_only_last_heartbeat,
             rssTitle: this.rss_title,
+            showDailyBars: !!this.show_daily_bars,
+            allowSubscribe: !!this.allow_subscribe,
         };
     }
 
@@ -548,7 +554,7 @@ class StatusPage extends BeanModel {
         }
 
         return {
-            incidents: incidents.map((i) => i.toPublicJSON()),
+            incidents: await withUpdates(incidents.map((i) => i.toPublicJSON())),
             total,
             nextCursor,
             hasMore,

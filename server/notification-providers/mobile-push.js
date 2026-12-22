@@ -1,5 +1,6 @@
 const NotificationProvider = require("./notification-provider");
 const { buildAlertSpec, describeAlert } = require("../mobile/push-payload");
+const { seesMonitor } = require("../team/access");
 
 /**
  * Pushes alerts to the phones registered by the app. The channel belongs to a user and reaches every enabled device
@@ -82,7 +83,10 @@ class MobilePush extends NotificationProvider {
                     options.tag = replaceTag;
                 }
             }
-            delivery = await sender.send(notification.userId, buildAlertSpec(desc, options));
+            const spec = buildAlertSpec(desc, options);
+            delivery = await sender.send(notification.userId, spec, {
+                forScope: (scope) => (desc.monitorId && seesMonitor(scope, desc.monitorId) ? spec : null),
+            });
         }
 
         const noun = delivery.total === 1 ? "device" : "devices";

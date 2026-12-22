@@ -1,5 +1,5 @@
 const { ConditionExpressionGroup, ConditionExpression, LOGICAL } = require("./expression");
-const { operatorMap } = require("./operators");
+const { defaultNumberOperators, operatorMap } = require("./operators");
 
 /**
  * @param {ConditionExpression} expression Expression to evaluate
@@ -26,7 +26,13 @@ function evaluateExpression(expression, context) {
         throw new Error("Variable missing in context: " + expression.variable);
     }
 
-    return operator.test(context[expression.variable], expression.value);
+    const value = context[expression.variable];
+    const tested = expression.argument === undefined ? value : value[expression.argument];
+    // A header or field that is not there has no size to compare
+    if (tested === "" && defaultNumberOperators.includes(operator)) {
+        return false;
+    }
+    return operator.test(tested, expression.value);
 }
 
 /**

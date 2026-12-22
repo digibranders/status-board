@@ -17,6 +17,7 @@ import (
 	"github.com/digibranders/statusboard/agent/internal/cgroups"
 	"github.com/digibranders/statusboard/agent/internal/docker"
 	"github.com/digibranders/statusboard/agent/internal/hostmetrics"
+	"github.com/digibranders/statusboard/agent/internal/logtail"
 	"github.com/digibranders/statusboard/agent/internal/push"
 	"github.com/digibranders/statusboard/agent/internal/software"
 	"github.com/digibranders/statusboard/agent/internal/spool"
@@ -41,6 +42,7 @@ type Config struct {
 	Interval     time.Duration
 	DockerSocket string
 	SpoolDir     string
+	LogTail      bool
 	ProcRoot     string
 	CgroupRoot   string
 	HTTPClient   *http.Client
@@ -68,6 +70,7 @@ func main() {
 	flag.DurationVar(&cfg.Interval, "interval", intervalDefault, "Collection interval")
 	flag.StringVar(&cfg.DockerSocket, "docker-socket", envOr("SB_DOCKER_SOCKET", ""), "Optional Docker socket path")
 	flag.StringVar(&cfg.SpoolDir, "spool-dir", envOr("SB_SPOOL_DIR", defaultSpoolDir), "Directory for buffered samples")
+	flag.BoolVar(&cfg.LogTail, "log-tail", envOr("SB_LOG_TAIL", "on") != "off", "Send the last log lines of a unit when it fails")
 	flag.Parse()
 
 	if cfg.URL == "" || cfg.Token == "" {
@@ -108,6 +111,10 @@ func run(ctx context.Context, cfg Config) error {
 	cgCol := cgroups.New(cfg.CgroupRoot, cfg.ProcRoot)
 	dockerCli := docker.New(cfg.DockerSocket)
 	pushCli := push.New(cfg.URL, cfg.Token, cfg.HTTPClient)
+	var logs *logtail.Watcher
+	if cfg.LogTail {
+		logs = &logtail.Watcher{Read: logtail.Journal}
+	}
 	agentVersion := strings.TrimSpace(versionText)
 
 	var lastInventorySent time.Time
@@ -126,7 +133,8 @@ func run(ctx context.Context, cfg Config) error {
 			log.Printf("cgroup sample error: %v", err)
 		}
 
-		if units, err := systemdstate.Read(ctx); err == nil && len(units) > 0 {
+		units, err := systemdstate.Read(ctx)
+		if err == nil && len(units) > 0 {
 			for i := range workloads {
 				if workloads[i].Kind == "systemd" {
 					if st, ok := units[workloads[i].Name]; ok {
@@ -157,11 +165,16 @@ func run(ctx context.Context, cfg Config) error {
 			}
 		}
 
-		if err := sp.Add(wire.Sample{
+		sample := wire.Sample{
 			TS:        now.Unix(),
 			Host:      host,
 			Workloads: workloads,
-		}); err != nil {
+		}
+		// Without an answer from systemd nothing counts as failed, which would report old failures again later
+		if logs != nil && err == nil && len(units) > 0 {
+			sample.Logs = logs.Check(ctx, units)
+		}
+		if err := sp.Add(sample); err != nil {
 			log.Printf("spool add error: %v", err)
 		}
 

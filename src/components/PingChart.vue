@@ -1,7 +1,7 @@
 <template>
     <div>
         <div class="chart-wrapper" :class="{ loading: loading }">
-            <Line :data="chartData" :options="chartOptions" />
+            <Line :data="chartData" :options="chartOptions" :plugins="chartPlugins" />
         </div>
     </div>
 </template>
@@ -22,6 +22,7 @@ import {
 } from "chart.js";
 import "chartjs-adapter-dayjs-4";
 import { Line } from "vue-chartjs";
+import { markerOptions, markersPlugin } from "../util-chart-markers";
 import { UP, DOWN, PENDING, MAINTENANCE } from "../util.ts";
 
 Chart.register(
@@ -37,9 +38,17 @@ Chart.register(
     Legend
 );
 
+// One array for good, a new one would build the chart again
+const MARKER_PLUGINS = [markersPlugin];
+
 export default {
     components: { Line },
     props: {
+        /** What changed, from getMarkers */
+        markers: {
+            type: Array,
+            default: () => [],
+        },
         /** ID of monitor */
         monitorId: {
             type: Number,
@@ -146,6 +155,7 @@ export default {
                 },
                 bounds: "ticks",
                 plugins: {
+                    markers: markerOptions(this.markers, this.$t),
                     tooltip: {
                         mode: "nearest",
                         intersect: false,
@@ -202,6 +212,9 @@ export default {
                 return this.getChartDatapointsFromStats();
             }
         },
+    },
+    created() {
+        this.chartPlugins = MARKER_PLUGINS;
     },
     methods: {
         /**

@@ -1,10 +1,12 @@
 const express = require("express");
 const zlib = require("node:zlib");
+const { R } = require("redbean-node");
 const { promisify } = require("node:util");
 const { log } = require("../../src/util");
 const { Settings } = require("../settings");
 const { findByToken } = require("../errors/projects");
 const { saveChunk, assemble } = require("../errors/artifacts");
+const { recordRelease } = require("../errors/triage");
 
 const CHUNK_BYTES = 8 * 1024 * 1024;
 const REQUEST_BYTES = 32 * 1024 * 1024;
@@ -13,7 +15,7 @@ const gunzip = promisify(zlib.gunzip);
 
 /**
  * The part of Sentry's web API that `sentry-cli` and the build plugins call to upload source maps and record
- * releases. Releases are not stored: events already carry their release name.
+ * releases and deploys.
  * @returns {express.Router} Router
  */
 function createErrorUploadRouter() {
@@ -91,14 +93,29 @@ function createErrorUploadRouter() {
         }
     });
 
-    const release = (request, response) => {
+    /**
+     * @param {express.Request} request Request
+     * @param {object} options What else is known
+     * @param {boolean} options.deployed Was it deployed just now?
+     * @returns {Promise<string>} The stored version
+     */
+    const store = async (request, { deployed = false } = {}) => {
+        const version = String(request.params.version ?? request.body?.version ?? "").slice(0, 200);
+        const refs = Array.isArray(request.body?.refs) ? request.body.refs : [];
+        const commit = [refs[0]?.commit, version].find((sha) => /^[0-9a-f]{40}$/i.test(String(sha))) ?? "";
+        await recordRelease(R.knex, request.errorProject.id, version, { deployed, commit });
+        return version;
+    };
+    const release = async (request, response) => {
+        const version = await store(request);
         response.status(request.method === "POST" ? 201 : 200).json({
-            version: request.params.version ?? request.body?.version,
+            version,
             projects: [{ slug: request.errorProject.slug, name: request.errorProject.name }],
             dateCreated: new Date().toISOString(),
         });
     };
-    const deploy = (request, response) => {
+    const deploy = async (request, response) => {
+        await store(request, { deployed: true });
         response.status(201).json({ id: "1", environment: request.body?.environment ?? "production" });
     };
     // One registration per path, so every parameter name belongs to exactly one pattern
@@ -108,7 +125,7 @@ function createErrorUploadRouter() {
         router.post(`${path}/:version/deploys`, deploy);
     }
 
-    // Commits are not tracked. An empty list tells the build tools so, where a 404 would stop them.
+    // Commit lists are not tracked, only the commit a release was built from. An empty list tells the build tools so, where a 404 would stop them.
     router.get("/api/0/organizations/:org/repos", (_request, response) => {
         response.json([]);
     });

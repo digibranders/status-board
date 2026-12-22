@@ -46,6 +46,12 @@ const {
 const { R } = require("redbean-node");
 const { BeanModel } = require("redbean-node/dist/bean-model");
 const { Notification } = require("../notification");
+const { getOutageEngine, onStateChange } = require("../outages");
+const { collectEvidence } = require("../outages/evidence");
+const { deadlineOf } = require("../heartbeats/schedule");
+const { checkHttpConditions } = require("../monitors/http-conditions");
+const { optionsOf } = require("../monitors/options");
+const { SlowTracker } = require("../outages/slow");
 const { SEVERITIES } = require("../mobile/push-payload");
 const { findOutageStart } = require("../mobile/incidents");
 const { Proxy } = require("../proxy");
@@ -153,6 +159,10 @@ class Monitor extends BeanModel {
             retryOnlyOnStatusCodeFailure: Boolean(this.retry_only_on_status_code_failure),
             resendInterval: this.resendInterval,
             severity: this.severity ?? "normal",
+            escalationPolicyId: this.escalation_policy_id ?? null,
+            recoveryThreshold: this.recovery_threshold ?? 1,
+            slowThreshold: this.slow_threshold ?? 0,
+            runbook: this.runbook ?? "",
             keyword: this.keyword,
             invertKeyword: this.isInvertKeyword(),
             expiryNotification: this.isEnabledExpiryNotification(),
@@ -254,6 +264,7 @@ class Monitor extends BeanModel {
                 tlsCert: this.tlsCert,
                 tlsKey: this.tlsKey,
                 kafkaProducerSaslOptions: JSON.parse(this.kafkaProducerSaslOptions),
+                options: optionsOf(this),
                 rabbitmqUsername: this.rabbitmqUsername,
                 rabbitmqPassword: this.rabbitmqPassword,
                 sshUsername: this.sshUsername,
@@ -416,6 +427,416 @@ class Monitor extends BeanModel {
     }
 
     /**
+     * Run the check once, without storing anything about its result
+     * @param {object} bean Heartbeat to fill in
+     * @returns {Promise<void>}
+     * @throws {Error} When the target is down
+     */
+    async check(bean) {
+        if (this.type === "http" || this.type === "keyword" || this.type === "json-query") {
+            // Do not do any queries/high loading things before the "bean.ping"
+            let startTime = dayjs().valueOf();
+
+            // HTTP basic auth
+            let basicAuthHeader = {};
+            if (this.auth_method === "basic") {
+                basicAuthHeader = {
+                    Authorization: "Basic " + encodeBase64(this.basic_auth_user, this.basic_auth_pass),
+                };
+            }
+
+            // Bearer token auth
+            let bearerAuthHeader = {};
+            if (this.auth_method === "bearer") {
+                bearerAuthHeader = {
+                    Authorization: "Bearer " + this.bearer_token,
+                };
+            }
+
+            // OIDC: Basic client credential flow.
+            // Additional grants might be implemented in the future
+            let oauth2AuthHeader = {};
+            if (this.auth_method === "oauth2-cc") {
+                try {
+                    if (
+                        this.oauthAccessToken === undefined ||
+                        new Date(this.oauthAccessToken.expires_at * 1000) <= new Date()
+                    ) {
+                        this.oauthAccessToken = await this.makeOidcTokenClientCredentialsRequest();
+                    }
+                    oauth2AuthHeader = {
+                        Authorization:
+                            this.oauthAccessToken.token_type + " " + this.oauthAccessToken.access_token,
+                    };
+                } catch (e) {
+                    throw new Error("The oauth config is invalid. " + e.message);
+                }
+            }
+
+            let agentFamily = undefined;
+            if (this.ipFamily === "ipv4") {
+                agentFamily = 4;
+            }
+            if (this.ipFamily === "ipv6") {
+                agentFamily = 6;
+            }
+
+            const httpsAgentOptions = {
+                maxCachedSessions: 0, // Use Custom agent to disable session reuse (https://github.com/nodejs/node/issues/3940)
+                rejectUnauthorized: !this.getIgnoreTls(),
+                secureOptions: crypto.constants.SSL_OP_LEGACY_SERVER_CONNECT,
+                autoSelectFamily: true,
+                ...(agentFamily ? { family: agentFamily } : {}),
+            };
+
+            const httpAgentOptions = {
+                maxCachedSessions: 0,
+                autoSelectFamily: true,
+                ...(agentFamily ? { family: agentFamily } : {}),
+            };
+
+            log.debug("monitor", `[${this.name}] Prepare Options for axios`);
+
+            let contentType = null;
+            let bodyValue = null;
+
+            if (this.body && typeof this.body === "string" && this.body.trim().length > 0) {
+                if (!this.httpBodyEncoding || this.httpBodyEncoding === "json") {
+                    try {
+                        bodyValue = JSON.parse(this.body);
+                        contentType = "application/json";
+                    } catch (e) {
+                        throw new Error("Your JSON body is invalid. " + e.message);
+                    }
+                } else if (this.httpBodyEncoding === "form") {
+                    bodyValue = this.body;
+                    contentType = "application/x-www-form-urlencoded";
+                } else if (this.httpBodyEncoding === "xml") {
+                    bodyValue = this.body;
+                    contentType = "text/xml; charset=utf-8";
+                }
+            }
+
+            // Axios Options
+            const options = {
+                url: this.url,
+                method: (this.method || "get").toLowerCase(),
+                timeout: this.timeout * 1000,
+                headers: {
+                    Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.9",
+                    ...(contentType ? { "Content-Type": contentType } : {}),
+                    ...basicAuthHeader,
+                    ...bearerAuthHeader,
+                    ...oauth2AuthHeader,
+                    ...(this.headers ? JSON.parse(this.headers) : {}),
+                },
+                maxRedirects: this.maxredirects,
+                validateStatus: (status) => {
+                    return checkStatusCode(status, this.getAcceptedStatuscodes());
+                },
+                signal: axiosAbortSignal((this.timeout + 10) * 1000),
+            };
+
+            if (bodyValue) {
+                options.data = bodyValue;
+            }
+
+            if (this.cacheBust) {
+                const randomFloatString = Math.random().toString(36);
+                const cacheBust = randomFloatString.substring(2);
+                options.params = {
+                    statusboard_cachebuster: cacheBust,
+                };
+            }
+
+            if (this.proxy_id) {
+                const proxy = await R.load("proxy", this.proxy_id);
+
+                if (proxy && proxy.active) {
+                    const { httpAgent, httpsAgent } = Proxy.createAgents(proxy, {
+                        httpsAgentOptions: httpsAgentOptions,
+                        httpAgentOptions: httpAgentOptions,
+                    });
+
+                    options.proxy = false;
+                    options.httpAgent = httpAgent;
+                    options.httpsAgent = httpsAgent;
+                }
+            }
+
+            if (!options.httpAgent) {
+                options.httpAgent = new http.Agent(httpAgentOptions);
+            }
+
+            if (!options.httpsAgent) {
+                let jar = new CookieJar();
+                let httpsCookieAgentOptions = {
+                    ...httpsAgentOptions,
+                    cookies: { jar },
+                };
+                options.httpsAgent = new HttpsCookieAgent(httpsCookieAgentOptions);
+            }
+
+            if (this.auth_method === "mtls") {
+                if (this.tlsCert !== null && this.tlsCert !== "") {
+                    options.httpsAgent.options.cert = Buffer.from(this.tlsCert);
+                }
+                if (this.tlsCa !== null && this.tlsCa !== "") {
+                    options.httpsAgent.options.ca = Buffer.from(this.tlsCa);
+                }
+                if (this.tlsKey !== null && this.tlsKey !== "") {
+                    options.httpsAgent.options.key = Buffer.from(this.tlsKey);
+                }
+            }
+
+            let tlsInfo = {};
+            // Store tlsInfo when secureConnect event is emitted
+            // The keylog event listener is a workaround to access the tlsSocket
+            options.httpsAgent.once("keylog", async (line, tlsSocket) => {
+                tlsSocket.once("secureConnect", async () => {
+                    tlsInfo = checkCertificate(tlsSocket);
+                    tlsInfo.valid = tlsSocket.authorized || false;
+                    tlsInfo.hostnameMatchMonitorUrl = checkCertificateHostname(
+                        tlsInfo.certInfo.raw,
+                        this.getUrl()?.hostname
+                    );
+
+                    await this.handleTlsInfo(tlsInfo);
+                });
+            });
+
+            this.traceId = null;
+            if (optionsOf(this).trace) {
+                this.traceId = crypto.randomBytes(16).toString("hex");
+                options.headers["sentry-trace"] = `${this.traceId}-${crypto.randomBytes(8).toString("hex")}`;
+            }
+
+            log.debug("monitor", `[${this.name}] Axios Options: ${JSON.stringify(options)}`);
+            log.debug("monitor", `[${this.name}] Axios Request`);
+
+            // Make Request
+            let res = await this.makeAxiosRequest(options);
+
+            bean.msg = `${res.status} - ${res.statusText}`;
+            bean.ping = dayjs().valueOf() - startTime;
+
+            // in the frontend, the save response is only shown if the saveErrorResponse is set
+            if (this.getSaveResponse() && this.getSaveErrorResponse()) {
+                await this.saveResponseData(bean, res.data);
+            }
+
+            // fallback for if kelog event is not emitted, but we may still have tlsInfo,
+            // e.g. if the connection is made through a proxy
+            if (this.getUrl()?.protocol === "https:" && tlsInfo.valid === undefined) {
+                const tlsSocket = res.request.res.socket;
+
+                if (tlsSocket) {
+                    tlsInfo = checkCertificate(tlsSocket);
+                    tlsInfo.valid = tlsSocket.authorized || false;
+                    tlsInfo.hostnameMatchMonitorUrl = checkCertificateHostname(
+                        tlsInfo.certInfo.raw,
+                        this.getUrl()?.hostname
+                    );
+
+                    await this.handleTlsInfo(tlsInfo);
+                }
+            }
+
+            // eslint-disable-next-line eqeqeq
+            if (process.env.STATUSBOARD_LOG_RESPONSE_BODY_MONITOR_ID == this.id) {
+                log.info("monitor", res.data);
+            }
+
+            await checkHttpConditions(this, res, bean.ping);
+
+            if (this.type === "http") {
+                bean.status = UP;
+            } else if (this.type === "keyword") {
+                let data = res.data;
+
+                // Convert to string for object/array
+                if (typeof data !== "string") {
+                    data = JSON.stringify(data);
+                }
+
+                let keywordFound = data.includes(this.keyword);
+                if (keywordFound === !this.isInvertKeyword()) {
+                    bean.msg += ", keyword " + (keywordFound ? "is" : "not") + " found";
+                    bean.status = UP;
+                } else {
+                    data = data.replace(/<[^>]*>?|[\n\r]|\s+/gm, " ").trim();
+                    if (data.length > 50) {
+                        data = data.substring(0, 47) + "...";
+                    }
+                    throw new Error(
+                        bean.msg +
+                            ", but keyword is " +
+                            (keywordFound ? "present" : "not") +
+                            " in [" +
+                            data +
+                            "]"
+                    );
+                }
+            } else if (this.type === "json-query") {
+                let data = res.data;
+
+                const { status, response } = await evaluateJsonQuery(
+                    data,
+                    this.jsonPath,
+                    this.jsonPathOperator,
+                    this.expectedValue
+                );
+
+                if (status) {
+                    bean.status = UP;
+                    bean.msg = `JSON query passes (comparing ${response} ${this.jsonPathOperator} ${this.expectedValue})`;
+                } else {
+                    throw new Error(
+                        `JSON query does not pass (comparing ${response} ${this.jsonPathOperator} ${this.expectedValue})`
+                    );
+                }
+            }
+        } else if (this.type === "ping") {
+            bean.ping = await ping(
+                this.hostname,
+                this.ping_count,
+                "",
+                this.ping_numeric,
+                this.packetSize,
+                this.timeout,
+                this.ping_per_request_timeout
+            );
+            bean.msg = "";
+            bean.status = UP;
+        } else if (this.type === "docker") {
+            log.debug("monitor", `[${this.name}] Prepare Options for Axios`);
+
+            const options = {
+                url: `/containers/${this.docker_container}/json`,
+                timeout: this.interval * 1000 * 0.8,
+                headers: {
+                    Accept: "*/*",
+                },
+                httpsAgent: new https.Agent({
+                    maxCachedSessions: 0, // Use Custom agent to disable session reuse (https://github.com/nodejs/node/issues/3940)
+                    rejectUnauthorized: !this.getIgnoreTls(),
+                    secureOptions: crypto.constants.SSL_OP_LEGACY_SERVER_CONNECT,
+                }),
+                httpAgent: new http.Agent({
+                    maxCachedSessions: 0,
+                }),
+            };
+
+            const dockerHost = await R.load("docker_host", this.docker_host);
+
+            if (!dockerHost) {
+                throw new Error("Failed to load docker host config");
+            }
+
+            if (dockerHost._dockerType === "socket") {
+                options.socketPath = dockerHost._dockerDaemon;
+            } else if (dockerHost._dockerType === "tcp") {
+                options.baseURL = DockerHost.patchDockerURL(dockerHost._dockerDaemon);
+                options.httpsAgent = new https.Agent(
+                    await DockerHost.getHttpsAgentOptions(dockerHost._dockerType, options.baseURL)
+                );
+            }
+
+            log.debug("monitor", `[${this.name}] Axios Request`);
+            let res = await axios.request(options);
+
+            if (!res.data.State) {
+                throw Error("Container state is not available");
+            }
+            if (!res.data.State.Running) {
+                throw Error("Container State is " + res.data.State.Status);
+            }
+            if (res.data.State.Paused) {
+                throw Error("Container is in a paused state");
+            }
+            if (res.data.State.Restarting) {
+                bean.status = PENDING;
+                bean.msg = "Container is reporting it is currently restarting";
+            } else if (res.data.State.Health && res.data.State.Health.Status !== "none") {
+                // if healthchecks are disabled (?), Health MAY not be present
+                if (res.data.State.Health.Status === "healthy") {
+                    bean.status = UP;
+                    bean.msg = "healthy";
+                } else if (res.data.State.Health.Status === "unhealthy") {
+                    throw Error("Container State is unhealthy according to its healthcheck");
+                } else {
+                    bean.status = PENDING;
+                    bean.msg = res.data.State.Health.Status;
+                }
+            } else {
+                bean.status = UP;
+                bean.msg = `Container has not reported health and is currently ${res.data.State.Status}. As it is running, it is considered UP. Consider adding a health check for better service visibility`;
+            }
+        } else if (this.type === "radius") {
+            let startTime = dayjs().valueOf();
+
+            // Handle monitors that were created before the
+            // update and as such don't have a value for
+            // this.port.
+            let port;
+            if (this.port == null) {
+                port = 1812;
+            } else {
+                port = this.port;
+            }
+
+            const resp = await radius(
+                this.hostname,
+                this.radiusUsername,
+                this.radiusPassword,
+                this.radiusCalledStationId,
+                this.radiusCallingStationId,
+                this.radiusSecret,
+                port,
+                this.interval * 1000 * 0.4
+            );
+
+            bean.msg = resp.code;
+            bean.status = UP;
+            bean.ping = dayjs().valueOf() - startTime;
+        } else if (this.type in StatusboardServer.monitorTypeList) {
+            let startTime = dayjs().valueOf();
+            const monitorType = StatusboardServer.monitorTypeList[this.type];
+            await monitorType.check(this, bean, StatusboardServer.getInstance());
+
+            if (!monitorType.allowCustomStatus && bean.status !== UP) {
+                throw new Error(
+                    "The monitor implementation is incorrect, non-UP error must throw error inside check()"
+                );
+            }
+
+            if (bean.ping === undefined || bean.ping === null) {
+                bean.ping = dayjs().valueOf() - startTime;
+            }
+        } else if (this.type === "kafka-producer") {
+            let startTime = dayjs().valueOf();
+
+            bean.msg = await kafkaProducerAsync(
+                JSON.parse(this.kafkaProducerBrokers),
+                this.kafkaProducerTopic,
+                this.kafkaProducerMessage,
+                {
+                    allowAutoTopicCreation: this.kafkaProducerAllowAutoTopicCreation,
+                    ssl: this.kafkaProducerSsl,
+                    clientId: `Statusboard/${version}`,
+                    interval: this.interval,
+                    connectionTimeout: this.timeout,
+                },
+                JSON.parse(this.kafkaProducerSaslOptions)
+            );
+            bean.status = UP;
+            bean.ping = dayjs().valueOf() - startTime;
+        } else {
+            throw new Error("Unknown Monitor Type");
+        }
+    }
+
+    /**
      * Start monitor
      * @param {Server} io Socket server instance
      * @returns {Promise<void>}
@@ -423,6 +844,9 @@ class Monitor extends BeanModel {
     async start(io) {
         let previousBeat = null;
         let retries = 0;
+        let goodChecks = 0;
+        let slowTracker = null;
+        const startedAt = Date.now();
 
         this.rootCertificates = rootCertificates;
 
@@ -449,6 +873,8 @@ class Monitor extends BeanModel {
             // Expose here for prometheus update
             // undefined if not https
             let tlsInfo = undefined;
+            let evidence = null;
+            const checkStarted = Date.now();
 
             if (!previousBeat || this.type === "push") {
                 previousBeat = await R.findOne("heartbeat", " monitor_id = ? ORDER BY time DESC", [this.id]);
@@ -476,436 +902,32 @@ class Monitor extends BeanModel {
                 if (await Monitor.isUnderMaintenance(this.id)) {
                     bean.msg = "Monitor under maintenance";
                     bean.status = MAINTENANCE;
-                } else if (this.type === "http" || this.type === "keyword" || this.type === "json-query") {
-                    // Do not do any queries/high loading things before the "bean.ping"
-                    let startTime = dayjs().valueOf();
-
-                    // HTTP basic auth
-                    let basicAuthHeader = {};
-                    if (this.auth_method === "basic") {
-                        basicAuthHeader = {
-                            Authorization: "Basic " + encodeBase64(this.basic_auth_user, this.basic_auth_pass),
-                        };
-                    }
-
-                    // Bearer token auth
-                    let bearerAuthHeader = {};
-                    if (this.auth_method === "bearer") {
-                        bearerAuthHeader = {
-                            Authorization: "Bearer " + this.bearer_token,
-                        };
-                    }
-
-                    // OIDC: Basic client credential flow.
-                    // Additional grants might be implemented in the future
-                    let oauth2AuthHeader = {};
-                    if (this.auth_method === "oauth2-cc") {
-                        try {
-                            if (
-                                this.oauthAccessToken === undefined ||
-                                new Date(this.oauthAccessToken.expires_at * 1000) <= new Date()
-                            ) {
-                                this.oauthAccessToken = await this.makeOidcTokenClientCredentialsRequest();
-                            }
-                            oauth2AuthHeader = {
-                                Authorization:
-                                    this.oauthAccessToken.token_type + " " + this.oauthAccessToken.access_token,
-                            };
-                        } catch (e) {
-                            throw new Error("The oauth config is invalid. " + e.message);
-                        }
-                    }
-
-                    let agentFamily = undefined;
-                    if (this.ipFamily === "ipv4") {
-                        agentFamily = 4;
-                    }
-                    if (this.ipFamily === "ipv6") {
-                        agentFamily = 6;
-                    }
-
-                    const httpsAgentOptions = {
-                        maxCachedSessions: 0, // Use Custom agent to disable session reuse (https://github.com/nodejs/node/issues/3940)
-                        rejectUnauthorized: !this.getIgnoreTls(),
-                        secureOptions: crypto.constants.SSL_OP_LEGACY_SERVER_CONNECT,
-                        autoSelectFamily: true,
-                        ...(agentFamily ? { family: agentFamily } : {}),
-                    };
-
-                    const httpAgentOptions = {
-                        maxCachedSessions: 0,
-                        autoSelectFamily: true,
-                        ...(agentFamily ? { family: agentFamily } : {}),
-                    };
-
-                    log.debug("monitor", `[${this.name}] Prepare Options for axios`);
-
-                    let contentType = null;
-                    let bodyValue = null;
-
-                    if (this.body && typeof this.body === "string" && this.body.trim().length > 0) {
-                        if (!this.httpBodyEncoding || this.httpBodyEncoding === "json") {
-                            try {
-                                bodyValue = JSON.parse(this.body);
-                                contentType = "application/json";
-                            } catch (e) {
-                                throw new Error("Your JSON body is invalid. " + e.message);
-                            }
-                        } else if (this.httpBodyEncoding === "form") {
-                            bodyValue = this.body;
-                            contentType = "application/x-www-form-urlencoded";
-                        } else if (this.httpBodyEncoding === "xml") {
-                            bodyValue = this.body;
-                            contentType = "text/xml; charset=utf-8";
-                        }
-                    }
-
-                    // Axios Options
-                    const options = {
-                        url: this.url,
-                        method: (this.method || "get").toLowerCase(),
-                        timeout: this.timeout * 1000,
-                        headers: {
-                            Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.9",
-                            ...(contentType ? { "Content-Type": contentType } : {}),
-                            ...basicAuthHeader,
-                            ...bearerAuthHeader,
-                            ...oauth2AuthHeader,
-                            ...(this.headers ? JSON.parse(this.headers) : {}),
-                        },
-                        maxRedirects: this.maxredirects,
-                        validateStatus: (status) => {
-                            return checkStatusCode(status, this.getAcceptedStatuscodes());
-                        },
-                        signal: axiosAbortSignal((this.timeout + 10) * 1000),
-                    };
-
-                    if (bodyValue) {
-                        options.data = bodyValue;
-                    }
-
-                    if (this.cacheBust) {
-                        const randomFloatString = Math.random().toString(36);
-                        const cacheBust = randomFloatString.substring(2);
-                        options.params = {
-                            statusboard_cachebuster: cacheBust,
-                        };
-                    }
-
-                    if (this.proxy_id) {
-                        const proxy = await R.load("proxy", this.proxy_id);
-
-                        if (proxy && proxy.active) {
-                            const { httpAgent, httpsAgent } = Proxy.createAgents(proxy, {
-                                httpsAgentOptions: httpsAgentOptions,
-                                httpAgentOptions: httpAgentOptions,
-                            });
-
-                            options.proxy = false;
-                            options.httpAgent = httpAgent;
-                            options.httpsAgent = httpsAgent;
-                        }
-                    }
-
-                    if (!options.httpAgent) {
-                        options.httpAgent = new http.Agent(httpAgentOptions);
-                    }
-
-                    if (!options.httpsAgent) {
-                        let jar = new CookieJar();
-                        let httpsCookieAgentOptions = {
-                            ...httpsAgentOptions,
-                            cookies: { jar },
-                        };
-                        options.httpsAgent = new HttpsCookieAgent(httpsCookieAgentOptions);
-                    }
-
-                    if (this.auth_method === "mtls") {
-                        if (this.tlsCert !== null && this.tlsCert !== "") {
-                            options.httpsAgent.options.cert = Buffer.from(this.tlsCert);
-                        }
-                        if (this.tlsCa !== null && this.tlsCa !== "") {
-                            options.httpsAgent.options.ca = Buffer.from(this.tlsCa);
-                        }
-                        if (this.tlsKey !== null && this.tlsKey !== "") {
-                            options.httpsAgent.options.key = Buffer.from(this.tlsKey);
-                        }
-                    }
-
-                    let tlsInfo = {};
-                    // Store tlsInfo when secureConnect event is emitted
-                    // The keylog event listener is a workaround to access the tlsSocket
-                    options.httpsAgent.once("keylog", async (line, tlsSocket) => {
-                        tlsSocket.once("secureConnect", async () => {
-                            tlsInfo = checkCertificate(tlsSocket);
-                            tlsInfo.valid = tlsSocket.authorized || false;
-                            tlsInfo.hostnameMatchMonitorUrl = checkCertificateHostname(
-                                tlsInfo.certInfo.raw,
-                                this.getUrl()?.hostname
-                            );
-
-                            await this.handleTlsInfo(tlsInfo);
-                        });
-                    });
-
-                    log.debug("monitor", `[${this.name}] Axios Options: ${JSON.stringify(options)}`);
-                    log.debug("monitor", `[${this.name}] Axios Request`);
-
-                    // Make Request
-                    let res = await this.makeAxiosRequest(options);
-
-                    bean.msg = `${res.status} - ${res.statusText}`;
-                    bean.ping = dayjs().valueOf() - startTime;
-
-                    // in the frontend, the save response is only shown if the saveErrorResponse is set
-                    if (this.getSaveResponse() && this.getSaveErrorResponse()) {
-                        await this.saveResponseData(bean, res.data);
-                    }
-
-                    // fallback for if kelog event is not emitted, but we may still have tlsInfo,
-                    // e.g. if the connection is made through a proxy
-                    if (this.getUrl()?.protocol === "https:" && tlsInfo.valid === undefined) {
-                        const tlsSocket = res.request.res.socket;
-
-                        if (tlsSocket) {
-                            tlsInfo = checkCertificate(tlsSocket);
-                            tlsInfo.valid = tlsSocket.authorized || false;
-                            tlsInfo.hostnameMatchMonitorUrl = checkCertificateHostname(
-                                tlsInfo.certInfo.raw,
-                                this.getUrl()?.hostname
-                            );
-
-                            await this.handleTlsInfo(tlsInfo);
-                        }
-                    }
-
-                    // eslint-disable-next-line eqeqeq
-                    if (process.env.STATUSBOARD_LOG_RESPONSE_BODY_MONITOR_ID == this.id) {
-                        log.info("monitor", res.data);
-                    }
-
-                    if (this.type === "http") {
-                        bean.status = UP;
-                    } else if (this.type === "keyword") {
-                        let data = res.data;
-
-                        // Convert to string for object/array
-                        if (typeof data !== "string") {
-                            data = JSON.stringify(data);
-                        }
-
-                        let keywordFound = data.includes(this.keyword);
-                        if (keywordFound === !this.isInvertKeyword()) {
-                            bean.msg += ", keyword " + (keywordFound ? "is" : "not") + " found";
-                            bean.status = UP;
-                        } else {
-                            data = data.replace(/<[^>]*>?|[\n\r]|\s+/gm, " ").trim();
-                            if (data.length > 50) {
-                                data = data.substring(0, 47) + "...";
-                            }
-                            throw new Error(
-                                bean.msg +
-                                    ", but keyword is " +
-                                    (keywordFound ? "present" : "not") +
-                                    " in [" +
-                                    data +
-                                    "]"
-                            );
-                        }
-                    } else if (this.type === "json-query") {
-                        let data = res.data;
-
-                        const { status, response } = await evaluateJsonQuery(
-                            data,
-                            this.jsonPath,
-                            this.jsonPathOperator,
-                            this.expectedValue
-                        );
-
-                        if (status) {
-                            bean.status = UP;
-                            bean.msg = `JSON query passes (comparing ${response} ${this.jsonPathOperator} ${this.expectedValue})`;
-                        } else {
-                            throw new Error(
-                                `JSON query does not pass (comparing ${response} ${this.jsonPathOperator} ${this.expectedValue})`
-                            );
-                        }
-                    }
-                } else if (this.type === "ping") {
-                    bean.ping = await ping(
-                        this.hostname,
-                        this.ping_count,
-                        "",
-                        this.ping_numeric,
-                        this.packetSize,
-                        this.timeout,
-                        this.ping_per_request_timeout
-                    );
-                    bean.msg = "";
-                    bean.status = UP;
                 } else if (this.type === "push") {
-                    // Type: Push
-                    log.debug(
-                        "monitor",
-                        `[${this.name}] Checking monitor at ${dayjs().format("YYYY-MM-DD HH:mm:ss.SSS")}`
-                    );
-                    const bufferTime = 1000; // 1s buffer to accommodate clock differences
-
-                    if (previousBeat) {
-                        const msSinceLastBeat = dayjs.utc().valueOf() - dayjs.utc(previousBeat.time).valueOf();
-
-                        log.debug("monitor", `[${this.name}] msSinceLastBeat = ${msSinceLastBeat}`);
-
-                        // If the previous beat was down or pending we use the regular
-                        // beatInterval/retryInterval in the setTimeout further below
-                        if (
-                            previousBeat.status !== (this.isUpsideDown() ? DOWN : UP) ||
-                            msSinceLastBeat > beatInterval * 1000 + bufferTime
-                        ) {
-                            bean.duration = Math.round(msSinceLastBeat / 1000);
-                            throw new Error("No heartbeat in the time window");
-                        } else {
-                            let timeout = beatInterval * 1000 - msSinceLastBeat;
-                            if (timeout < 0) {
-                                timeout = bufferTime;
-                            } else {
-                                timeout += bufferTime;
-                            }
+                    const options = optionsOf(this);
+                    // Planned work starts a new wait. Without a schedule a missing first report counts as late.
+                    const restarted = options.schedule && (!previousBeat || previousBeat.status === MAINTENANCE);
+                    const wasGood = previousBeat?.status === (this.isUpsideDown() ? DOWN : UP);
+                    if (restarted || wasGood) {
+                        const last = previousBeat ? dayjs.utc(previousBeat.time).valueOf() : startedAt;
+                        const deadline = deadlineOf(options, beatInterval, last);
+                        if (Date.now() < deadline) {
                             // No need to insert successful heartbeat for push type, so end here
                             retries = 0;
-                            log.debug("monitor", `[${this.name}] timeout = ${timeout}`);
-                            this.heartbeatInterval = setTimeout(safeBeat, timeout);
+                            if (deadline !== Infinity) {
+                                // 1 s more for clock differences
+                                this.heartbeatInterval = setTimeout(safeBeat, deadline - Date.now() + 1000);
+                            }
                             return;
                         }
-                    } else {
-                        bean.duration = beatInterval;
-                        throw new Error("No heartbeat in the time window");
                     }
-                } else if (this.type === "docker") {
-                    log.debug("monitor", `[${this.name}] Prepare Options for Axios`);
-
-                    const options = {
-                        url: `/containers/${this.docker_container}/json`,
-                        timeout: this.interval * 1000 * 0.8,
-                        headers: {
-                            Accept: "*/*",
-                        },
-                        httpsAgent: new https.Agent({
-                            maxCachedSessions: 0, // Use Custom agent to disable session reuse (https://github.com/nodejs/node/issues/3940)
-                            rejectUnauthorized: !this.getIgnoreTls(),
-                            secureOptions: crypto.constants.SSL_OP_LEGACY_SERVER_CONNECT,
-                        }),
-                        httpAgent: new http.Agent({
-                            maxCachedSessions: 0,
-                        }),
-                    };
-
-                    const dockerHost = await R.load("docker_host", this.docker_host);
-
-                    if (!dockerHost) {
-                        throw new Error("Failed to load docker host config");
-                    }
-
-                    if (dockerHost._dockerType === "socket") {
-                        options.socketPath = dockerHost._dockerDaemon;
-                    } else if (dockerHost._dockerType === "tcp") {
-                        options.baseURL = DockerHost.patchDockerURL(dockerHost._dockerDaemon);
-                        options.httpsAgent = new https.Agent(
-                            await DockerHost.getHttpsAgentOptions(dockerHost._dockerType, options.baseURL)
-                        );
-                    }
-
-                    log.debug("monitor", `[${this.name}] Axios Request`);
-                    let res = await axios.request(options);
-
-                    if (!res.data.State) {
-                        throw Error("Container state is not available");
-                    }
-                    if (!res.data.State.Running) {
-                        throw Error("Container State is " + res.data.State.Status);
-                    }
-                    if (res.data.State.Paused) {
-                        throw Error("Container is in a paused state");
-                    }
-                    if (res.data.State.Restarting) {
-                        bean.status = PENDING;
-                        bean.msg = "Container is reporting it is currently restarting";
-                    } else if (res.data.State.Health && res.data.State.Health.Status !== "none") {
-                        // if healthchecks are disabled (?), Health MAY not be present
-                        if (res.data.State.Health.Status === "healthy") {
-                            bean.status = UP;
-                            bean.msg = "healthy";
-                        } else if (res.data.State.Health.Status === "unhealthy") {
-                            throw Error("Container State is unhealthy according to its healthcheck");
-                        } else {
-                            bean.status = PENDING;
-                            bean.msg = res.data.State.Health.Status;
-                        }
-                    } else {
-                        bean.status = UP;
-                        bean.msg = `Container has not reported health and is currently ${res.data.State.Status}. As it is running, it is considered UP. Consider adding a health check for better service visibility`;
-                    }
-                } else if (this.type === "radius") {
-                    let startTime = dayjs().valueOf();
-
-                    // Handle monitors that were created before the
-                    // update and as such don't have a value for
-                    // this.port.
-                    let port;
-                    if (this.port == null) {
-                        port = 1812;
-                    } else {
-                        port = this.port;
-                    }
-
-                    const resp = await radius(
-                        this.hostname,
-                        this.radiusUsername,
-                        this.radiusPassword,
-                        this.radiusCalledStationId,
-                        this.radiusCallingStationId,
-                        this.radiusSecret,
-                        port,
-                        this.interval * 1000 * 0.4
+                    bean.duration = previousBeat
+                        ? Math.round((Date.now() - dayjs.utc(previousBeat.time).valueOf()) / 1000)
+                        : beatInterval;
+                    throw new Error(
+                        options.schedule ? "The job did not report on schedule" : "No heartbeat in the time window"
                     );
-
-                    bean.msg = resp.code;
-                    bean.status = UP;
-                    bean.ping = dayjs().valueOf() - startTime;
-                } else if (this.type in StatusboardServer.monitorTypeList) {
-                    let startTime = dayjs().valueOf();
-                    const monitorType = StatusboardServer.monitorTypeList[this.type];
-                    await monitorType.check(this, bean, StatusboardServer.getInstance());
-
-                    if (!monitorType.allowCustomStatus && bean.status !== UP) {
-                        throw new Error(
-                            "The monitor implementation is incorrect, non-UP error must throw error inside check()"
-                        );
-                    }
-
-                    if (bean.ping === undefined || bean.ping === null) {
-                        bean.ping = dayjs().valueOf() - startTime;
-                    }
-                } else if (this.type === "kafka-producer") {
-                    let startTime = dayjs().valueOf();
-
-                    bean.msg = await kafkaProducerAsync(
-                        JSON.parse(this.kafkaProducerBrokers),
-                        this.kafkaProducerTopic,
-                        this.kafkaProducerMessage,
-                        {
-                            allowAutoTopicCreation: this.kafkaProducerAllowAutoTopicCreation,
-                            ssl: this.kafkaProducerSsl,
-                            clientId: `Statusboard/${version}`,
-                            interval: this.interval,
-                            connectionTimeout: this.timeout,
-                        },
-                        JSON.parse(this.kafkaProducerSaslOptions)
-                    );
-                    bean.status = UP;
-                    bean.ping = dayjs().valueOf() - startTime;
                 } else {
-                    throw new Error("Unknown Monitor Type");
+                    await this.check(bean);
                 }
 
                 if (this.isUpsideDown()) {
@@ -923,6 +945,8 @@ class Monitor extends BeanModel {
                 } else {
                     bean.msg = error.message;
                 }
+
+                evidence = collectEvidence(this, error, Date.now() - checkStarted);
 
                 if (this.getSaveErrorResponse() && error?.response?.data !== undefined) {
                     await this.saveResponseData(bean, error.response.data);
@@ -964,6 +988,19 @@ class Monitor extends BeanModel {
             bean.retries = retries;
 
             log.debug("monitor", `[${this.name}] Check isImportant`);
+            // One good check may be luck: stay down until enough of them came in a row
+            if (bean.status === UP && previousBeat?.status === DOWN && this.recovery_threshold > 1) {
+                goodChecks++;
+                if (goodChecks < this.recovery_threshold) {
+                    bean.status = DOWN;
+                    bean.msg = `Recovering: ${goodChecks} of ${this.recovery_threshold} good checks. ${bean.msg}`;
+                } else {
+                    goodChecks = 0;
+                }
+            } else {
+                goodChecks = 0;
+            }
+
             let isImportant = Monitor.isImportantBeat(isFirstBeat, previousBeat?.status, bean.status);
 
             // Mark as important if status changed, ignore pending pings,
@@ -973,8 +1010,14 @@ class Monitor extends BeanModel {
 
                 if (Monitor.isImportantForNotification(isFirstBeat, previousBeat?.status, bean.status)) {
                     log.debug("monitor", `[${this.name}] sendNotification`);
-                    await Monitor.sendNotification(isFirstBeat, this, bean);
+                    await onStateChange(this, bean, isFirstBeat, evidence);
                 } else {
+                    if (bean.status === UP || bean.status === MAINTENANCE) {
+                        // Planned work ends the outage without a message. If it is still down afterwards, a new one opens.
+                        await getOutageEngine()
+                            .resolve(this, { time: bean.time, message: bean.msg, silent: true })
+                            .catch((e) => log.error("outage", `[${this.name}] ${e.message}`));
+                    }
                     log.debug(
                         "monitor",
                         `[${this.name}] will not sendNotification because it is (or was) under maintenance`
@@ -1000,11 +1043,35 @@ class Monitor extends BeanModel {
                             "monitor",
                             `[${this.name}] sendNotification again: Down Count: ${bean.downCount} | Resend Interval: ${this.resendInterval}`
                         );
-                        await Monitor.sendNotification(isFirstBeat, this, bean);
+                        if (await getOutageEngine().remindable(this.id)) {
+                            await Monitor.sendNotification(isFirstBeat, this, bean);
+                        }
 
                         // Reset down count
                         bean.downCount = 0;
                     }
+                }
+            }
+
+            if (bean.status === UP && (this.slow_threshold > 0 || slowTracker?.slow)) {
+                try {
+                    slowTracker ??= new SlowTracker(Boolean(await getOutageEngine().findOpen(this.id, "slow")));
+                    const change = slowTracker.add(bean.ping, this.slow_threshold);
+                    if (change === "slow") {
+                        await getOutageEngine().open(this, {
+                            kind: "slow",
+                            time: bean.time,
+                            cause: `Slow: ${Math.round(bean.ping)} ms, limit ${this.slow_threshold} ms, 3 of the last 5 checks`,
+                        });
+                    } else if (change === "fast") {
+                        await getOutageEngine().resolve(this, {
+                            kind: "slow",
+                            time: bean.time,
+                            message: `Back to ${Math.round(bean.ping)} ms`,
+                        });
+                    }
+                } catch (e) {
+                    log.error("outage", `[${this.name}] Cannot track slow responses: ${e.message}`);
                 }
             }
 
@@ -1453,11 +1520,12 @@ class Monitor extends BeanModel {
      * @param {boolean} isFirstBeat Is this beat the first of this monitor?
      * @param {Monitor} monitor The monitor to send a notification about
      * @param {import("./heartbeat")} bean Status information about monitor
+     * @param {?object[]} channels Channels to use instead of the monitor's own
      * @returns {Promise<void>}
      */
-    static async sendNotification(isFirstBeat, monitor, bean) {
+    static async sendNotification(isFirstBeat, monitor, bean, channels = null) {
         if (!isFirstBeat || bean.status === DOWN) {
-            const notificationList = await Monitor.getNotificationList(monitor);
+            const notificationList = channels ?? (await Monitor.getNotificationList(monitor));
 
             let text;
             if (bean.status === UP) {
@@ -1621,6 +1689,20 @@ class Monitor extends BeanModel {
      * @throws {Error} If validation fails
      */
     validate() {
+        for (const [name, max] of [
+            ["recovery_threshold", 20],
+            ["slow_threshold", 600000],
+        ]) {
+            const value = this[name];
+            if (value !== undefined && value !== null && (!Number.isInteger(value) || value < 0 || value > max)) {
+                throw new Error(`Invalid ${name}, expected a whole number from 0 to ${max}`);
+            }
+        }
+
+        if (this.runbook && this.runbook.length > 10000) {
+            throw new Error("The runbook is limited to 10000 characters");
+        }
+
         if (this.severity !== undefined && this.severity !== null && !SEVERITIES.includes(this.severity)) {
             throw new Error(`Invalid severity, expected one of ${SEVERITIES.join(", ")}`);
         }
@@ -2072,6 +2154,10 @@ class Monitor extends BeanModel {
      * @returns {Promise<void>}
      */
     async handleTlsInfo(tlsInfo) {
+        if (!this.id) {
+            // A trial run of a monitor that is not saved
+            return;
+        }
         await this.updateTlsInfo(tlsInfo);
         this.prometheus?.update(null, tlsInfo, null);
 

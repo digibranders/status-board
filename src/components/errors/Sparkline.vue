@@ -16,6 +16,17 @@
             :height="height(value)"
             :class="{ 'ui-spark__empty': value === 0 }"
         />
+        <line
+            v-for="marker in markers"
+            :key="marker.version"
+            class="ui-spark__marker"
+            :x1="marker.index * 4"
+            :x2="marker.index * 4"
+            y1="0"
+            y2="24"
+        >
+            <title>{{ marker.version }}</title>
+        </line>
     </svg>
 </template>
 
@@ -29,6 +40,11 @@ export default {
         label: {
             type: String,
             default: "",
+        },
+        /** Releases as { index, version }, drawn in front of the bar they belong to */
+        markers: {
+            type: Array,
+            default: () => [],
         },
     },
     computed: {
@@ -50,6 +66,13 @@ export default {
     width: 100%;
     height: 2rem;
     fill: var(--color-accent-400);
+}
+
+.ui-spark__marker {
+    stroke: var(--text-tertiary);
+    stroke-width: 1px;
+    stroke-dasharray: 3 2;
+    vector-effect: non-scaling-stroke;
 }
 
 .ui-spark__empty {

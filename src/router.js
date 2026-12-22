@@ -9,8 +9,14 @@ import EditMonitor from "./pages/EditMonitor.vue";
 import EditMaintenance from "./pages/EditMaintenance.vue";
 import List from "./pages/List.vue";
 import Incidents from "./pages/Incidents.vue";
+const AddWebsites = () => import("./pages/AddWebsites.vue");
+const Reports = () => import("./pages/Reports.vue");
+const BrandReport = () => import("./pages/BrandReport.vue");
+const Incident = () => import("./pages/Incident.vue");
 const Errors = () => import("./pages/Errors.vue");
 const ErrorIssue = () => import("./pages/ErrorIssue.vue");
+const ErrorReleases = () => import("./pages/ErrorReleases.vue");
+const WebVitals = () => import("./pages/WebVitals.vue");
 const ErrorProjects = () => import("./pages/ErrorProjects.vue");
 const ErrorProjectNew = () => import("./pages/ErrorProjectNew.vue");
 const ErrorProjectSetup = () => import("./pages/ErrorProjectSetup.vue");
@@ -47,6 +53,8 @@ import Proxies from "./components/settings/Proxies.vue";
 import About from "./components/settings/About.vue";
 import RemoteBrowsers from "./components/settings/RemoteBrowsers.vue";
 import MobileApp from "./components/settings/MobileApp.vue";
+const Team = () => import("./components/settings/Team.vue");
+const Escalation = () => import("./components/settings/Escalation.vue");
 
 const routes = [
     {
@@ -86,6 +94,10 @@ const routes = [
                         ],
                     },
                     {
+                        path: "/add-websites",
+                        component: AddWebsites,
+                    },
+                    {
                         path: "/add",
                         component: EditMonitor,
                         children: [
@@ -104,6 +116,15 @@ const routes = [
                         component: Incidents,
                     },
                     {
+                        path: "/reports",
+                        component: Reports,
+                    },
+                    {
+                        // Also takes an incident key such as 12@2026-12-20 22:56:01.123, which alerts carry
+                        path: "/incidents/:incidentId",
+                        component: Incident,
+                    },
+                    {
                         path: "/projects",
                         component: AllProjects,
                     },
@@ -114,6 +135,14 @@ const routes = [
                     {
                         path: "/errors",
                         component: Errors,
+                    },
+                    {
+                        path: "/errors/releases",
+                        component: ErrorReleases,
+                    },
+                    {
+                        path: "/errors/speed",
+                        component: WebVitals,
                     },
                     {
                         path: "/errors/projects",
@@ -168,6 +197,10 @@ const routes = [
                                 component: Notifications,
                             },
                             {
+                                path: "alert-rules",
+                                component: Escalation,
+                            },
+                            {
                                 path: "mobile-app",
                                 component: MobileApp,
                             },
@@ -194,6 +227,10 @@ const routes = [
                             {
                                 path: "security",
                                 component: Security,
+                            },
+                            {
+                                path: "team",
+                                component: Team,
                             },
                             {
                                 path: "api-keys",
@@ -252,6 +289,10 @@ const routes = [
     {
         path: "/setup-database",
         component: SetupDatabase,
+    },
+    {
+        path: "/report/:token",
+        component: BrandReport,
     },
     {
         path: "/status-page",

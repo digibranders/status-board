@@ -72,7 +72,7 @@
                                 <span role="columnheader">{{ $t("Service") }}</span>
                                 <span role="columnheader">{{ $t("Status") }}</span>
                                 <span role="columnheader">{{ $t("Uptime") }}</span>
-                                <span role="columnheader">{{ $t("Issues") }}</span>
+                                <span role="columnheader">{{ $t("Errors") }}</span>
                                 <span role="columnheader">{{ $t("Server") }}</span>
                                 <span role="columnheader" class="ui-brand__sr">{{ $t("Actions") }}</span>
                             </div>
@@ -118,7 +118,7 @@
                                 </span>
 
                                 <span role="cell" class="ui-brand__cell ui-brand__cell--actions">
-                                    <AppDropdownMenu align="end">
+                                    <AppDropdownMenu v-if="$root.isAdmin" align="end">
                                         <template #trigger>
                                             <span>
                                                 <AppButton
@@ -159,6 +159,15 @@
                                 </span>
                             </div>
                         </div>
+                    </TabsContent>
+
+                    <TabsContent v-if="canReport" value="report" class="ui-brand__panel">
+                        <BrandReportSettings
+                            :key="brand.id"
+                            :brand="brand.name"
+                            :monitor-ids="itemsOfKind('uptime').filter((it) => !it.isGroup).map((it) => it.id)"
+                            :error-project-ids="itemsOfKind('errors').map((it) => it.id)"
+                        />
                     </TabsContent>
 
                     <TabsContent
@@ -212,17 +221,19 @@
 
 <script>
 import { TabsContent } from "reka-ui";
+import BrandReportSettings from "../components/BrandReportSettings.vue";
 import ProjectIcon from "../components/servers/ProjectIcon.vue";
 import StatusPill from "../components/servers/StatusPill.vue";
 import projectsSource from "../mixins/projects-source";
 import { UNGROUPED_ID, buildServices } from "../util-brands";
 import { formatBytes, formatPercent, shareOfHost } from "../util-servers";
 
-const TAB_VALUES = [ "overview", "monitors", "errors", "servers", "status-pages" ];
+const TAB_VALUES = [ "overview", "monitors", "errors", "servers", "status-pages", "report" ];
 
 export default {
     name: "BrandDetail",
     components: {
+        BrandReportSettings,
         ProjectIcon,
         StatusPill,
         TabsContent,
@@ -303,6 +314,10 @@ export default {
             return TAB_VALUES.includes(wanted) ? wanted : "overview";
         },
 
+        canReport() {
+            return Boolean(this.brand) && this.brand.id !== UNGROUPED_ID;
+        },
+
         tabs() {
             const counts = this.brand?.counts || {};
             return [
@@ -311,6 +326,7 @@ export default {
                 { value: "errors", label: `${this.$t("Errors")} ${counts.errors || 0}`, icon: "bug" },
                 { value: "servers", label: `${this.$t("Servers")} ${counts.server || 0}`, icon: "server" },
                 { value: "status-pages", label: `${this.$t("Status Pages")} ${counts.statusPage || 0}`, icon: "stream" },
+                ...(this.canReport ? [{ value: "report", label: this.$t("Client report"), icon: "file" }] : []),
             ];
         },
 

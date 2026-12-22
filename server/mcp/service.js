@@ -7,6 +7,7 @@ const { Settings } = require("../settings");
 const { UptimeCalculator } = require("../uptime-calculator");
 const { StatusboardServer } = require("../statusboard-server");
 const { getIncidentFeed } = require("../mobile/incidents");
+const { announce, cleanState } = require("../status-pages/updates");
 const { acknowledge, snooze } = require("../mobile/ack");
 const errorProjects = require("../errors/projects");
 const errorStore = require("../errors/store");
@@ -467,7 +468,11 @@ async function postStatusPageIncident(slug, incident) {
     bean.active = true;
     bean.status_page_id = statusPageID;
     bean.created_date = R.isoDateTime(dayjs.utc());
+    if (incident.state) {
+        bean.state = cleanState(incident.state);
+    }
     await R.store(bean);
+    announce(statusPageID, title, bean.state, content);
     return bean.toPublicJSON();
 }
 

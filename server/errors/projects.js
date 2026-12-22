@@ -123,11 +123,13 @@ async function columnsFrom(userId, input) {
 
 /**
  * @param {string} userId Owner
+ * @param {?number[]} projectIds Only these projects, null for all
  * @returns {Promise<object[]>} Projects by name, with their counts and a chart of the last 24 hours
  */
-async function listProjects(userId) {
+async function listProjects(userId, projectIds = null) {
     const rows = await R.knex("error_project as p")
         .where("p.user_id", userId)
+        .modify((query) => projectIds && query.whereIn("p.id", projectIds))
         .orderBy("p.name")
         .select(
             "p.*",
@@ -247,6 +249,7 @@ async function findByToken(token) {
 
 module.exports = {
     normaliseRepo,
+    requireProject,
     listProjects,
     getProject,
     createProject,

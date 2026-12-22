@@ -10,7 +10,7 @@
             <template v-else>
                 <header class="ui-issue__header">
                     <nav aria-label="Breadcrumb">
-                        <router-link to="/errors">{{ $t("Issues") }}</router-link>
+                        <router-link to="/errors">{{ $t("Errors") }}</router-link>
                         <span>/</span>
                         <router-link :to="`/errors?project=${issue.projectId}`">{{ issue.projectName }}</router-link>
                     </nav>
@@ -20,10 +20,12 @@
                         <AppBadge :variant="levelVariant(issue.level)">{{ issue.level }}</AppBadge>
                         <AppBadge v-if="!issue.handled" variant="down">{{ $t("Unhandled") }}</AppBadge>
                         <AppBadge :variant="statusVariant">{{ statusLabel }}</AppBadge>
+                        <AppBadge v-if="issue.escalating" variant="down">{{ $t("Escalating") }}</AppBadge>
+                        <span v-if="condition">{{ condition }}</span>
                         <span class="ui-issue__culprit">{{ issue.culprit }}</span>
                     </div>
                     <div class="ui-issue__actions">
-                        <AppButton v-if="issue.status !== 'resolved'" variant="primary" @click="setStatus('resolved')">
+                        <AppButton v-if="$root.canEdit && issue.status !== 'resolved'" variant="primary" @click="setStatus('resolved')">
                             <template #icon><font-awesome-icon icon="check" /></template>
                             {{ $t("Resolve") }}
                         </AppButton>
@@ -34,8 +36,25 @@
                         >
                             {{ $t("Reopen") }}
                         </AppButton>
-                        <AppButton v-if="issue.status !== 'ignored'" variant="secondary" @click="setStatus('ignored')">
-                            {{ $t("Ignore") }}
+                        <AppDropdownMenu v-if="$root.canEdit && issue.status !== 'ignored'">
+                            <template #trigger>
+                                <span>
+                                    <AppButton variant="secondary">
+                                        {{ $t("Ignore") }}
+                                        <font-awesome-icon icon="chevron-down" />
+                                    </AppButton>
+                                </span>
+                            </template>
+                            <AppMenuItem
+                                v-for="choice in ignoreChoices"
+                                :key="choice.label"
+                                @select="setStatus('ignored', { until: choice.until })"
+                            >
+                                {{ choice.label }}
+                            </AppMenuItem>
+                        </AppDropdownMenu>
+                        <AppButton v-if="issue.prUrl" variant="secondary" :href="issue.prUrl" target="_blank" rel="noopener">
+                            {{ $t("Open pull request") }}
                         </AppButton>
                         <AppButton variant="secondary" :disabled="!event" @click="copy(fixPrompt(issue, event))">
                             <template #icon><font-awesome-icon icon="copy" /></template>
@@ -49,10 +68,20 @@
                                     </AppButton>
                                 </span>
                             </template>
+                            <AppMenuItem
+                                v-if="$root.canEdit && issue.status !== 'resolved' && issue.lastRelease"
+                                icon="check"
+                                @select="setStatus('resolved', { nextRelease: true })"
+                            >
+                                {{ $t("Resolve in the next release") }}
+                            </AppMenuItem>
+                            <AppMenuItem v-if="issue.githubRepo" icon="external-link-alt" @select="openGithub">
+                                {{ $t("Create GitHub issue") }}
+                            </AppMenuItem>
                             <AppMenuItem icon="file" :disabled="!event" @select="copy(issueMarkdown(issue, event))">
                                 {{ $t("Copy as Markdown") }}
                             </AppMenuItem>
-                            <AppMenuItem icon="trash" danger @select="$refs.confirmDelete.show()">
+                            <AppMenuItem v-if="$root.canEdit" icon="trash" danger @select="$refs.confirmDelete.show()">
                                 {{ $t("Delete") }}
                             </AppMenuItem>
                         </AppDropdownMenu>
@@ -66,10 +95,12 @@
                             <Sparkline
                                 class="ui-issue__chart"
                                 :points="daily"
+                                :markers="markers"
                                 :label="$t('Events in the last 30 days')"
                             />
                             <div class="ui-issue__axis">
                                 <span>{{ $t("30 days ago") }}</span>
+                                <span v-if="markers.length > 0">{{ $t("errorMarkersNote") }}</span>
                                 <span>{{ $t("Today") }}</span>
                             </div>
                         </section>
@@ -147,7 +178,7 @@
                                 <ol class="ui-issue__crumbs">
                                     <li v-for="(crumb, n) in crumbs" :key="n" :class="`ui-issue__crumb--${crumb.tone}`">
                                         <div>
-                                            <strong>{{ crumb.category }}</strong>
+                                            <strong>{{ crumb.category }}{{ crumb.repeats > 1 ? ` ×${crumb.repeats}` : "" }}</strong>
                                             <time>{{ crumb.time }}</time>
                                         </div>
                                         <p>{{ crumb.text }}</p>
@@ -179,6 +210,21 @@
                             </div>
                         </section>
 
+                        <section v-if="$root.canEdit" class="ui-issue__panel ui-issue__owner">
+                            <AppSelect
+                                :model-value="issue.assigneeId ?? 'nobody'"
+                                :label="$t('Assignee')"
+                                :options="peopleOptions"
+                                @update:model-value="setFields({ assigneeId: $event === 'nobody' ? '' : $event })"
+                            />
+                            <AppSelect
+                                :model-value="issue.priority"
+                                :label="$t('Priority')"
+                                :options="priorityOptions"
+                                @update:model-value="setFields({ priority: $event })"
+                            />
+                        </section>
+
                         <section class="ui-issue__panel">
                             <h2>{{ $t("Last seen") }}</h2>
                             <p :title="$root.datetime(issue.lastSeen)">{{ ago(issue.lastSeen) }}</p>
@@ -205,9 +251,33 @@
                             <small>{{ $t("errorTagsNote") }}</small>
                         </section>
 
+                        <section v-if="feedback.length > 0" class="ui-issue__panel">
+                            <h2>{{ $t("What users wrote") }}</h2>
+                            <ul class="ui-issue__activity">
+                                <li v-for="item in feedback" :key="item.id">
+                                    <strong>{{ item.name || item.email || $t("Anonymous") }}</strong>
+                                    <time :title="$root.datetime(item.time)">{{ ago(item.time) }}</time>
+                                    <p>{{ item.message }}</p>
+                                </li>
+                            </ul>
+                        </section>
+
+                        <section v-if="merged.length > 0" class="ui-issue__panel">
+                            <h2>{{ $t("Merged issues") }}</h2>
+                            <ul class="ui-issue__activity">
+                                <li v-for="item in merged" :key="item.id">
+                                    <p>{{ item.title }}</p>
+                                    <AppButton v-if="$root.canEdit" size="sm" variant="ghost" @click="split(item.id)">
+                                        {{ $t("Split off") }}
+                                    </AppButton>
+                                </li>
+                            </ul>
+                            <small>{{ $t("errorSplitNote") }}</small>
+                        </section>
+
                         <section class="ui-issue__panel">
                             <h2>{{ $t("Activity") }}</h2>
-                            <form class="ui-issue__note" @submit.prevent="addNote">
+                            <form v-if="$root.canEdit" class="ui-issue__note" @submit.prevent="addNote">
                                 <AppTextarea
                                     v-model="note"
                                     :placeholder="$t('Add a note')"
@@ -221,7 +291,7 @@
                                 <li v-for="entry in activity" :key="entry.id">
                                     <strong>{{ activityLabel(entry.kind) }}</strong>
                                     <time :title="$root.datetime(entry.time)">{{ ago(entry.time) }}</time>
-                                    <p v-if="entry.kind === 'note'">{{ entry.note }}</p>
+                                    <p v-if="activityText(entry)">{{ activityText(entry) }}</p>
                                 </li>
                             </ul>
                         </section>
@@ -247,7 +317,7 @@ import Confirm from "../components/Confirm.vue";
 import Sparkline from "../components/errors/Sparkline.vue";
 import StackTrace from "../components/errors/StackTrace.vue";
 import errors from "../mixins/errors";
-import { fixPrompt, issueMarkdown } from "../util-error-report";
+import { fixPrompt, githubIssueUrl, issueMarkdown } from "../util-error-report";
 
 export default {
     components: { Confirm, Sparkline, StackTrace },
@@ -261,12 +331,48 @@ export default {
             daily: [],
             tags: [],
             activity: [],
+            markers: [],
+            merged: [],
+            feedback: [],
+            people: [],
             note: "",
         };
     },
     computed: {
         id() {
             return Number(this.$route.params.issueId);
+        },
+        priorityOptions() {
+            return ["high", "medium", "low"].map((value) => ({ value, label: this.$t(`errorPriority_${value}`) }));
+        },
+        peopleOptions() {
+            return [
+                { value: "nobody", label: this.$t("Nobody") },
+                ...this.people.map((person) => ({ value: person.id, label: person.name })),
+            ];
+        },
+        ignoreChoices() {
+            return [
+                { label: this.$t("ignoreUntilEscalates"), until: { escalating: true } },
+                { label: this.$t("ignoreForDay"), until: { hours: 24 } },
+                { label: this.$t("ignoreForWeek"), until: { hours: 7 * 24 } },
+                { label: this.$t("ignoreForEvents", { count: 100 }), until: { events: 100 } },
+                { label: this.$t("ignoreForever") },
+            ];
+        },
+        /** @returns {string} When an ignored or resolved issue will come back */
+        condition() {
+            const issue = this.issue;
+            if (issue.ignoreUntil) {
+                return this.$t("ignoredUntilTime", { time: this.$root.datetime(issue.ignoreUntil) });
+            }
+            if (issue.ignoreAtCount) {
+                return this.$t("ignoredUntilCount", { count: Math.max(1, issue.ignoreAtCount - issue.count) });
+            }
+            if (issue.ignoreUntilEscalating) {
+                return this.$t("ignoreUntilEscalates");
+            }
+            return issue.resolvedInNext ? this.$t("resolvedInNextRelease") : "";
         },
         statusLabel() {
             if (this.issue.regressed) {
@@ -299,7 +405,7 @@ export default {
             ].filter(([, value]) => value);
         },
         crumbs() {
-            return this.event.breadcrumbs.map((crumb) => {
+            const rows = this.event.breadcrumbs.map((crumb) => {
                 const level = crumb.level;
                 const time = typeof crumb.timestamp === "number" ? new Date(crumb.timestamp * 1000) : crumb.timestamp;
                 return {
@@ -307,8 +413,19 @@ export default {
                     text: crumb.message || this.summarise(crumb.data) || "",
                     time: time ? this.$root.toDayjs(time).format("HH:mm:ss") : "",
                     tone: level === "error" || level === "fatal" ? "error" : level === "warning" ? "warning" : "info",
+                    repeats: 1,
                 };
             });
+            // The same line many times in a row says nothing new and hides the rest
+            return rows.reduce((kept, row) => {
+                const last = kept.at(-1);
+                if (last && last.category === row.category && last.text === row.text && last.tone === row.tone) {
+                    kept[kept.length - 1] = { ...row, repeats: last.repeats + 1 };
+                } else {
+                    kept.push(row);
+                }
+                return kept;
+            }, []);
         },
         groups() {
             const event = this.event;
@@ -336,6 +453,7 @@ export default {
         },
     },
     mounted() {
+        this.callErrors("getErrorPeople").then((res) => (this.people = res.people));
         this.load();
     },
     methods: {
@@ -354,6 +472,9 @@ export default {
                     this.daily = res.daily;
                     this.tags = res.tags;
                     this.activity = res.activity;
+                    this.markers = res.markers;
+                    this.merged = res.merged;
+                    this.feedback = res.feedback;
                     this.ids = {
                         first: res.firstId,
                         older: res.olderId,
@@ -365,8 +486,28 @@ export default {
                 .catch(() => (this.issue = null))
                 .finally(() => (this.loading = false));
         },
-        setStatus(status) {
-            this.callErrors("updateErrorIssues", [this.id], status).then(() => this.load(this.ids.current));
+        setStatus(status, options = {}) {
+            this.callErrors("updateErrorIssues", [this.id], status, options).then(() => this.load(this.ids.current));
+        },
+        setFields(fields) {
+            this.callErrors("setErrorIssueFields", [this.id], fields).then(() => this.load(this.ids.current));
+        },
+        split(aliasId) {
+            this.callErrors("splitErrorIssue", this.id, aliasId).then(() => this.load(this.ids.current));
+        },
+        openGithub() {
+            window.open(githubIssueUrl(this.issue, window.location.href), "_blank", "noopener");
+        },
+        activityText(entry) {
+            if (entry.kind === "priority") {
+                return this.$t(`errorPriority_${entry.note}`);
+            }
+            if (entry.kind === "assigned") {
+                return entry.note || this.$t("Nobody");
+            }
+            return ["note", "merged", "split", "autofix_pr", "autofix_none", "autofix_failed"].includes(entry.kind)
+                ? entry.note
+                : "";
         },
         addNote() {
             this.callErrors("addErrorNote", this.id, this.note).then(() => {
@@ -597,6 +738,11 @@ export default {
     font-family: var(--font-mono);
     color: var(--text-secondary);
     overflow-wrap: anywhere;
+}
+
+.ui-issue__owner {
+    display: grid;
+    gap: var(--space-3);
 }
 
 .ui-issue__counts {

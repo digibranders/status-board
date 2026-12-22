@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/digibranders/statusboard/agent/internal/posture"
 	"github.com/digibranders/statusboard/agent/internal/wire"
 )
 
@@ -87,6 +88,8 @@ func CollectWithProc(ctx context.Context, docker []wire.Software, procRoot strin
 		procRoot+"/meminfo",
 		procRoot+"/uptime",
 	)
+	facts.Updates, facts.SecurityUpdates = posture.Updates("/var/lib/update-notifier/updates-available")
+	facts.OpenPorts = posture.OpenPorts(procRoot)
 	return list, facts
 }
 
@@ -112,7 +115,8 @@ func readFacts(osReleasePath, kernelPath, rebootPath, meminfoPath, uptimePath st
 		Kernel:         readTrimmed(kernelPath),
 		Arch:           runtime.GOARCH,
 		CPUCount:       runtime.NumCPU(),
-		MemTotal:       readMemTotal(meminfoPath),
+		MemTotal:       readMeminfo(meminfoPath, "MemTotal:"),
+		SwapTotal:      readMeminfo(meminfoPath, "SwapTotal:"),
 		UptimeS:        readUptimeSeconds(uptimePath),
 		RebootRequired: rebootErr == nil,
 	}
@@ -143,7 +147,7 @@ func readTrimmed(path string) string {
 	return strings.TrimSpace(string(data))
 }
 
-func readMemTotal(path string) int64 {
+func readMeminfo(path string, field string) int64 {
 	f, err := os.Open(path)
 	if err != nil {
 		return 0
@@ -153,7 +157,7 @@ func readMemTotal(path string) int64 {
 	scanner := bufio.NewScanner(f)
 	for scanner.Scan() {
 		fields := strings.Fields(scanner.Text())
-		if len(fields) >= 2 && fields[0] == "MemTotal:" {
+		if len(fields) >= 2 && fields[0] == field {
 			kb, err := strconv.ParseInt(fields[1], 10, 64)
 			if err == nil && kb > 0 {
 				return kb * 1024

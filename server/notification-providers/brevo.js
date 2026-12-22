@@ -40,6 +40,11 @@ class Brevo extends NotificationProvider {
                 data.bcc = notification.brevoBccEmail.split(",").map((email) => ({ email: email.trim() }));
             }
 
+            // Set by server/reports/mail.js, not by the channel form
+            if (notification.brevoHeaders) {
+                data.headers = notification.brevoHeaders;
+            }
+
             let result = await axios.post("https://api.brevo.com/v3/smtp/email", data, config);
             if (result.status === 201) {
                 return okMsg;
