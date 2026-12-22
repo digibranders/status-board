@@ -43,7 +43,7 @@
                         <StatTile
                             :label="$t('Runner busy')"
                             :value="busyPercent"
-                            :hint="$t('{busy} of {window}', { busy: duration(report.busySeconds), window: duration(report.windowSeconds) })"
+                            :hint="$t(report.machines > 1 ? '{busy} of {window} on {n} machines' : '{busy} of {window}', { busy: duration(report.busySeconds), window: duration(report.windowSeconds), n: report.machines })"
                         />
                         <router-link to="/runners/runs?flag=waited" class="ui-rcap__tile-link">
                             <StatTile
@@ -56,7 +56,7 @@
                         <StatTile :label="$t('Peak hour')" :value="peakValue" :hint="peakHint" />
                     </div>
 
-                    <BusyHeatmap :folded="folded" :days="days" />
+                    <BusyHeatmap :folded="folded" :days="reportDays" :machines="report.machines" />
                 </template>
             </template>
         </div>
@@ -67,17 +67,7 @@
 import BusyHeatmap from "../components/runners/BusyHeatmap.vue";
 import RunnersNav from "../components/runners/RunnersNav.vue";
 import runnerReport from "../mixins/runnerReport";
-import { foldHours, percentText, runDuration } from "../util-runners";
-
-const DAY_KEYS = [
-    "weekdayShortMon",
-    "weekdayShortTue",
-    "weekdayShortWed",
-    "weekdayShortThu",
-    "weekdayShortFri",
-    "weekdayShortSat",
-    "weekdayShortSun",
-];
+import { busyText, foldHours, percentText, runDuration, WEEKDAY_KEYS } from "../util-runners";
 
 export default {
     name: "RunnerCapacity",
@@ -92,7 +82,7 @@ export default {
          * @returns {{grid: number[][], waited: boolean[][], peak: ?object}} Folded week
          */
         folded() {
-            return foldHours(this.report?.hours ?? [], -new Date().getTimezoneOffset());
+            return foldHours(this.report?.hours ?? [], this.clock);
         },
 
         /**
@@ -117,7 +107,7 @@ export default {
          */
         peakValue() {
             const peak = this.folded.peak;
-            return peak ? `${this.$t(DAY_KEYS[peak.day])} ${String(peak.hour).padStart(2, "0")}:00` : "-";
+            return peak ? `${this.$t(WEEKDAY_KEYS[peak.day])} ${String(peak.hour).padStart(2, "0")}:00` : "-";
         },
 
         /**
@@ -125,30 +115,18 @@ export default {
          */
         peakHint() {
             const peak = this.folded.peak;
-            if (!peak) {
-                return "";
-            }
-            const min = Math.round(peak.busySeconds / 60);
-            return this.days > 7
-                ? this.$t("busy {min} min in total over the weeks shown", { min })
-                : this.$t("busy {min} of 60 min", { min });
+            return peak ? this.$t(...busyText(peak.busySeconds, this.reportDays, this.report.machines)) : "";
         },
     },
     methods: {
-        /**
-         * The hours are asked for on the viewer's own clock.
-         * @returns {{offsetMinutes: number}} Minutes east of UTC
-         */
-        extraOptions() {
-            return { offsetMinutes: -new Date().getTimezoneOffset() };
-        },
+        duration: runDuration,
 
         /**
-         * @param {?number} value Seconds
-         * @returns {string} Compact duration, or a dash when unknown
+         * The hours are asked for on the viewer's own clock.
+         * @returns {{timeZone: string}} Display time zone
          */
-        duration(value) {
-            return runDuration(value);
+        extraOptions() {
+            return { timeZone: this.$root.timezone };
         },
     },
 };

@@ -85,7 +85,8 @@ function ciSocketHandler(socket) {
                 checkLogin(socket);
                 callback({ ok: true, ...(await work(...args)) });
             } catch (e) {
-                log.error("ci", `${event}: ${e.message}`);
+                // An old link to a cleared run is not a fault of the server
+                log[e.message.endsWith("not found") ? "debug" : "error"]("ci", `${event}: ${e.message}`);
                 callback({ ok: false, msg: e.message });
             }
         });
@@ -97,8 +98,8 @@ function ciSocketHandler(socket) {
     handle("getCiRepos", (options) => aggregates.getRepos(socket.userID, options, Math.floor(Date.now() / 1000)));
     handle("getCiWorkflows", (options) => aggregates.getWorkflows(socket.userID, options, Math.floor(Date.now() / 1000)));
     handle("getCiRepo", (options) => {
-        const { repo, days, offsetMinutes } = requireOptions(options, "repo request");
-        return aggregates.getRepo(socket.userID, requireName(repo, "repo"), { days, offsetMinutes }, Math.floor(Date.now() / 1000));
+        const { repo, ...range } = requireOptions(options, "repo request");
+        return aggregates.getRepo(socket.userID, requireName(repo, "repo"), range, Math.floor(Date.now() / 1000));
     });
     handle("getCiWorkflow", (options) => {
         const { repo, workflowName, jobName, days } = requireOptions(options, "workflow request");
@@ -115,6 +116,7 @@ function ciSocketHandler(socket) {
     handle("getCiRuns", (options) => queries.listRuns(socket.userID, options));
     handle("getCiRun", (runId) => queries.getRun(socket.userID, requireId(runId, "run")));
     handle("getRunnerSetup", (serverId) => runners.getRunnerSetup(socket.userID, requireId(serverId, "server")));
+    handle("getRunnerStatus", (serverId) => runners.getRunnerStatus(socket.userID, requireId(serverId, "server")));
     handle("saveRunner", (serverId, input) =>
         runners.saveRunner(socket.userID, requireId(serverId, "server"), requireRunnerInput(input))
     );

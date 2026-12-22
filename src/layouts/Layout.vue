@@ -199,6 +199,12 @@
                 <img class="ui-sidebar__logo" width="24" height="24" src="/icon.svg" alt="" />
                 <span>{{ $t("Statusboard") }}</span>
             </router-link>
+            <!-- The bottom bar is full at phone width -->
+            <router-link v-if="$root.canOpen('/runners')" to="/runners" class="ui-mobile-header__link">
+                <font-awesome-icon icon="play" aria-hidden="true" />
+                {{ $t("Runners") }}
+                <span v-if="$root.ciRunning > 0">({{ $root.ciRunning }})</span>
+            </router-link>
         </header>
 
         <CommandPalette v-if="$root.loggedIn" v-model="paletteOpen" />
@@ -770,6 +776,32 @@ export default {
     padding: 0.875rem 1rem;
     border-bottom: 1px solid var(--border-subtle);
     background-color: var(--surface-raised);
+}
+
+.ui-mobile-header:has(.ui-mobile-header__link) {
+    justify-content: space-between;
+}
+
+.ui-mobile-header__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+
+    /* A full 44px target without a taller header */
+    margin: -0.75rem -0.5rem;
+    padding: 0.75rem 0.5rem;
+    font-size: var(--text-size-body-sm);
+    color: var(--text-secondary);
+    text-decoration: none;
+}
+
+.ui-mobile-header__link:focus-visible {
+    outline: 2px solid var(--color-accent-500);
+    outline-offset: -2px;
+}
+
+.ui-mobile-header__link.router-link-active {
+    color: var(--color-accent-400);
 }
 
 /* Main */

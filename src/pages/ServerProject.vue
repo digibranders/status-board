@@ -40,7 +40,12 @@
                     </template>
 
                     <template #breadcrumb>
-                        <router-link to="/servers">{{ $t("Servers") }}</router-link>
+                        <template v-if="runner">
+                            <router-link to="/runners">{{ $t("Runners") }}</router-link>
+                            <span aria-hidden="true">/</span>
+                            <router-link to="/runners/machines">{{ $t("Machines") }}</router-link>
+                        </template>
+                        <router-link v-else to="/servers">{{ $t("Servers") }}</router-link>
                         <span aria-hidden="true">/</span>
                         <router-link :to="serverDetailUrl">{{ serverName || `#${serverId}` }}</router-link>
                         <span aria-hidden="true">/</span>
@@ -419,6 +424,8 @@ export default {
             pageError: "",
             pageNotFound: false,
             serverName: "",
+            // True when the parent machine is a runner, which has its pages under /runners
+            runner: false,
             serverReqId: 0,
             project: null,
             reloadTimer: null,
@@ -559,7 +566,7 @@ export default {
          * @returns {string} Server detail URL
          */
         serverDetailUrl() {
-            return `/servers/${this.serverId}`;
+            return `${this.runner ? "/runners/machines" : "/servers"}/${this.serverId}`;
         },
 
         /**
@@ -567,7 +574,7 @@ export default {
          * @returns {string} Server projects URL
          */
         serverProjectsUrl() {
-            return `/servers/${this.serverId}?tab=projects`;
+            return `${this.serverDetailUrl}?tab=projects`;
         },
 
         /**
@@ -822,12 +829,13 @@ export default {
          */
         loadServerName() {
             const reqId = ++this.serverReqId;
-            this.callServers("getServer", this.serverId)
+            this.callServersQuiet("getServer", this.serverId)
                 .then((res) => {
                     if (reqId !== this.serverReqId) {
                         return;
                     }
                     this.serverName = res.server?.name || "";
+                    this.runner = res.server?.runnerName != null;
                 })
                 .catch(() => {});
         },
@@ -845,7 +853,7 @@ export default {
                 this.eventsState.loading = true;
                 this.eventsState.error = "";
             }
-            return this.callServers("getServerProjectEvents", this.serverId, this.projectId)
+            return this.callServersQuiet("getServerProjectEvents", this.serverId, this.projectId)
                 .then((res) => {
                     if (reqId !== this.eventsState.reqId) {
                         return false;
@@ -905,7 +913,7 @@ export default {
                     this.charts[key].error = "";
                 }
             }
-            this.callServers("getServerSeries", this.serverId, {
+            this.callServersQuiet("getServerSeries", this.serverId, {
                 scope: this.projectId,
                 range: this.range,
             })
@@ -952,7 +960,7 @@ export default {
             const reqId = ++target.reqId;
             target.loading = true;
             target.error = "";
-            this.callServers("getServerSeries", this.serverId, {
+            this.callServersQuiet("getServerSeries", this.serverId, {
                 scope: this.projectId,
                 range: this.range,
             })
@@ -990,7 +998,7 @@ export default {
                 target.loading = true;
                 target.error = "";
             }
-            return this.callServers("getServerStacked", this.serverId, {
+            return this.callServersQuiet("getServerStacked", this.serverId, {
                 range: this.range,
                 metric,
                 by: "app",

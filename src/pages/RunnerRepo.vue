@@ -85,7 +85,7 @@
 
                     <p v-if="report.runs === 0" class="ui-rrepo__none">{{ $t("No runs in this period") }}</p>
                     <template v-else>
-                        <RunDayBars :days="report.days" :offset-minutes="offsetMinutes" />
+                        <RunDayBars :days="report.days" :clock="clock" :range="reportDays" />
 
                         <section class="ui-rrepo__section" aria-labelledby="runners-repo-jobs">
                             <h2 id="runners-repo-jobs" class="ui-rrepo__heading">{{ $t("Workflows and jobs") }}</h2>
@@ -115,7 +115,10 @@
                                             <td class="ui-rrepo__num" :class="{ 'ui-rrepo__tone--down': job.failedShare >= 10 }">
                                                 {{ percent(job.failedShare) }}
                                             </td>
-                                            <td class="ui-rrepo__num">{{ Number.isFinite(job.memPeak) ? bytes(job.memPeak) : "-" }}</td>
+                                            <td class="ui-rrepo__num" :class="{ 'ui-rrepo__tone--down': job.heavy > 0 }">
+                                                {{ Number.isFinite(job.memPeak) ? bytes(job.memPeak) : "-" }}
+                                                <span v-if="job.heavy > 0">{{ $t("Heavy") }}</span>
+                                            </td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -135,7 +138,7 @@ import RecentRuns from "../components/runners/RecentRuns.vue";
 import RunDayBars from "../components/runners/RunDayBars.vue";
 import RunnersNav from "../components/runners/RunnersNav.vue";
 import runnerReport from "../mixins/runnerReport";
-import { failedFromDays, percentText, perDay, pluralKey, runDuration, toQuery } from "../util-runners";
+import { failedFromDays, percentText, perDay, pluralKey, runDuration, toQuery, workflowTo } from "../util-runners";
 import { formatBytes } from "../util-servers";
 
 const NOT_FOUND = "Repo not found";
@@ -148,7 +151,6 @@ export default {
         return {
             reportEvent: "getCiRepo",
             pageBase: "/runners/repos/",
-            offsetMinutes: -new Date().getTimezoneOffset(),
         };
     },
     computed: {
@@ -208,10 +210,7 @@ export default {
             return this.report.jobs.map((job) => ({
                 ...job,
                 key: JSON.stringify([ job.workflowName, job.jobName ]),
-                to: { path: "/runners/workflows/view",
-                    query: { repo: job.repo,
-                        workflow: job.workflowName,
-                        job: job.jobName } },
+                to: workflowTo(job),
             }));
         },
 
@@ -227,36 +226,16 @@ export default {
         },
     },
     methods: {
+        duration: runDuration,
+        percent: percentText,
+        bytes: formatBytes,
+
         /**
-         * @returns {object} The repository and the viewer's clock offset for the day buckets
+         * @returns {object} The repository and the viewer's time zone for the day buckets
          */
         extraOptions() {
             return { repo: this.repo,
-                offsetMinutes: this.offsetMinutes };
-        },
-
-        /**
-         * @param {?number} value Seconds
-         * @returns {string} Compact duration, or a dash when unknown
-         */
-        duration(value) {
-            return runDuration(value);
-        },
-
-        /**
-         * @param {?number} value Percent, not yet rounded
-         * @returns {string} Percent for display
-         */
-        percent(value) {
-            return percentText(value);
-        },
-
-        /**
-         * @param {number} value Bytes
-         * @returns {string} Formatted size
-         */
-        bytes(value) {
-            return formatBytes(value);
+                timeZone: this.$root.timezone };
         },
 
         pluralKey,

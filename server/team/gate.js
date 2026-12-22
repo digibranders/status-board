@@ -160,6 +160,7 @@ const ADMIN = [
     "getPM2ProcessList",
     "getPushExample",
     "getRunnerSetup",
+    "getRunnerStatus",
     "getTeam",
     "getWebpushVapidPublicKey",
     "initServerTimezone",

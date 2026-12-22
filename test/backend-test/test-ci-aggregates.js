@@ -211,6 +211,12 @@ describe("repo, workflow and capacity aggregates", () => {
             assert.strictEqual((await getWorkflows("alice", { days: 7 }, nowSec)).jobs[0].usualSeconds, null);
         });
 
+        test("a job counts its heavy runs", async () => {
+            await addRun(nowSec - DAY, 10, { mem_peak: 9e9, mem_total: 10e9 });
+            await addRun(nowSec - DAY + 100, 10, { mem_peak: 2e9, mem_total: 10e9 });
+            assert.strictEqual((await getWorkflows("alice", {}, nowSec)).jobs[0].heavy, 1);
+        });
+
         test("jobs sort by repo, then workflow, then job name; memPeak is the highest", async () => {
             const at = nowSec - DAY;
             await addRun(at, 10, { repo: "b/x", job_name: "a" });
@@ -336,6 +342,24 @@ describe("repo, workflow and capacity aggregates", () => {
             }
         });
 
+        test("two machines share the window, and one machine is never busy for more than the hour", async () => {
+            const at = hourStart - 3 * HOUR;
+            const second = (await servers.createServer("alice", { name: "second", runner: true })).server.id;
+            try {
+                await addRun(at, HOUR);
+                await addRun(at, HOUR, { job_name: "overlap" });
+                await addRun(at, HOUR / 2, { server_id: second });
+                const answer = await getCapacity("alice", { days: 7 }, nowSec);
+                assert.strictEqual(answer.machines, 2);
+                assert.strictEqual(answer.windowSeconds, 2 * 7 * DAY);
+                assert.strictEqual(answer.busySeconds, 1.5 * HOUR);
+                // The hour is the average machine's
+                assert.strictEqual(new Map(answer.hours.map(([ts, busy]) => [ts, busy])).get(at), 0.75 * HOUR);
+            } finally {
+                await R.knex("server").where({ id: second }).del();
+            }
+        });
+
         test("a user with no runs gets zeros, and bob sees none of alice's", async () => {
             await addRun(nowSec - HOUR, 100, { queued_at: nowSec - HOUR - 500 });
             const bob = await getCapacity("bob", { days: 7 }, nowSec);
@@ -390,6 +414,28 @@ describe("repo, workflow and capacity aggregates", () => {
             assert.deepStrictEqual(local.days.at(-1).slice(1), [1, 0]);
             // Local midnight of 05:30 ahead sits at 18:30 UTC of the day before
             assert.strictEqual(local.days.at(-1)[0], midnight - 330 * 60);
+        });
+
+        test("days follow the viewer's time zone across a clock change", async () => {
+            // New York goes from UTC-4 to UTC-5 on 1 November 2026
+            const utc = (...parts) => Date.UTC(...parts) / 1000;
+            const now = utc(2026, 10, 3, 17);
+            await addRun(utc(2026, 9, 31, 4, 30), 10); // 00:30 on 31 October
+            await addRun(utc(2026, 10, 2, 4, 30), 10); // 23:30 on 1 November
+            const { days } = await getRepo("alice", "digibranders/app", { days: 7, timeZone: "America/New_York", offsetMinutes: 330 }, now);
+            const byStart = new Map(days.map(([ts, runs]) => [ts, runs]));
+            assert.strictEqual(byStart.get(utc(2026, 9, 31, 4)), 1);
+            assert.strictEqual(byStart.get(utc(2026, 10, 1, 4)), 1);
+            assert.strictEqual(byStart.get(utc(2026, 10, 2, 5)), 0);
+            assert.strictEqual(days.length, 8);
+        });
+
+        test("an unusable time zone falls back to the offset", async () => {
+            await addRun(midnight - 5 * HOUR, 10);
+            const plain = await getRepo("alice", "digibranders/app", { offsetMinutes: 330 }, nowSec);
+            for (const timeZone of ["Mars/Base", "", 5, null, {}, "x".repeat(5000)]) {
+                assert.deepStrictEqual(await getRepo("alice", "digibranders/app", { offsetMinutes: 330, timeZone }, nowSec), plain);
+            }
         });
 
         test("runs, seconds, share, usualSeconds and jobs agree with getRepos and getWorkflows", async () => {
@@ -660,6 +706,47 @@ describe("repo, workflow and capacity aggregates", () => {
             assert.strictEqual(slower.detail.usualSeconds, 235);
             assert.strictEqual(slower.detail.recentSeconds, 542);
             assert.strictEqual(slower.detail.step, "Install");
+        });
+
+        test("when the job got slower the steps compare the same runs as the sentence", async () => {
+            for (let i = 0; i < 40; i++) {
+                await addRun(nowSec - 5 * DAY + i * 100, 235, { steps: steps(["Install", 40]) });
+            }
+            for (let i = 0; i < 4; i++) {
+                await addRun(nowSec - DAY + i * 100, 542, { steps: steps(["Install", 200], ["Install", 147]) });
+            }
+            const answer = await getWorkflow("alice", job, nowSec);
+            assert.deepStrictEqual(answer.steps, [{ name: "Install", usualSeconds: 347, earlierSeconds: 40, growth: 8.68 }]);
+            assert.strictEqual(answer.slower.detail.stepRatio, 347 / 40);
+        });
+
+        test("the reply names its window, and a busy job sends its newest points but counts every run", async () => {
+            await addRun(nowSec - 6 * DAY, 900, { conclusion: "failure" });
+            const worst = await R.knex("ci_run").first("id");
+            for (let i = 0; i < 11; i++) {
+                await R.knex("ci_run").insert(
+                    Array.from({ length: 100 }, (_, n) => ({
+                        server_id: serverId,
+                        job_id: ++seq,
+                        repo: job.repo,
+                        workflow_name: job.workflowName,
+                        job_name: job.jobName,
+                        status: "completed",
+                        conclusion: "success",
+                        started_at: nowSec - 5 * DAY + i * 1000 + n * 10,
+                        completed_at: nowSec - 5 * DAY + i * 1000 + n * 10 + 60,
+                    }))
+                );
+            }
+            const answer = await getWorkflow("alice", { ...job, days: 7 }, nowSec);
+            assert.strictEqual(answer.from, nowSec - 7 * DAY);
+            assert.strictEqual(answer.to, nowSec);
+            assert.strictEqual(answer.runs, 1101);
+            assert.strictEqual(answer.failed, 1);
+            assert.strictEqual(answer.worstSeconds, 900);
+            assert.strictEqual(answer.worstId, worst.id);
+            assert.strictEqual(answer.points.length, 1000);
+            assert.strictEqual(answer.points.at(-1).startedAt, nowSec - 5 * DAY + 10990);
         });
 
         describe("the slower badge is the Needs attention rule for the job", () => {

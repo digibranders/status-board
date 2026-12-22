@@ -92,7 +92,7 @@
 <script>
 import RunnersNav from "../components/runners/RunnersNav.vue";
 import runnerReport from "../mixins/runnerReport";
-import { percentText, runDuration } from "../util-runners";
+import { percentText, repoTo, runDuration } from "../util-runners";
 import { formatBytes } from "../util-servers";
 
 export default {
@@ -103,29 +103,9 @@ export default {
         return { reportEvent: "getCiRepos" };
     },
     methods: {
-        /**
-         * @param {string} repo Full name, owner/name
-         * @returns {string} Address of the repo page
-         */
-        repoTo(repo) {
-            return `/runners/repos/${repo.split("/").map(encodeURIComponent).join("/")}`;
-        },
-
-        /**
-         * @param {?number} value Seconds
-         * @returns {string} Compact duration, or a dash when unknown
-         */
-        duration(value) {
-            return runDuration(value);
-        },
-
-        /**
-         * @param {?number} value Percent, not yet rounded
-         * @returns {string} Percent for display
-         */
-        percent(value) {
-            return percentText(value);
-        },
+        duration: runDuration,
+        percent: percentText,
+        repoTo,
 
         /**
          * @param {number} bytes Bytes

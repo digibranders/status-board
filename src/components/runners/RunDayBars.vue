@@ -72,6 +72,8 @@
             </svg>
         </div>
 
+        <p v-if="days.length > range" class="ui-daybars__note">{{ $t("The range starts in the middle of the first day, so that bar covers only part of it.") }}</p>
+
         <ul class="ui-daybars__sr">
             <li v-for="bar in bars" :key="bar.ts">{{ bar.title }}</li>
         </ul>
@@ -79,6 +81,7 @@
 </template>
 
 <script>
+import { useId } from "vue";
 import chartBox from "../../mixins/chartBox";
 import { axisGutter, barCountVisible, barLayout, countScale, dayLabel, labelEvery, pluralKey } from "../../util-runners";
 
@@ -102,14 +105,22 @@ export default {
             type: Array,
             required: true,
         },
-        /** Minutes the viewer's clock is ahead of UTC */
-        offsetMinutes: {
+        /** Minutes the viewer's clock is ahead of UTC at a unix time */
+        clock: {
+            type: Function,
+            required: true,
+        },
+        /** Days in the range, 7 or 30 */
+        range: {
             type: Number,
             required: true,
         },
     },
+    setup() {
+        return { headingId: useId() };
+    },
     data() {
-        return { HEIGHT, RIGHT_PAD, headingId: "runners-daybars-heading" };
+        return { HEIGHT, RIGHT_PAD };
     },
     computed: {
         /**
@@ -150,7 +161,7 @@ export default {
             const withMonth = count > SHORT_RANGE;
             return this.days.map(([ ts, runs, failed ], index) => {
                 const passed = runs - failed;
-                const day = dayLabel(ts, this.offsetMinutes, this.$i18n?.locale, withMonth);
+                const day = dayLabel(ts, this.clock, this.$i18n?.locale, withMonth);
                 const { x, width } = barLayout(index, count, this.left, this.width - RIGHT_PAD, MAX_BAR);
                 const failedHeight = failed > 0 ? Math.max(3, this.heightOf(failed) - GAP) : 0;
                 return {
@@ -249,6 +260,12 @@ export default {
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
+    font-size: var(--text-size-caption);
+    color: var(--text-secondary);
+}
+
+.ui-daybars__note {
+    margin: var(--space-2) 0 0;
     font-size: var(--text-size-caption);
     color: var(--text-secondary);
 }

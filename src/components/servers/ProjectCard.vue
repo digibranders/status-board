@@ -54,7 +54,8 @@
                 role="meter"
                 aria-valuemin="0"
                 aria-valuemax="100"
-                :aria-valuenow="Math.round(barWidth)"
+                :aria-valuenow="hasCpuServerPct ? Math.round(barWidth) : undefined"
+                :aria-valuetext="hasCpuServerPct ? undefined : $t('Unknown')"
                 :aria-label="$t('% of server')"
             >
                 <span

@@ -56,11 +56,8 @@
                         <span class="ui-now__name">{{ job.jobName }}</span>
                     </router-link>
                     <span class="ui-now__wait-times">
-                        {{ $t("waited {time}", { time: duration(job.waitedSeconds + sinceReply) }) }}
-                        <template v-if="Number.isFinite(job.startsInSeconds)">
-                            <br />
-                            {{ startsText(job) }}
-                        </template>
+                        <span v-if="job.waitedSeconds !== null" class="ui-now__wait-time">{{ $t("waited {time}", { time: duration(job.waitedSeconds + sinceReply) }) }}</span>
+                        <span v-if="Number.isFinite(job.startsInSeconds)" class="ui-now__wait-time">{{ startsText(job) }}</span>
                     </span>
                 </li>
             </ul>
@@ -70,6 +67,7 @@
 </template>
 
 <script>
+import { useId } from "vue";
 import { progressPercent, runDuration } from "../../util-runners";
 import { formatBytes } from "../../util-servers";
 import servers from "../../mixins/servers";
@@ -87,9 +85,11 @@ export default {
             required: true,
         },
     },
+    setup() {
+        return { headingId: useId() };
+    },
     data() {
         return {
-            headingId: "runners-now-heading",
             // Wall clock at the last reply and now, so the numbers tick between replies
             receivedAt: Date.now(),
             nowMs: Date.now(),
@@ -123,6 +123,13 @@ export default {
          */
         hiddenCount() {
             return Math.max(0, this.queue.length - QUEUE_SHOWN);
+        },
+
+        /**
+         * @returns {boolean} True while a number on screen grows with the clock
+         */
+        ticking() {
+            return this.running !== null || this.queue.length > 0;
         },
 
         /**
@@ -168,17 +175,27 @@ export default {
                 this.nowMs = this.receivedAt;
             },
         },
-    },
-    mounted() {
-        this.ticker = setInterval(() => {
-            this.nowMs = Date.now();
-        }, 1000);
+        ticking: {
+            immediate: true,
+            handler(ticking) {
+                clearInterval(this.ticker);
+                this.ticker = ticking
+                    ? setInterval(() => {
+                        if (!document.hidden) {
+                            this.nowMs = Date.now();
+                        }
+                    }, 1000)
+                    : null;
+            },
+        },
     },
     beforeUnmount() {
         clearInterval(this.ticker);
         this.ticker = null;
     },
     methods: {
+        duration: runDuration,
+
         /**
          * @param {{startsInSeconds: number}} job Waiting job with a start estimate
          * @returns {string} When the job should start, "starts soon" under a second
@@ -186,14 +203,6 @@ export default {
         startsText(job) {
             const left = Math.max(0, job.startsInSeconds - this.sinceReply);
             return left < 1 ? this.$t("starts soon") : this.$t("starts in about {time}", { time: this.duration(left) });
-        },
-
-        /**
-         * @param {?number} seconds Length of time
-         * @returns {string} Compact job duration
-         */
-        duration(seconds) {
-            return runDuration(seconds);
         },
     },
 };
@@ -357,6 +366,10 @@ export default {
     font-variant-numeric: tabular-nums;
     text-align: right;
     color: var(--text-secondary);
+}
+
+.ui-now__wait-time {
+    display: block;
 }
 
 @media (max-width: 720px) {

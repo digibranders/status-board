@@ -174,7 +174,7 @@ describe("attentionItems", () => {
     test("the queue hour is on the viewer's clock: a wait queued at 10:10 UTC lands in 15:00 at offset 330", () => {
         const base = nowSec - (nowSec % DAY) - DAY;
         const waits = [0, 1, 2, 3, 4].map((i) => run({ waitSeconds: 200, startedAt: base + 10 * 3600 + 600 + 200 + i, queuedAt: base + 10 * 3600 + 600 + i }));
-        const detailAt = (offset) => attentionItems(waits, nowSec, offset)[0].detail;
+        const detailAt = (offset) => attentionItems(waits, nowSec, () => offset)[0].detail;
         assert.deepStrictEqual([detailAt(330).fromHour, detailAt(330).toHour], [15, 16]);
         assert.strictEqual(detailAt(0).fromHour, 10);
         // west of UTC the hour moves back and wraps past midnight
@@ -286,6 +286,41 @@ describe("getAttention and getCiAttention", () => {
         assert.strictEqual(items[0].detail.step, "test");
         assert.strictEqual(items[0].detail.stepRatio, 4);
         assert.deepStrictEqual(await getAttention("bob", nowSec), []);
+    });
+
+    test("a busy job does not push a quiet one out", async () => {
+        await R.knex("ci_run").del();
+        for (let i = 0; i < 5; i++) {
+            await addRun(nowSec - 6 * DAY + i * 100, 30, { job_name: "quiet", conclusion: "failure" });
+        }
+        for (let i = 0; i < 52; i++) {
+            await R.knex("ci_run").insert(
+                Array.from({ length: 100 }, (_, n) => ({
+                    server_id: serverId,
+                    job_id: ++seq,
+                    repo: "digibranders/app",
+                    workflow_name: "CI",
+                    job_name: "busy",
+                    status: "completed",
+                    conclusion: "success",
+                    started_at: nowSec - 5 * DAY + i * 1000 + n * 10,
+                    completed_at: nowSec - 5 * DAY + i * 1000 + n * 10 + 5,
+                }))
+            );
+        }
+        assert.deepStrictEqual((await getAttention("alice", nowSec)).map((i) => [i.kind, i.jobName]), [["fails", "quiet"]]);
+    });
+
+    test("getAttention reads the viewer's time zone at the time of each wait", async () => {
+        await R.knex("ci_run").del();
+        // 10:10 UTC is 05:10 in New York in winter
+        const now = Date.UTC(2026, 11, 20) / 1000;
+        const queued = Date.UTC(2026, 11, 18, 10, 10) / 1000;
+        for (let i = 0; i < 5; i++) {
+            await addRun(queued + 200 + i, 30, { job_name: `q${i}`, queued_at: queued + i });
+        }
+        const [item] = await getAttention("alice", now, { timeZone: "America/New_York", offsetMinutes: 330 });
+        assert.strictEqual(item.detail.fromHour, 5);
     });
 
     test("getAttention reads the viewer's offset and ignores one that is not an integer in range", async () => {
