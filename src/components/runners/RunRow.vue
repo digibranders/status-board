@@ -67,6 +67,12 @@ export default {
     transition: background-color var(--duration-fast) var(--ease-out);
 }
 
+@media (prefers-reduced-motion: reduce) {
+    .ui-run-row {
+        transition: none;
+    }
+}
+
 .ui-run-row:hover {
     background-color: var(--surface-hover);
 }

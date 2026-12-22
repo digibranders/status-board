@@ -59,6 +59,12 @@ export default {
     transition: color var(--duration-fast) var(--ease-out);
 }
 
+@media (prefers-reduced-motion: reduce) {
+    .ui-runners-nav__link {
+        transition: none;
+    }
+}
+
 .ui-runners-nav__link:hover {
     color: var(--text-primary);
 }

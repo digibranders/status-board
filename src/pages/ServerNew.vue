@@ -3,7 +3,7 @@
         <div class="ui-snew">
             <PageHeader
                 :title="created ? created.name : runner ? $t('Add runner') : $t('Add server')"
-                :subtitle="created ? $t('serverAddedSubtitle', { name: created.name }) : $t('serverNewSubtitle')"
+                :subtitle="created ? $t('serverAddedSubtitle', { name: created.name }) : runner ? $t('runnerNewSubtitle') : $t('serverNewSubtitle')"
             >
                 <template #breadcrumb>
                     <router-link :to="runner ? '/runners' : '/servers'">
@@ -18,7 +18,7 @@
                 <AppInput
                     v-model="name"
                     type="text"
-                    :label="$t('Server name')"
+                    :label="runner ? $t('Runner machine name') : $t('Server name')"
                     :placeholder="$t('serverNamePlaceholder')"
                     :error="nameError"
                     required
@@ -63,12 +63,12 @@
                         variant="primary"
                         :to="`${listPath}/${created.id}`"
                     >
-                        {{ $t("Open server") }}
+                        {{ runner ? $t("Open runner machine") : $t("Open server") }}
                     </AppButton>
                 </div>
 
                 <section class="ui-snew__panel ui-snew__install">
-                    <h2>{{ $t("Install the agent on your server") }}</h2>
+                    <h2>{{ runner ? $t("Install the agent on your runner machine") : $t("Install the agent on your server") }}</h2>
 
                     <ol class="ui-snew__steps">
                         <li>{{ $t("Copy the command") }}</li>

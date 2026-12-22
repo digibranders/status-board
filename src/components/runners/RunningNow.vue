@@ -59,7 +59,7 @@
                         {{ $t("waited {time}", { time: duration(job.waitedSeconds + sinceReply) }) }}
                         <template v-if="Number.isFinite(job.startsInSeconds)">
                             <br />
-                            {{ $t("starts in about {time}", { time: duration(Math.max(0, job.startsInSeconds - sinceReply)) }) }}
+                            {{ startsText(job) }}
                         </template>
                     </span>
                 </li>
@@ -179,6 +179,15 @@ export default {
         this.ticker = null;
     },
     methods: {
+        /**
+         * @param {{startsInSeconds: number}} job Waiting job with a start estimate
+         * @returns {string} When the job should start, "starts soon" under a second
+         */
+        startsText(job) {
+            const left = Math.max(0, job.startsInSeconds - this.sinceReply);
+            return left < 1 ? this.$t("starts soon") : this.$t("starts in about {time}", { time: this.duration(left) });
+        },
+
         /**
          * @param {?number} seconds Length of time
          * @returns {string} Compact job duration
