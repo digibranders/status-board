@@ -154,6 +154,10 @@ export default {
                 this.emitter.emit("errorsChanged", projectId);
             });
 
+            socket.on("serversChanged", (serverId) => {
+                this.emitter.emit("serversChanged", serverId);
+            });
+
             socket.on("ciRunsChanged", (serverId) => {
                 this.emitter.emit("ciRunsChanged", serverId);
             });

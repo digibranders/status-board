@@ -136,22 +136,28 @@ export default {
 
         /**
          * Load fleet, per-server project details, error projects and brand settings independently.
+         * @param {object} options Load options
+         * @param {boolean} options.silent Keep the lists on screen while refreshing
          * @returns {void}
          */
-        loadAll() {
-            this.loadServers();
-            this.loadErrorProjects();
+        loadAll({ silent = false } = {}) {
+            this.loadServers({ silent });
+            this.loadErrorProjects({ silent });
             this.loadBrandConfig();
         },
 
         /**
          * Load fleet servers and fan out getServerProjects for resource details.
+         * @param {object} options Load options
+         * @param {boolean} options.silent Keep the lists on screen while refreshing
          * @returns {Promise<void>}
          */
-        async loadServers() {
-            this.fleetLoading = true;
-            this.fleetError = "";
-            this.failedServerNames = [];
+        async loadServers({ silent = false } = {}) {
+            if (!silent) {
+                this.fleetLoading = true;
+                this.fleetError = "";
+                this.failedServerNames = [];
+            }
             try {
                 const fleetRes = await this.emitRequest("getFleet");
                 const servers = Array.isArray(fleetRes.servers) ? fleetRes.servers : [];
@@ -180,11 +186,15 @@ export default {
 
         /**
          * Load error tracking projects independently.
+         * @param {object} options Load options
+         * @param {boolean} options.silent Keep the lists on screen while refreshing
          * @returns {Promise<void>}
          */
-        async loadErrorProjects() {
-            this.errorsLoading = true;
-            this.errorsError = "";
+        async loadErrorProjects({ silent = false } = {}) {
+            if (!silent) {
+                this.errorsLoading = true;
+                this.errorsError = "";
+            }
             try {
                 const res = await this.emitRequest("getErrorProjects");
                 this.errorProjects = Array.isArray(res.projects) ? res.projects : [];
@@ -256,7 +266,8 @@ export default {
         scheduleReload() {
             clearTimeout(this.reloadTimer);
             this.reloadTimer = setTimeout(() => {
-                this.loadAll();
+                // Silent: agent reports arrive every 30 seconds and must not bring the skeleton back
+                this.loadAll({ silent: true });
             }, RELOAD_DEBOUNCE_MS);
         },
     },
