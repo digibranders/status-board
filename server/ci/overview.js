@@ -1,8 +1,8 @@
 const { R } = require("redbean-node");
-const { getSeries } = require("../servers/metrics");
-const { LIST_COLUMNS, isStale, ownRuns, toPublicRuns } = require("./queries");
+const { RANGES, getSeries } = require("../servers/metrics");
+const { LIST_COLUMNS, cpuCountOf, isStale, ownRuns, toPublicRuns } = require("./queries");
 
-const RANGE_SEC = { "1h": 3600, "6h": 21600, "24h": 86400 };
+const OVERVIEW_RANGES = ["1h", "6h", "24h"];
 const DEFAULT_RANGE = "6h";
 
 /**
@@ -53,8 +53,8 @@ function foldLanes(runs, max = 6) {
  * @returns {Promise<object>} Overview; empty when the user has no runner machine
  */
 async function getOverview(userId, options, nowSec) {
-    const range = Object.hasOwn(RANGE_SEC, options?.range) ? options.range : DEFAULT_RANGE;
-    const window = { from: nowSec - RANGE_SEC[range], to: nowSec };
+    const range = OVERVIEW_RANGES.includes(options?.range) ? options.range : DEFAULT_RANGE;
+    const window = { from: nowSec - RANGES[range], to: nowSec };
     const empty = { running: null, queue: [], idleSince: null, range: window, series: [], lanes: [], load1: null };
 
     // shortcut: one machine on the overview, add a machine picker when a second runner exists.
@@ -93,13 +93,7 @@ async function getOverview(userId, options, nowSec) {
 
     const { points } = await getSeries(userId, machine.id, { scope: 0, range }, nowSec);
     const newest = points[points.length - 1] ?? null;
-    let cpuCount = null;
-    try {
-        const count = Number(JSON.parse(machine.facts)?.cpu_count);
-        cpuCount = count > 0 ? count : null;
-    } catch {
-        cpuCount = null;
-    }
+    const cpuCount = cpuCountOf(machine.facts);
 
     let running = null;
     if (runningRow) {

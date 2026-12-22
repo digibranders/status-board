@@ -368,25 +368,31 @@ async function getRun(userId, runId, nowSec = Math.floor(Date.now() / 1000)) {
         }));
     }
 
-    let cpuCount = null;
-    try {
-        const count = Number(JSON.parse(row.facts)?.cpu_count);
-        cpuCount = count > 0 ? count : null;
-    } catch {
-        cpuCount = null;
-    }
-
     return {
         run: {
             ...toPublicRun(row, usualSeconds, nowSec),
             runId: row.run_id ?? null,
             runAttempt: row.run_attempt ?? null,
-            cpuCount,
+            cpuCount: cpuCountOf(row.facts),
             samples: parseList(row.samples),
             steps,
             history,
         },
     };
+}
+
+/**
+ * CPU count a server's agent reported.
+ * @param {?string} facts The server.facts JSON text
+ * @returns {?number} Count, or null when missing or unreadable
+ */
+function cpuCountOf(facts) {
+    try {
+        const count = Number(JSON.parse(facts)?.cpu_count);
+        return count > 0 ? count : null;
+    } catch {
+        return null;
+    }
 }
 
 /**
@@ -435,4 +441,4 @@ async function clearOldCiRuns(keepDays) {
     }
 }
 
-module.exports = { clearOldCiRuns, getRun, getSummary, isStale, listRuns, LIST_COLUMNS, ownRuns, toPublicRuns, usualFor };
+module.exports = { clearOldCiRuns, cpuCountOf, getRun, getSummary, isStale, listRuns, LIST_COLUMNS, ownRuns, toPublicRuns, usualFor };
