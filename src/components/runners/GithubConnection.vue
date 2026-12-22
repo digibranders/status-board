@@ -312,8 +312,13 @@ export default {
                 return;
             }
             this.saving = true;
+            // Taken after the bump so this call keeps its own reply and drops any status refresh sent before it
+            const reqId = ++this.reqId;
             this.callServers("saveRunner", this.serverId, { runnerName, labels: this.labelsInput })
                 .then((res) => {
+                    if (reqId !== this.reqId) {
+                        return;
+                    }
                     this.nameInput = runnerName;
                     this.labelsInput = this.labelsInput
                         .split(",")
@@ -331,7 +336,9 @@ export default {
                     this.editing = false;
                 })
                 .catch((err) => {
-                    this.formError = err.message;
+                    if (reqId === this.reqId) {
+                        this.formError = err.message;
+                    }
                 })
                 .finally(() => {
                     this.saving = false;
@@ -344,8 +351,12 @@ export default {
          */
         rotate() {
             this.rotating = true;
+            const reqId = ++this.reqId;
             this.callServers("rotateRunnerSecret", this.serverId)
                 .then((res) => {
+                    if (reqId !== this.reqId) {
+                        return;
+                    }
                     this.secret = res.webhookSecret;
                     this.verified = false;
                 })

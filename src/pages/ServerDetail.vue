@@ -961,6 +961,10 @@ export default {
         "$route.params.id"() {
             this.loadAll();
         },
+        runner() {
+            // The page was reused after the redirect between /servers and /runners/machines
+            this.loadAll();
+        },
         range() {
             if (this.server) {
                 this.loadOverviewSeries();
@@ -1070,6 +1074,7 @@ export default {
                 this.pageError = "";
                 this.pageNotFound = false;
             }
+            let redirecting = false;
             return this.callServers("getServer", this.serverId)
                 .then((res) => {
                     if (reqId !== this.serverReqId) {
@@ -1084,10 +1089,19 @@ export default {
                     // A runner machine lives under /runners and a plain server under /servers
                     const isRunner = res.server.runnerName != null;
                     if (isRunner !== this.runner) {
+                        // Show nothing of the wrong kind: the skeleton stays up until the new route loads
+                        redirecting = true;
                         this.$router.replace({
                             path: `${isRunner ? "/runners/machines" : "/servers"}/${this.serverId}`,
                             query: this.$route.query,
+                        }).then((failure) => {
+                            // A guard refused the move: show the page where it is
+                            if (failure && reqId === this.serverReqId) {
+                                this.server = res.server;
+                                this.pageLoading = false;
+                            }
                         });
+                        return false;
                     }
                     const previousName = this.server?.name;
                     this.server = res.server;
@@ -1110,7 +1124,7 @@ export default {
                     return false;
                 })
                 .finally(() => {
-                    if (reqId === this.serverReqId) {
+                    if (reqId === this.serverReqId && !redirecting) {
                         this.pageLoading = false;
                     }
                 });
