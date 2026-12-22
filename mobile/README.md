@@ -17,6 +17,8 @@ Socket.IO, plus a few REST routes under `/api/mobile`. See `docs/mobile-app-arch
 - Maintenance windows: create, edit and pause single windows, with the monitors and status pages they affect. Repeating windows keep their schedule. Change it in the web app.
 - Alerts (in the menu): readiness checks, register this phone, send a test alert, and the channels. Email (Brevo or SMTP), Microsoft Teams and Webhook channels can be added, tested and edited. Other types can be viewed, tested and deleted. On Android it shows "Last emergency reached this phone". A test alert leaves no receipt.
 - Status pages: overall state, the pinned update with follow-ups, past updates, groups, uptime and the last 45 checks. Create, edit, share and delete a page. Post, edit, resolve and unpin an update.
+- Client reports: how each brand is doing against its uptime target, the monthly report the client sees, and a link to share. Set the report up in the web app. The same screen adds up the outages of the last 7, 30 or 90 days.
+- Page speed: loading, reaction and layout movement per site and per page. The script for the site is in the web app.
 - Older servers: a section whose data the server does not know stays hidden. Screenshots need a server that accepts the phone's token on `/screenshots`.
 - Settings, sign out.
 - Push registration and five Android notification channels (Emergency, Emergency repeat, Alerts, Recoveries, Notices). The two emergency channels play on the alarm volume.

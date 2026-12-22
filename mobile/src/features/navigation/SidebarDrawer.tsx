@@ -4,7 +4,9 @@ import {
     BellRinging,
     Bug,
     Code,
+    FileText,
     FolderSimple,
+    Gauge,
     GearSix,
     Globe,
     HardDrives,
@@ -138,6 +140,13 @@ export function SidebarDrawer() {
                         icon: Bug,
                         matches: (p) => p === "/errors" || p.startsWith("/error/"),
                     },
+                    {
+                        key: "page-speed",
+                        label: "Page speed",
+                        href: "/page-speed" as Href,
+                        icon: Gauge,
+                        matches: (p) => p === "/page-speed",
+                    },
                 ],
             },
             {
@@ -160,6 +169,13 @@ export function SidebarDrawer() {
                         badge: activeMaintCount > 0 ? activeMaintCount : undefined,
                         badgeTone: "warn",
                         matches: (p) => p === "/maintenance",
+                    },
+                    {
+                        key: "reports",
+                        label: "Reports",
+                        href: "/reports" as Href,
+                        icon: FileText,
+                        matches: (p) => p.startsWith("/report"),
                     },
                     {
                         key: "alerts",
@@ -196,7 +212,7 @@ export function SidebarDrawer() {
         [activeMaintCount, alarmActive, channelsCount, downCount, monitorCount, statusPagesCount]
     );
 
-    const hidden = new Set([...(seesErrors ? [] : ["errors", "projects"]), ...(seesAll ? [] : ["servers", "pages", "maintenance", "error-projects"])]);
+    const hidden = new Set([...(seesErrors ? [] : ["errors", "projects", "page-speed"]), ...(seesAll ? [] : ["servers", "pages", "maintenance", "error-projects", "page-speed", "reports"])]);
 
     const navigateTo = useCallback(
         (item: NavItemConfig) => {
