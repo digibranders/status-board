@@ -82,6 +82,7 @@
 
                 <template v-if="overview">
                     <RunningNow :overview="overview" />
+                    <AttentionList :items="attention" :error="attentionError" @retry="loadAttention()" />
                     <RunTimeline :overview="overview" :range="range" @update:range="changeRange" />
                 </template>
                 <div v-else-if="overviewError" class="ui-runners__error" role="alert">
@@ -115,6 +116,7 @@
 </template>
 
 <script>
+import AttentionList from "../components/runners/AttentionList.vue";
 import RunRow from "../components/runners/RunRow.vue";
 import RunningNow from "../components/runners/RunningNow.vue";
 import RunnersNav from "../components/runners/RunnersNav.vue";
@@ -128,7 +130,7 @@ const OVERVIEW_REFRESH_MS = 30000;
 
 export default {
     name: "Runners",
-    components: { RunRow, RunningNow, RunnersNav, RunTimeline, StatusPill },
+    components: { AttentionList, RunRow, RunningNow, RunnersNav, RunTimeline, StatusPill },
     mixins: [ servers ],
     data() {
         return {
@@ -142,6 +144,9 @@ export default {
             overviewError: "",
             overviewReq: 0,
             overviewTimer: null,
+            attention: null,
+            attentionError: "",
+            attentionReq: 0,
             range: "6h",
             recentId: "runners-recent-heading",
         };
@@ -170,10 +175,12 @@ export default {
         this.overviewTimer = setInterval(() => {
             if (!document.hidden) {
                 this.loadOverview();
+                this.loadAttention();
             }
         }, OVERVIEW_REFRESH_MS);
         this.load();
         this.loadOverview();
+        this.loadAttention();
     },
     beforeUnmount() {
         this.$root.emitter.off("ciRunsChanged", this.scheduleLoad);
@@ -183,6 +190,7 @@ export default {
         this.overviewTimer = null;
         // A reply that arrives after this is dropped
         this.overviewReq++;
+        this.attentionReq++;
         if (this.reloadTimer) {
             clearTimeout(this.reloadTimer);
             this.reloadTimer = null;
@@ -233,6 +241,7 @@ export default {
                 this.reloadTimer = null;
                 this.load({ silent: true });
                 this.loadOverview();
+                this.loadAttention();
             }, RELOAD_DEBOUNCE_MS);
         },
 
@@ -257,6 +266,26 @@ export default {
         },
 
         /**
+         * Fetch the needs-attention list. Old rows stay when a later load fails.
+         * @returns {void}
+         */
+        loadAttention() {
+            const reqId = ++this.attentionReq;
+            // Not callServers, for the same reason as loadOverview
+            this.$root.getSocket().emit("getCiAttention", (res) => {
+                if (reqId !== this.attentionReq) {
+                    return;
+                }
+                if (res?.ok && Array.isArray(res.items)) {
+                    this.attention = res.items;
+                    this.attentionError = "";
+                } else if (!this.attention) {
+                    this.attentionError = res?.msg || this.$t("Failed to load what needs attention");
+                }
+            });
+        },
+
+        /**
          * Show another time range and fetch it, keeping the old picture until the reply.
          * @param {string} range 1h, 6h or 24h
          * @returns {void}
@@ -273,6 +302,7 @@ export default {
         onVisibility() {
             if (!document.hidden) {
                 this.loadOverview();
+                this.loadAttention();
             }
         },
 

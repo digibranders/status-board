@@ -24,6 +24,9 @@ const ErrorProjectSettings = () => import("./pages/ErrorProjectSettings.vue");
 const Servers = () => import("./pages/Servers.vue");
 const Runners = () => import("./pages/Runners.vue");
 const RunnerMachines = () => import("./pages/RunnerMachines.vue");
+const RunnerRepos = () => import("./pages/RunnerRepos.vue");
+const RunnerWorkflows = () => import("./pages/RunnerWorkflows.vue");
+const RunnerCapacity = () => import("./pages/RunnerCapacity.vue");
 const RunnerRuns = () => import("./pages/RunnerRuns.vue");
 const RunnerRun = () => import("./pages/RunnerRun.vue");
 const ServerNew = () => import("./pages/ServerNew.vue");
@@ -195,6 +198,18 @@ const routes = [
                     {
                         path: "/runners/runs/:runId(\\d+)",
                         component: RunnerRun,
+                    },
+                    {
+                        path: "/runners/repos",
+                        component: RunnerRepos,
+                    },
+                    {
+                        path: "/runners/workflows",
+                        component: RunnerWorkflows,
+                    },
+                    {
+                        path: "/runners/capacity",
+                        component: RunnerCapacity,
                     },
                     {
                         path: "/runners/machines",

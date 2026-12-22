@@ -53,6 +53,20 @@
                     />
                 </div>
 
+                <ul v-if="chips.length > 0" class="ui-runs__chips" :aria-label="$t('Active filters')">
+                    <li v-for="chip in chips" :key="chip.key">
+                        <button
+                            type="button"
+                            class="ui-runs__chip"
+                            :aria-label="$t('Remove filter {name}', { name: chip.label })"
+                            @click="removeChip(chip.key)"
+                        >
+                            <span class="ui-runs__chip-text">{{ chip.label }}</span>
+                            <font-awesome-icon icon="times" aria-hidden="true" />
+                        </button>
+                    </li>
+                </ul>
+
                 <EmptyState
                     v-if="total === 0"
                     icon="search"
@@ -186,6 +200,12 @@ const RELOAD_DEBOUNCE_MS = 500;
 const PAGE_SIZE = 50;
 const ALL = "__all__";
 const SORTS = [ "time", "duration", "cpu", "mem", "wait" ];
+const FLAGS = [ "slow", "heavy", "waited" ];
+const FLAG_LABELS = {
+    slow: "Slow runs",
+    heavy: "Heavy runs",
+    waited: "Runs that waited",
+};
 const RESULTS = [ "success", "failure", "cancelled", "running", "queued" ];
 const RESULT_LABELS = {
     success: "Passed",
@@ -207,18 +227,24 @@ function firstString(value) {
 /**
  * Read the address query, which is untrusted input, into list options.
  * @param {object} query Route query
- * @returns {{repo: ?string, result: ?string, serverId: ?number, sort: string, dir: string, page: number}} Clean options
+ * @returns {{repo: ?string, result: ?string, serverId: ?number, flag: ?string, job: ?{workflow: string, job: string}, sort: string, dir: string, page: number}} Clean options
  */
 function parseQuery(query) {
     const repo = firstString(query.repo);
     const result = firstString(query.result);
     const sort = firstString(query.sort);
+    const flag = firstString(query.flag);
+    const workflow = firstString(query.workflow);
+    const jobName = firstString(query.job);
     const serverId = Number.parseInt(firstString(query.server), 10);
     const page = Number.parseInt(firstString(query.page), 10);
     return {
         repo: repo || null,
         result: RESULTS.includes(result) ? result : null,
         serverId: Number.isInteger(serverId) && serverId > 0 ? serverId : null,
+        flag: FLAGS.includes(flag) ? flag : null,
+        // A job needs all three names; without the repo or the workflow the keys mean nothing
+        job: repo && workflow && jobName ? { workflow, job: jobName } : null,
         sort: SORTS.includes(sort) ? sort : "time",
         dir: firstString(query.dir) === "asc" ? "asc" : "desc",
         page: Number.isInteger(page) && page > 0 ? page : 1,
@@ -240,6 +266,13 @@ function toQuery(options) {
     }
     if (options.serverId) {
         query.server = String(options.serverId);
+    }
+    if (options.flag) {
+        query.flag = options.flag;
+    }
+    if (options.job && options.repo) {
+        query.workflow = options.job.workflow;
+        query.job = options.job.job;
     }
     if (options.sort !== "time") {
         query.sort = options.sort;
@@ -296,7 +329,22 @@ export default {
          * @returns {boolean} True when a filter is set
          */
         filtered() {
-            return Boolean(this.options.repo || this.options.result || this.options.serverId);
+            return Boolean(this.options.repo || this.options.result || this.options.serverId || this.options.flag || this.options.job);
+        },
+
+        /**
+         * Filters that are not a dropdown, each removable on its own.
+         * @returns {Array<{key: string, label: string}>} Chips for the flag and the job
+         */
+        chips() {
+            const chips = [];
+            if (this.options.job) {
+                chips.push({ key: "job", label: this.options.job.job });
+            }
+            if (this.options.flag) {
+                chips.push({ key: "flag", label: this.$t(FLAG_LABELS[this.options.flag]) });
+            }
+            return chips;
         },
 
         /**
@@ -375,10 +423,13 @@ export default {
                 this.error = "";
             }
             const request = { sort: options.sort, dir: options.dir, page: options.page };
-            for (const key of [ "repo", "result", "serverId" ]) {
+            for (const key of [ "repo", "result", "serverId", "flag" ]) {
                 if (options[key]) {
                     request[key] = options[key];
                 }
+            }
+            if (options.job) {
+                request.job = { repo: options.repo, workflowName: options.job.workflow, jobName: options.job.job };
             }
             return this.callServers("getCiRuns", request)
                 .then((reply) => {
@@ -444,7 +495,21 @@ export default {
          * @returns {void}
          */
         setFilter(key, value) {
-            this.navigate({ ...this.options, [key]: value === ALL ? null : value, page: 1 });
+            const next = { ...this.options, [key]: value === ALL ? null : value, page: 1 };
+            if (key === "repo") {
+                // The job belongs to the old repository
+                next.job = null;
+            }
+            this.navigate(next);
+        },
+
+        /**
+         * Remove one chip and go back to the first page.
+         * @param {string} key job or flag
+         * @returns {void}
+         */
+        removeChip(key) {
+            this.navigate({ ...this.options, [key]: null, page: 1 });
         },
 
         /**
@@ -471,7 +536,7 @@ export default {
          * @returns {void}
          */
         clearFilters() {
-            this.navigate({ ...this.options, repo: null, result: null, serverId: null, page: 1 });
+            this.navigate({ ...this.options, repo: null, result: null, serverId: null, flag: null, job: null, page: 1 });
         },
 
         /**
@@ -613,6 +678,46 @@ export default {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(11rem, 14rem));
     gap: var(--space-3);
+}
+
+.ui-runs__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ui-runs__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    max-width: 100%;
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-pill);
+    background-color: var(--surface-raised);
+    font: inherit;
+    font-size: var(--text-size-body-sm);
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.ui-runs__chip:hover {
+    background-color: var(--surface-hover);
+}
+
+.ui-runs__chip:focus-visible {
+    outline: 2px solid var(--color-accent-500);
+    outline-offset: 2px;
+}
+
+.ui-runs__chip-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .ui-runs__scroll {
