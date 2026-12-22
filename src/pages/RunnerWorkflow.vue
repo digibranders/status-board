@@ -20,7 +20,7 @@
 
                 <template #meta>
                     <span class="ui-rwf__meta">
-                        <router-link :to="repoTo" class="ui-rwf__meta-link">{{ repo }}</router-link>
+                        <router-link v-if="repo" :to="repoTo" class="ui-rwf__meta-link">{{ repo }}</router-link>
                         <span v-if="workflow !== ''">{{ $t("workflow {name}", { name: workflow }) }}</span>
                     </span>
                 </template>
@@ -73,7 +73,7 @@
                     <div class="ui-rwf__tiles">
                         <StatTile
                             :label="$t('Usual duration')"
-                            :value="duration(report.usualSeconds)"
+                            :value="duration(usual)"
                             :hint="report.slower ? $t('last 4 runs {time}', { time: duration(report.slower.detail.recentSeconds) }) : ''"
                         />
                         <StatTile
@@ -96,7 +96,7 @@
                         :points="report.points"
                         :from="windowFrom"
                         :to="windowTo"
-                        :usual-seconds="report.usualSeconds"
+                        :usual-seconds="usual"
                         :offset-minutes="offsetMinutes"
                     />
 
@@ -151,7 +151,7 @@ import RecentRuns from "../components/runners/RecentRuns.vue";
 import RunnersNav from "../components/runners/RunnersNav.vue";
 import RunScatter from "../components/runners/RunScatter.vue";
 import runnerReport from "../mixins/runnerReport";
-import { clockText, dayLabel, failedFromPoints, growthBar, percentText, perDay, pluralKey, runDuration, SLOW_FACTOR, toQuery, worstPoint } from "../util-runners";
+import { clockText, dayLabel, failedFromPoints, growthBar, percentText, perDay, pluralKey, runDuration, SLOW_FACTOR, toQuery, usualShown, worstPoint } from "../util-runners";
 
 const NOT_FOUND = "Workflow not found";
 
@@ -283,6 +283,13 @@ export default {
         },
 
         /**
+         * @returns {?number} The usual time the tile and the reference line show: the baseline of the sentence when the job got slower
+         */
+        usual() {
+            return usualShown(this.report.usualSeconds, this.report.slower);
+        },
+
+        /**
          * @returns {string} How much slower recent runs are, and the step that grew most when the server names one
          */
         slowerText() {
@@ -332,10 +339,10 @@ export default {
 
         /**
          * @param {{growth: ?number}} step Step from the server
-         * @returns {boolean} True when the step takes at least the slow factor times its earlier time
+         * @returns {boolean} True when the step takes more than the slow factor times its earlier time
          */
         isSlow(step) {
-            return step.growth >= SLOW_FACTOR;
+            return step.growth > SLOW_FACTOR;
         },
 
         /**

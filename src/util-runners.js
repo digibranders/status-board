@@ -369,7 +369,9 @@ export const SLOW_FACTOR = 1.5;
 const DAY_SECONDS = 86400;
 // The bar of a step change fills its cell at this many times the earlier time
 const GROWTH_FULL = 8;
-const DURATION_STEPS = [ 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400, 28800, DAY_SECONDS ];
+const DURATION_STEPS = [ 60, 120, 300, 600, 900, 1200, 1800, 3600, 7200, 14400, 28800, DAY_SECONDS ];
+// The duration axis of a job never rises above this many times its usual time
+const AXIS_USUAL_TIMES = 4;
 const FAILED_CONCLUSIONS = [ "failure", "timed_out" ];
 
 /**
@@ -527,6 +529,56 @@ export function niceMax(seconds) {
         return DURATION_STEPS[0];
     }
     return DURATION_STEPS.find((step) => step >= seconds) ?? Math.ceil(seconds / DAY_SECONDS) * DAY_SECONDS;
+}
+
+/**
+ * Top of the duration axis. One run that hung for hours must not flatten the normal ones, so with a usual time
+ * the axis stops at 4 times it; a longer run is drawn on the top line.
+ * @param {number} longest Longest duration in the window, 0 without runs
+ * @param {?number} usualSeconds Usual duration, the value the reference line shows
+ * @returns {number} Axis end
+ */
+export function axisTop(longest, usualSeconds) {
+    if (!(usualSeconds > 0)) {
+        return niceMax(longest);
+    }
+    return niceMax(Math.min(Math.max(longest, usualSeconds), usualSeconds * AXIS_USUAL_TIMES));
+}
+
+/**
+ * @param {?number} usualSeconds Usual duration of the whole window
+ * @param {?{detail: {usualSeconds: number}}} slower The slower finding of the job
+ * @returns {?number} The usual the page shows: the baseline of the "slower" sentence when there is one
+ */
+export function usualShown(usualSeconds, slower) {
+    return slower ? slower.detail.usualSeconds : usualSeconds;
+}
+
+/**
+ * Roving focus on the scatter.
+ * @param {number} count Number of runs
+ * @param {number} index Run that has focus, or -1 for none
+ * @param {string} key Key pressed
+ * @returns {number} Index to move to; -1 without runs, the same index for any other key
+ */
+export function markStep(count, index, key) {
+    if (count <= 0) {
+        return -1;
+    }
+    const last = count - 1;
+    const at = Math.min(Math.max(index, 0), last);
+    switch (key) {
+        case "ArrowLeft":
+            return Math.max(at - 1, 0);
+        case "ArrowRight":
+            return Math.min(at + 1, last);
+        case "Home":
+            return 0;
+        case "End":
+            return last;
+        default:
+            return at;
+    }
 }
 
 /**

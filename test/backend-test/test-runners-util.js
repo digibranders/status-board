@@ -4,7 +4,7 @@ const assert = require("node:assert");
 const { runState, slowRatio, avgCores, memShare, webhookUrl, lanePosition, progressPercent, runDuration, foldHours, attentionText, RUNNER_PAGES, percentText, parseQuery, toQuery, debounce,
     SLOW_FACTOR, localMidnight, dayLabel, clockText, dayTicks, labelEvery, barCountVisible, perDay, failedFromDays, failedFromPoints,
     pointKind, timeShare, niceMax, barPercent, worstPoint, growthBar,
-    axisGutter, plotX, barLayout, countScale, pluralKey } = require("../../src/util-runners");
+    axisGutter, plotX, barLayout, countScale, pluralKey, markStep, usualShown, axisTop } = require("../../src/util-runners");
 
 test("runState covers every status", () => {
     assert.strictEqual(runState({ status: "queued" }).key, "queued");
@@ -343,4 +343,39 @@ test("pluralKey picks the singular key for exactly one", () => {
     assert.strictEqual(pluralKey(1, "one", "many"), "one");
     assert.strictEqual(pluralKey(0, "one", "many"), "many");
     assert.strictEqual(pluralKey(2, "one", "many"), "many");
+});
+
+test("markStep moves the roving focus one run, to the ends, and never past them", () => {
+    assert.strictEqual(markStep(5, 2, "ArrowLeft"), 1);
+    assert.strictEqual(markStep(5, 2, "ArrowRight"), 3);
+    assert.strictEqual(markStep(5, 0, "ArrowLeft"), 0);
+    assert.strictEqual(markStep(5, 4, "ArrowRight"), 4);
+    assert.strictEqual(markStep(5, 2, "Home"), 0);
+    assert.strictEqual(markStep(5, 2, "End"), 4);
+    assert.strictEqual(markStep(5, 2, "ArrowUp"), 2);
+    assert.strictEqual(markStep(1, 0, "ArrowRight"), 0);
+});
+
+test("markStep has nothing to move to in an empty list and clamps a stale index", () => {
+    assert.strictEqual(markStep(0, 0, "End"), -1);
+    assert.strictEqual(markStep(0, -1, "ArrowRight"), -1);
+    assert.strictEqual(markStep(3, 9, "ArrowLeft"), 1);
+    assert.strictEqual(markStep(3, -1, "ArrowRight"), 1);
+});
+
+test("usualShown prefers the baseline of the slower sentence", () => {
+    assert.strictEqual(usualShown(540, { value: 2.3, detail: { usualSeconds: 235 } }), 235);
+    assert.strictEqual(usualShown(540, null), 540);
+    assert.strictEqual(usualShown(null, null), null);
+    assert.strictEqual(usualShown(540, undefined), 540);
+});
+
+test("axisTop keeps a normal spread, caps one huge run at 4 times the usual, and falls back without a usual", () => {
+    assert.strictEqual(axisTop(538, 235), niceMax(538));
+    assert.strictEqual(axisTop(900, 240), 900);
+    assert.strictEqual(axisTop(6 * 3600, 240), 1200);
+    assert.strictEqual(axisTop(6 * 3600, null), niceMax(6 * 3600));
+    assert.strictEqual(axisTop(6 * 3600, 0), niceMax(6 * 3600));
+    // The usual line always fits under the top
+    assert.ok(axisTop(100, 235) >= 235);
 });

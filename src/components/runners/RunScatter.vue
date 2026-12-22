@@ -26,6 +26,7 @@
 
         <div ref="box" class="ui-scatter__scroll">
             <svg
+                ref="svg"
                 class="ui-scatter__svg"
                 :width="width"
                 :height="HEIGHT"
@@ -56,18 +57,19 @@
                 <text :x="right - 4" :y="heavyY - 4" text-anchor="end" class="ui-scatter__text">{{ $t("80% of RAM") }}</text>
 
                 <g
-                    v-for="mark in marks"
+                    v-for="(mark, index) in marks"
                     :key="mark.id"
                     class="ui-scatter__mark"
-                    tabindex="0"
+                    :tabindex="index === stopIndex ? 0 : -1"
                     role="link"
                     :aria-label="mark.text"
                     @mouseenter="active = mark.id"
                     @mouseleave="active = null"
-                    @focus="active = mark.id"
+                    @focus="onFocus(mark.id)"
                     @blur="active = null"
                     @click="open(mark.id)"
                     @keydown.enter="open(mark.id)"
+                    @keydown="onKey($event, index)"
                 >
                     <rect
                         v-if="mark.cpuHeight !== null"
@@ -102,14 +104,12 @@
                         :transform="`rotate(45 ${mark.x} ${mark.y})`"
                         class="ui-scatter__dot ui-scatter__dot--failed"
                     />
-                    <circle
-                        v-else
-                        :cx="mark.x"
-                        :cy="mark.y"
-                        :r="mark.kind === 'slow' ? 4.5 : 3.5"
-                        class="ui-scatter__dot"
-                        :class="`ui-scatter__dot--${mark.kind}`"
+                    <polygon
+                        v-else-if="mark.kind === 'slow'"
+                        :points="`${mark.x},${mark.y - 6} ${mark.x - 5.5},${mark.y + 3.8} ${mark.x + 5.5},${mark.y + 3.8}`"
+                        class="ui-scatter__dot ui-scatter__dot--slow"
                     />
+                    <circle v-else :cx="mark.x" :cy="mark.y" r="3.5" class="ui-scatter__dot ui-scatter__dot--passed" />
                 </g>
             </svg>
         </div>
@@ -120,7 +120,7 @@
 
 <script>
 import chartBox from "../../mixins/chartBox";
-import { axisGutter, barPercent, clockText, dayLabel, dayTicks, memShare, niceMax, plotX, pointKind, runDuration, runState, timeShare } from "../../util-runners";
+import { axisGutter, axisTop, barPercent, clockText, dayLabel, dayTicks, markStep, memShare, plotX, pointKind, runDuration, runState, timeShare } from "../../util-runners";
 import { formatBytes } from "../../util-servers";
 
 const MIN_WIDTH = 576;
@@ -167,7 +167,7 @@ export default {
         },
     },
     data() {
-        return { HEIGHT, CPU_BASE, MEM_BASE, DAY_Y, headingId: "runners-scatter-heading", active: null };
+        return { HEIGHT, CPU_BASE, MEM_BASE, DAY_Y, headingId: "runners-scatter-heading", active: null, current: null };
     },
     computed: {
         /**
@@ -202,8 +202,7 @@ export default {
          * @returns {number} Top of the duration axis
          */
         axisMax() {
-            const longest = Math.max(0, ...this.points.map((p) => p.durationSeconds), this.usualSeconds ?? 0);
-            return niceMax(longest);
+            return axisTop(Math.max(0, ...this.points.map((p) => p.durationSeconds)), this.usualSeconds);
         },
 
         /**
@@ -284,11 +283,19 @@ export default {
         },
 
         /**
+         * @returns {number} Index of the one mark that is a tab stop: the one last focused, else the newest run
+         */
+        stopIndex() {
+            const found = this.marks.findIndex((m) => m.id === this.current);
+            return found === -1 ? this.marks.length - 1 : found;
+        },
+
+        /**
          * @returns {string} The hovered or focused run in words, or a hint
          */
         focusText() {
             const mark = this.marks.find((m) => m.id === this.active);
-            return mark ? mark.text : this.$t("Hover or focus a run to see its details. Click opens the run.");
+            return mark ? mark.text : this.$t("Hover or focus a run to see its details. Arrow keys move between runs, Enter opens the run.");
         },
     },
     watch: {
@@ -337,10 +344,10 @@ export default {
                 cpu: Number.isFinite(p.cpuSeconds) ? runDuration(p.cpuSeconds) : "-",
                 mem: Number.isFinite(p.memPeak) ? this.bytes(p.memPeak) : "-",
             };
-            if (!Number.isFinite(p.cpuSeconds) && !Number.isFinite(p.memPeak)) {
-                return this.$t("runPointLineNoData", params);
-            }
-            return this.$t(p.heavy ? "runPointLineHeavy" : "runPointLine", params);
+            const key = !Number.isFinite(p.cpuSeconds) && !Number.isFinite(p.memPeak) ? "runPointLineNoData" : p.heavy ? "runPointLineHeavy" : "runPointLine";
+            const line = this.$t(key, params);
+            // Drawn on the top line, so the words still give the true length
+            return p.durationSeconds > this.axisMax ? `${line}, ${this.$t("above the chart's scale")}` : line;
         },
 
         /**
@@ -349,6 +356,33 @@ export default {
          */
         bytes(value) {
             return formatBytes(value);
+        },
+
+        /**
+         * @param {number} id Run id
+         * @returns {void}
+         */
+        onFocus(id) {
+            this.active = id;
+            this.current = id;
+        },
+
+        /**
+         * Arrow keys, Home and End move focus between runs in time order.
+         * @param {KeyboardEvent} event Key event on a mark
+         * @param {number} index Index of the mark that has focus
+         * @returns {void}
+         */
+        onKey(event, index) {
+            if (![ "ArrowLeft", "ArrowRight", "Home", "End" ].includes(event.key)) {
+                return;
+            }
+            const next = markStep(this.marks.length, index, event.key);
+            event.preventDefault();
+            if (next === index) {
+                return;
+            }
+            this.$refs.svg.querySelectorAll(".ui-scatter__mark")[next]?.focus();
         },
 
         /**
@@ -401,18 +435,15 @@ export default {
     height: 0.625rem;
 }
 
-.ui-scatter__swatch--passed,
-.ui-scatter__swatch--slow {
-    border-radius: 50%;
-}
-
 .ui-scatter__swatch--passed {
+    border-radius: 50%;
     background-color: var(--text-tertiary);
     opacity: 0.7;
 }
 
 .ui-scatter__swatch--slow {
     background-color: var(--color-pending);
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
 .ui-scatter__swatch--failed {
