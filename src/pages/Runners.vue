@@ -44,7 +44,7 @@
                         :to="`/runners/machines/${machine.id}`"
                         class="ui-runners__machine"
                     >
-                        <StatusDot :state="dotState(machine.status)" />
+                        <StatusPill :status="machine.status || 'unknown'" />
                         <span class="ui-runners__machine-name">{{ machine.name }}</span>
                         <div
                             v-for="bar in bars(machine)"
@@ -92,6 +92,7 @@
 <script>
 import RunRow from "../components/runners/RunRow.vue";
 import RunnersNav from "../components/runners/RunnersNav.vue";
+import StatusPill from "../components/servers/StatusPill.vue";
 import servers from "../mixins/servers";
 import { formatPercent, serverTone } from "../util-servers";
 
@@ -99,7 +100,7 @@ const RELOAD_DEBOUNCE_MS = 500;
 
 export default {
     name: "Runners",
-    components: { RunRow, RunnersNav },
+    components: { RunRow, RunnersNav, StatusPill },
     mixins: [ servers ],
     data() {
         return {
@@ -179,16 +180,6 @@ export default {
                 this.reloadTimer = null;
                 this.load({ silent: true });
             }, RELOAD_DEBOUNCE_MS);
-        },
-
-        /**
-         * StatusDot state for a machine status.
-         * @param {string} status Fleet status
-         * @returns {string} Dot state
-         */
-        dotState(status) {
-            const states = { up: "up", down: "down", degraded: "pending", maintenance: "maintenance" };
-            return states[status] ?? "unknown";
         },
 
         /**
