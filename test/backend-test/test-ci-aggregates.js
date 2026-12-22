@@ -1,0 +1,302 @@
+const { describe, test, before, after, beforeEach } = require("node:test");
+const assert = require("node:assert");
+const { R } = require("redbean-node");
+
+require("../../server/better-auth");
+const TestDB = require("../mock-testdb");
+const servers = require("../../server/servers/servers");
+const { getRepos, getWorkflows, getCapacity } = require("../../server/ci/aggregates");
+const { USUAL_WINDOW } = require("../../server/ci/constants");
+
+const testDb = new TestDB("./data/test-ci-aggregates");
+const HOUR = 3600;
+const DAY = 86400;
+// 1_800_000_000 is on the hour (500000 hours), so this is half past the hour.
+const hourStart = 1_800_000_000;
+const nowSec = hourStart + 1800;
+let seq = 0;
+
+describe("repo, workflow and capacity aggregates", () => {
+    let serverId;
+
+    before(async () => {
+        await testDb.create();
+        for (const id of ["alice", "bob"]) {
+            await R.knex("better_auth_user").insert({
+                id,
+                name: id,
+                email: `${id}@example.com`,
+                emailVerified: false,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            });
+        }
+        serverId = (await servers.createServer("alice", { name: "laptop", runner: true })).server.id;
+        await servers.createServer("bob", { name: "bobs", runner: true });
+    });
+
+    after(async () => {
+        await testDb.destroy();
+    });
+
+    beforeEach(async () => {
+        await R.knex("ci_run").del();
+    });
+
+    /**
+     * @param {number} startedAt Start
+     * @param {number} seconds Duration
+     * @param {object} extra ci_run columns
+     * @returns {Promise<void>}
+     */
+    async function addRun(startedAt, seconds, extra = {}) {
+        await R.knex("ci_run").insert({
+            server_id: serverId,
+            job_id: ++seq,
+            repo: "digibranders/app",
+            workflow_name: "CI",
+            job_name: "build",
+            status: "completed",
+            conclusion: "success",
+            queued_at: startedAt,
+            started_at: startedAt,
+            completed_at: startedAt + seconds,
+            ...extra,
+        });
+    }
+
+    describe("getRepos", () => {
+        test("two repos with 300 s and 100 s get shares 75 and 25, biggest first", async () => {
+            await addRun(nowSec - DAY, 100, { repo: "digibranders/small" });
+            await addRun(nowSec - DAY, 300, { repo: "digibranders/big" });
+            const answer = await getRepos("alice", { days: 7 }, nowSec);
+            assert.strictEqual(answer.totalSeconds, 400);
+            assert.strictEqual(answer.totalRuns, 2);
+            assert.deepStrictEqual(
+                answer.repos.map((r) => [r.repo, r.seconds, r.share, r.runs]),
+                [
+                    ["digibranders/big", 300, 75, 1],
+                    ["digibranders/small", 100, 25, 1],
+                ]
+            );
+        });
+
+        test("equal seconds sort by repo name", async () => {
+            await addRun(nowSec - DAY, 100, { repo: "b/two" });
+            await addRun(nowSec - DAY, 100, { repo: "a/one" });
+            const { repos } = await getRepos("alice", {}, nowSec);
+            assert.deepStrictEqual(
+                repos.map((r) => r.repo),
+                ["a/one", "b/two"]
+            );
+        });
+
+        test("usualSeconds is null under 5 successes and the median of the latest USUAL_WINDOW after that", async () => {
+            for (let i = 0; i < 4; i++) {
+                await addRun(nowSec - 3 * DAY + i * 100, 50);
+            }
+            assert.strictEqual((await getRepos("alice", {}, nowSec)).repos[0].usualSeconds, null);
+
+            await R.knex("ci_run").del();
+            // Two old runs of 1000 s fall outside the latest USUAL_WINDOW successes.
+            await addRun(nowSec - 5 * DAY, 1000);
+            await addRun(nowSec - 5 * DAY + 100, 1000);
+            for (let i = 0; i < USUAL_WINDOW; i++) {
+                await addRun(nowSec - 3 * DAY + i * 100, 50);
+            }
+            assert.strictEqual((await getRepos("alice", {}, nowSec)).repos[0].usualSeconds, 50);
+        });
+
+        test("failedShare counts failure and timed_out, keeps cancelled runs in the total, and heavy and memPeak come along", async () => {
+            const base = nowSec - DAY;
+            await addRun(base, 10, { conclusion: "failure", mem_peak: 9e9, mem_total: 10e9 });
+            await addRun(base + 100, 10, { conclusion: "timed_out", mem_peak: 2e9, mem_total: 10e9 });
+            await addRun(base + 200, 10, { conclusion: "cancelled" });
+            await addRun(base + 300, 10, { conclusion: "success" });
+            const [repo] = (await getRepos("alice", {}, nowSec)).repos;
+            assert.strictEqual(repo.runs, 4);
+            assert.strictEqual(repo.failedShare, 50);
+            assert.strictEqual(repo.memPeak, 9e9);
+            assert.strictEqual(repo.heavy, 1);
+        });
+
+        test("memPeak is null when no run has one", async () => {
+            await addRun(nowSec - DAY, 10);
+            assert.strictEqual((await getRepos("alice", {}, nowSec)).repos[0].memPeak, null);
+        });
+
+        test("days 7 leaves out an older run, days 30 keeps it, and any other days means 7", async () => {
+            await addRun(nowSec - DAY, 100);
+            await addRun(nowSec - 10 * DAY, 200);
+            assert.strictEqual((await getRepos("alice", { days: 7 }, nowSec)).totalSeconds, 100);
+            assert.strictEqual((await getRepos("alice", { days: 30 }, nowSec)).totalSeconds, 300);
+            for (const days of [14, 0, -7, "30", null, undefined, NaN]) {
+                assert.strictEqual((await getRepos("alice", { days }, nowSec)).totalSeconds, 100, String(days));
+            }
+            assert.strictEqual((await getRepos("alice", undefined, nowSec)).totalSeconds, 100);
+        });
+
+        test("running, queued and stale runs are left out", async () => {
+            await addRun(nowSec - DAY, 100);
+            await addRun(nowSec - 60, 0, { status: "in_progress", conclusion: null, completed_at: null });
+            await addRun(nowSec - 2 * DAY, 0, { status: "in_progress", conclusion: null, completed_at: null });
+            await addRun(nowSec - 30, 0, { status: "queued", conclusion: null, started_at: null, completed_at: null });
+            const answer = await getRepos("alice", {}, nowSec);
+            assert.strictEqual(answer.totalRuns, 1);
+            assert.strictEqual(answer.totalSeconds, 100);
+        });
+
+        test("a user with no runs gets zeros and an empty list, and bob sees none of alice's", async () => {
+            await addRun(nowSec - DAY, 100);
+            assert.deepStrictEqual(await getRepos("bob", {}, nowSec), { totalSeconds: 0, totalRuns: 0, repos: [] });
+        });
+
+        test("share is 0 when the total is 0", async () => {
+            await addRun(nowSec - DAY, 0);
+            const answer = await getRepos("alice", {}, nowSec);
+            assert.strictEqual(answer.repos[0].share, 0);
+        });
+    });
+
+    describe("getWorkflows", () => {
+        test("one entry per job with runs, worst, failed share and a trend oldest first", async () => {
+            const durations = [10, 40, 20, 30];
+            for (const [i, seconds] of durations.entries()) {
+                await addRun(nowSec - 2 * DAY + i * 100, seconds, { conclusion: i === 3 ? "failure" : "success" });
+            }
+            const { jobs } = await getWorkflows("alice", { days: 7 }, nowSec);
+            assert.strictEqual(jobs.length, 1);
+            const [job] = jobs;
+            assert.strictEqual(job.repo, "digibranders/app");
+            assert.strictEqual(job.workflowName, "CI");
+            assert.strictEqual(job.jobName, "build");
+            assert.strictEqual(job.runs, 4);
+            assert.strictEqual(job.worstSeconds, 40);
+            assert.strictEqual(job.failedShare, 25);
+            assert.strictEqual(job.usualSeconds, null);
+            assert.deepStrictEqual(job.trend, durations);
+        });
+
+        test("the trend keeps the last 20 runs and usualSeconds comes from successes", async () => {
+            for (let i = 0; i < 25; i++) {
+                await addRun(nowSec - 3 * DAY + i * 100, i + 1);
+            }
+            const [job] = (await getWorkflows("alice", {}, nowSec)).jobs;
+            assert.strictEqual(job.runs, 25);
+            assert.deepStrictEqual(
+                job.trend,
+                Array.from({ length: 20 }, (_, i) => i + 6)
+            );
+            assert.strictEqual(job.usualSeconds, 15.5);
+        });
+
+        test("jobs sort by repo, then workflow, then job name; memPeak is the highest", async () => {
+            const at = nowSec - DAY;
+            await addRun(at, 10, { repo: "b/x", job_name: "a" });
+            await addRun(at, 10, { repo: "a/x", workflow_name: "Deploy", job_name: "z" });
+            await addRun(at, 10, { repo: "a/x", workflow_name: "CI", job_name: "z", mem_peak: 5 });
+            await addRun(at + 1, 10, { repo: "a/x", workflow_name: "CI", job_name: "z", mem_peak: 7 });
+            await addRun(at, 10, { repo: "a/x", workflow_name: "CI", job_name: "a" });
+            const { jobs } = await getWorkflows("alice", {}, nowSec);
+            assert.deepStrictEqual(
+                jobs.map((j) => [j.repo, j.workflowName, j.jobName]),
+                [
+                    ["a/x", "CI", "a"],
+                    ["a/x", "CI", "z"],
+                    ["a/x", "Deploy", "z"],
+                    ["b/x", "CI", "a"],
+                ]
+            );
+            assert.strictEqual(jobs[1].memPeak, 7);
+        });
+
+        test("days applies, running runs are left out, and bob gets an empty list", async () => {
+            await addRun(nowSec - 10 * DAY, 10);
+            await addRun(nowSec - 60, 0, { status: "in_progress", conclusion: null, completed_at: null });
+            assert.deepStrictEqual((await getWorkflows("alice", { days: 7 }, nowSec)).jobs, []);
+            assert.strictEqual((await getWorkflows("alice", { days: 30 }, nowSec)).jobs.length, 1);
+            assert.deepStrictEqual(await getWorkflows("bob", { days: 30 }, nowSec), { jobs: [] });
+        });
+    });
+
+    describe("getCapacity", () => {
+        const zeros = (answer) => answer.hours.every(([, busy, waited]) => busy === 0 && waited === 0);
+
+        test("hours has days * 24 entries on the hour, oldest first, the last one holding now", async () => {
+            for (const [days, count] of [
+                [7, 168],
+                [30, 720],
+                [3, 168],
+            ]) {
+                const answer = await getCapacity("alice", { days }, nowSec);
+                assert.strictEqual(answer.hours.length, count);
+                assert.strictEqual(answer.windowSeconds, count * HOUR);
+                assert.strictEqual(answer.hours.at(-1)[0], hourStart);
+                assert.strictEqual(answer.hours[0][0], hourStart - (count - 1) * HOUR);
+                assert.ok(answer.hours.every(([ts], i) => i === 0 || ts - answer.hours[i - 1][0] === HOUR));
+            }
+        });
+
+        test("a run from 09:50 to 10:20 puts 600 s in the 09:00 hour and 1200 s in the 10:00 hour", async () => {
+            const nine = hourStart - 5 * HOUR;
+            await addRun(nine + 50 * 60, 30 * 60);
+            const answer = await getCapacity("alice", { days: 7 }, nowSec);
+            const byHour = new Map(answer.hours.map(([ts, busy]) => [ts, busy]));
+            assert.strictEqual(byHour.get(nine), 600);
+            assert.strictEqual(byHour.get(nine + HOUR), 1200);
+            assert.strictEqual(answer.busySeconds, 1800);
+            assert.strictEqual(answer.totalRuns, 1);
+        });
+
+        test("only waits over 120 s count, in the hour that holds queuedAt, and the longest wait is reported", async () => {
+            const at = hourStart - 3 * HOUR;
+            await addRun(at + 600, 10, { queued_at: at + 600 - 121 }); // waited, queued in the hour
+            await addRun(at + 700, 10, { queued_at: at + 700 - 120 }); // exactly 120 s: not waited
+            await addRun(at + 10, 10, { queued_at: at - 500 }); // queued in the previous hour
+            const answer = await getCapacity("alice", { days: 7 }, nowSec);
+            const waited = new Map(answer.hours.map(([ts, , w]) => [ts, w]));
+            assert.strictEqual(waited.get(at), 1);
+            assert.strictEqual(waited.get(at - HOUR), 1);
+            assert.strictEqual(answer.waitedCount, 2);
+            assert.strictEqual(answer.longestWaitSeconds, 510);
+            assert.strictEqual(answer.totalRuns, 3);
+        });
+
+        test("a still-running run is busy until now, and a stale one counts nothing", async () => {
+            await addRun(hourStart + 600, 0, { status: "in_progress", conclusion: null, completed_at: null });
+            await addRun(nowSec - 2 * DAY, 0, { status: "in_progress", conclusion: null, completed_at: null });
+            const answer = await getCapacity("alice", {}, nowSec);
+            assert.strictEqual(answer.busySeconds, 1200);
+            assert.strictEqual(answer.hours.at(-1)[1], 1200);
+            assert.strictEqual(answer.totalRuns, 1);
+        });
+
+        test("a run that starts before the window and ends inside it counts only the part inside", async () => {
+            const windowStart = hourStart - (168 - 1) * HOUR;
+            await addRun(windowStart - 600, 1000);
+            const answer = await getCapacity("alice", { days: 7 }, nowSec);
+            assert.strictEqual(answer.busySeconds, 400);
+            assert.strictEqual(answer.hours[0][1], 400);
+            assert.strictEqual(answer.totalRuns, 0);
+        });
+
+        test("a run outside the window counts nothing", async () => {
+            await addRun(nowSec - 20 * DAY, 100);
+            const answer = await getCapacity("alice", { days: 7 }, nowSec);
+            assert.strictEqual(answer.busySeconds, 0);
+            assert.strictEqual(answer.totalRuns, 0);
+        });
+
+        test("a user with no runs gets zeros, and bob sees none of alice's", async () => {
+            await addRun(nowSec - HOUR, 100, { queued_at: nowSec - HOUR - 500 });
+            const bob = await getCapacity("bob", { days: 7 }, nowSec);
+            assert.strictEqual(bob.busySeconds, 0);
+            assert.strictEqual(bob.waitedCount, 0);
+            assert.strictEqual(bob.totalRuns, 0);
+            assert.strictEqual(bob.longestWaitSeconds, 0);
+            assert.strictEqual(bob.windowSeconds, 7 * DAY);
+            assert.strictEqual(bob.hours.length, 168);
+            assert.ok(zeros(bob));
+        });
+    });
+});

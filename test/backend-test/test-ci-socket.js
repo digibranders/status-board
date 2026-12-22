@@ -86,6 +86,33 @@ describe("runner and CI socket events", () => {
         assert.ok(Array.isArray(answer.run.steps));
     });
 
+    test("the aggregate events answer their fields, with days passed through", async () => {
+        const started = Math.floor(Date.now() / 1000) - 600;
+        await R.knex("ci_run").insert({
+            server_id: serverId,
+            job_id: 2,
+            repo: "digibranders/web",
+            workflow_name: "CI",
+            job_name: "test",
+            status: "completed",
+            conclusion: "success",
+            queued_at: started,
+            started_at: started,
+            completed_at: started + 60,
+        });
+        const repos = await socket.call("getCiRepos", { days: 30 });
+        assert.strictEqual(repos.ok, true);
+        assert.strictEqual(repos.totalRuns, 1);
+        assert.strictEqual(repos.repos[0].repo, "digibranders/web");
+        const workflows = await socket.call("getCiWorkflows", {});
+        assert.strictEqual(workflows.ok, true);
+        assert.ok(Array.isArray(workflows.jobs));
+        const capacity = await socket.call("getCiCapacity", { days: 30 });
+        assert.strictEqual(capacity.ok, true);
+        assert.strictEqual(capacity.hours.length, 720);
+        assert.strictEqual((await socket.call("getCiCapacity")).hours.length, 168);
+    });
+
     test("a signed-out socket is refused", async () => {
         const anon = makeSocket(null);
         ciSocketHandler(anon);
@@ -125,7 +152,7 @@ describe("runner and CI socket events", () => {
     test("the gate lets viewers read, admins configure, and refuses brand-limited people", async () => {
         const viewer = { role: "viewer", ownerId: "alice", brands: null };
         const member = { role: "member", ownerId: "alice", brands: null };
-        for (const event of ["getCiSummary", "getCiRuns", "getCiRun", "getCiAttention"]) {
+        for (const event of ["getCiSummary", "getCiRuns", "getCiRun", "getCiAttention", "getCiRepos", "getCiWorkflows", "getCiCapacity"]) {
             assert.strictEqual(await mayCall({ ...viewer }, event, []), true, event);
             assert.strictEqual(await mayCall({ ...viewer, brands: ["Acme"] }, event, []), false, event);
         }
