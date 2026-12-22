@@ -242,12 +242,12 @@ Result, repo and job, branch, waited, duration (with "2.3x usual" when slow), CP
 ### Repos (`/runners/repos`) and the repo page
 
 - **List:** share of runner time as a bar, total time, runs, usual duration, failure rate, peak memory. 7 or 30 days.
-- **Repo page (no mockup yet):** four tiles (runs, runner time, share of runner time, failure rate), a runs-per-day chart with the failed part marked, a table of the repo's workflows and jobs with usual and worst duration and peak memory, and its recent runs.
+- **Repo page (mockup section 7):** four tiles (runs, runner time, share of runner time, failure rate), a runs-per-day chart with the failed part marked, a table of the repo's workflows and jobs with usual and worst duration and peak memory, and its recent runs.
 
 ### Workflows (`/runners/workflows`) and the workflow page
 
 - **List:** one row per job (repo, workflow, job): runs, usual and worst duration, failure rate, peak memory and a duration trend sparkline. 7 or 30 days.
-- **Workflow page (no mockup yet):** this is where "when did this get slow" is answered.
+- **Workflow page (mockup section 8):** this is where "when did this get slow" is answered.
   - Four tiles: usual duration, worst, runs, failure rate.
   - Duration of every run over time, one mark per run, with slow and failed runs in their state colours and the usual time as a reference line. 7, 30 or 90 days.
   - A steps table comparing each step's usual time now with its usual time 20 runs earlier, sorted by growth.
