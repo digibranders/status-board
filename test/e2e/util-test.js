@@ -83,6 +83,15 @@ export async function selectOption(page, testId, value) {
 }
 
 /**
+ * Let the first failed check count as down. New monitors retry once by default and are pending until then.
+ * @param {Page} page Page
+ * @returns {Promise<void>}
+ */
+export async function disableRetries(page) {
+    await page.getByRole("spinbutton", { name: /^Retries/ }).fill("0");
+}
+
+/**
  * Expand the collapsed Advanced section of the monitor form (add and edit pages).
  * Does nothing when it is already open.
  * @param {Page} page Page

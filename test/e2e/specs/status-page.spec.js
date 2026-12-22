@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, openMonitorAdvanced, openStatusPageAdvanced, restoreSqliteSnapshot, screenshot, selectOption } from "../util-test";
+import { disableRetries, login, openMonitorAdvanced, openStatusPageAdvanced, restoreSqliteSnapshot, screenshot, selectOption } from "../util-test";
 
 test.describe("Status Page", () => {
     test.beforeEach(async ({ page }) => {
@@ -242,6 +242,7 @@ test.describe("Status Page", () => {
         await selectOption(page, "monitor-type-select", "http");
         await page.getByTestId("friendly-name-input").fill(maliciousMonitorName1);
         await page.getByTestId("url-input").fill("https://malicious1.example.com");
+        await disableRetries(page);
         await page.getByTestId("save-button").click();
         await page.waitForURL("/dashboard/*");
 
@@ -250,6 +251,7 @@ test.describe("Status Page", () => {
         await selectOption(page, "monitor-type-select", "http");
         await page.getByTestId("friendly-name-input").fill(maliciousMonitorName2);
         await page.getByTestId("url-input").fill("https://malicious2.example.com");
+        await disableRetries(page);
         await page.getByTestId("save-button").click();
         await page.waitForURL("/dashboard/*");
 
@@ -258,6 +260,7 @@ test.describe("Status Page", () => {
         await selectOption(page, "monitor-type-select", "http");
         await page.getByTestId("friendly-name-input").fill(normalMonitorName);
         await page.getByTestId("url-input").fill("https://normal.example.com");
+        await disableRetries(page);
         await page.getByTestId("save-button").click();
         await page.waitForURL("/dashboard/*");
 

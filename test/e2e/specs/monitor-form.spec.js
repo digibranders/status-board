@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, openMonitorAdvanced, restoreSqliteSnapshot, screenshot, selectOption } from "../util-test";
+import { disableRetries, login, openMonitorAdvanced, restoreSqliteSnapshot, screenshot, selectOption } from "../util-test";
 
 /**
  * Selects the monitor type from the dropdown.
@@ -98,6 +98,7 @@ test.describe("Monitor Form", () => {
         expect(await page.getByTestId("condition").count()).toEqual(1); // 1 explicitly added
 
         await page.getByTestId("condition-value").nth(0).fill("definitely-not.net");
+        await disableRetries(page);
 
         await screenshot(testInfo, page);
         await page.getByTestId("save-button").click();
