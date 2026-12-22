@@ -1,10 +1,17 @@
 import servers from "./servers";
 import { debounce } from "../util-runners";
 
+// Whole strings, so the translation tools can find them
+const DAY_LABELS = { 7: "Last 7 days",
+    30: "Last 30 days",
+    90: "Last 90 days" };
+
 /**
- * Shared loading for the Repos, Workflows and Capacity pages: one socket event that takes
- * { days }, the 7 or 30 day choice kept in the address, and a silent refresh after a push.
- * The page sets `reportEvent` in its data.
+ * Shared loading for the Runners report pages: one socket event that takes { days }, the day
+ * choice kept in the address, and a silent refresh after a push.
+ * The page sets `reportEvent` in its data. It may also set `dayChoices` and `defaultDays`
+ * (7 and 30, default 7, when left alone), `pageBase` (a path prefix, for a page whose address
+ * holds the thing it shows) and a computed `reportKey` that changes when it shows another thing.
  */
 export default {
     mixins: [ servers ],
@@ -14,35 +21,53 @@ export default {
             busy: false,
             error: "",
             report: null,
+            // The range the report on screen was fetched for; the address may already hold the next one
+            reportDays: 7,
             reportSeq: 0,
+            dayChoices: [ 7, 30 ],
+            defaultDays: 7,
+            pageBase: null,
         };
     },
     computed: {
         /**
-         * The range from the address; anything but 30 means 7.
-         * @returns {number} 7 or 30
+         * The range from the address; anything the page does not offer means its default.
+         * @returns {number} One of the page's day choices
          */
         days() {
             const raw = this.$route.query.days;
-            return (Array.isArray(raw) ? raw[0] : raw) === "30" ? 30 : 7;
+            const days = Number.parseInt(Array.isArray(raw) ? raw[0] : raw, 10);
+            return this.dayChoices.includes(days) ? days : this.defaultDays;
+        },
+
+        /**
+         * Changes when the page is shown another thing (another repo, another job).
+         * @returns {string} Empty by default
+         */
+        reportKey() {
+            return "";
         },
 
         /**
          * @returns {Array<{value: number, label: string}>} Choices for the range control
          */
         dayOptions() {
-            return [
-                { value: 7,
-                    label: this.$t("Last 7 days") },
-                { value: 30,
-                    label: this.$t("Last 30 days") },
-            ];
+            return this.dayChoices.map((value) => ({
+                value,
+                label: this.$t(DAY_LABELS[value]),
+            }));
         },
     },
     watch: {
         days() {
-            // The address also changes when leaving for another page, and that must not load
-            if (this.$route.path === this.pagePath) {
+            if (this.pageActive()) {
+                this.load();
+            }
+        },
+        reportKey() {
+            // The same page shown another repo or job: start over with the skeleton
+            if (this.pageActive()) {
+                this.report = null;
                 this.load();
             }
         },
@@ -88,6 +113,7 @@ export default {
                 .then((reply) => {
                     if (seq === this.reportSeq) {
                         this.report = reply;
+                        this.reportDays = request.days;
                         this.error = "";
                     }
                 })
@@ -101,6 +127,14 @@ export default {
         },
 
         /**
+         * The address also changes when leaving for another page, and that must not load.
+         * @returns {boolean} True while the address is still this page's
+         */
+        pageActive() {
+            return this.pageBase ? this.$route.path.startsWith(this.pageBase) : this.$route.path === this.pagePath;
+        },
+
+        /**
          * Options a page adds to the request beside days.
          * @returns {object} Extra request options; none by default
          */
@@ -109,12 +143,17 @@ export default {
         },
 
         /**
-         * Put the range in the address, leaving it out for the default of 7.
-         * @param {number} days 7 or 30
+         * Put the range in the address, leaving it out for the default and keeping the rest of the query.
+         * @param {number} days One of the page's day choices
          * @returns {void}
          */
         setDays(days) {
-            this.$router.replace({ path: this.$route.path, query: days === 30 ? { days: "30" } : {} });
+            const query = { ...this.$route.query };
+            delete query.days;
+            if (days !== this.defaultDays) {
+                query.days = String(days);
+            }
+            this.$router.replace({ path: this.$route.path, query });
         },
     },
 };

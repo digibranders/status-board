@@ -1,0 +1,490 @@
+<template>
+    <section class="ui-scatter" :aria-labelledby="headingId">
+        <div class="ui-scatter__head">
+            <h2 :id="headingId" class="ui-scatter__title">{{ $t("Every run") }}</h2>
+            <span class="ui-scatter__key">
+                <span class="ui-scatter__swatch ui-scatter__swatch--passed" aria-hidden="true" />
+                {{ $t("Passed") }}
+            </span>
+            <span class="ui-scatter__key">
+                <span class="ui-scatter__swatch ui-scatter__swatch--slow" aria-hidden="true" />
+                {{ $t("Slow") }}
+            </span>
+            <span class="ui-scatter__key">
+                <span class="ui-scatter__swatch ui-scatter__swatch--failed" aria-hidden="true" />
+                {{ $t("Failed") }}
+            </span>
+            <span v-if="usualSeconds !== null" class="ui-scatter__key">
+                <span class="ui-scatter__swatch ui-scatter__swatch--usual" aria-hidden="true" />
+                {{ $t("Usual") }}
+            </span>
+            <span class="ui-scatter__key">
+                <span class="ui-scatter__swatch ui-scatter__swatch--empty" aria-hidden="true" />
+                {{ $t("No resource data") }}
+            </span>
+        </div>
+
+        <div class="ui-scatter__scroll">
+            <svg
+                class="ui-scatter__svg"
+                :viewBox="`0 0 ${WIDTH} ${HEIGHT}`"
+                role="group"
+                :aria-label="$t('runScatterLabel', { n: marks.length })"
+            >
+                <g v-for="tick in axis" :key="tick.value">
+                    <line :x1="LEFT" :x2="RIGHT" :y1="tick.y" :y2="tick.y" class="ui-scatter__line" :class="{ 'ui-scatter__line--base': tick.value === 0 }" />
+                    <text :x="LEFT - 6" :y="tick.y + 4" text-anchor="end" class="ui-scatter__text">{{ tick.text }}</text>
+                </g>
+
+                <g v-for="tick in ticks" :key="tick.ts">
+                    <line v-if="tick.x > LEFT + 1" :x1="tick.x" :x2="tick.x" y1="12" :y2="MEM_BASE" class="ui-scatter__line" />
+                    <text :x="tick.labelX" :y="DAY_Y" :text-anchor="tick.anchor" class="ui-scatter__text">{{ tick.label }}</text>
+                </g>
+
+                <g v-if="usualY !== null">
+                    <line :x1="LEFT" :x2="RIGHT" :y1="usualY" :y2="usualY" class="ui-scatter__usual" />
+                    <text :x="RIGHT - 4" :y="usualY + 15" text-anchor="end" class="ui-scatter__text">{{ $t("usual {time}", { time: duration(usualSeconds) }) }}</text>
+                </g>
+
+                <text :x="LEFT - 6" :y="CPU_BASE - 22" text-anchor="end" class="ui-scatter__text">{{ $t("CPU") }}</text>
+                <line :x1="LEFT" :x2="RIGHT" :y1="CPU_BASE" :y2="CPU_BASE" class="ui-scatter__line ui-scatter__line--base" />
+                <text :x="LEFT - 6" :y="MEM_BASE - 22" text-anchor="end" class="ui-scatter__text">{{ $t("Mem") }}</text>
+                <line :x1="LEFT" :x2="RIGHT" :y1="MEM_BASE" :y2="MEM_BASE" class="ui-scatter__line ui-scatter__line--base" />
+                <line :x1="LEFT" :x2="RIGHT" :y1="heavyY" :y2="heavyY" class="ui-scatter__usual ui-scatter__usual--thin" />
+                <text :x="RIGHT - 4" :y="heavyY - 4" text-anchor="end" class="ui-scatter__text">{{ $t("80% of RAM") }}</text>
+
+                <g
+                    v-for="mark in marks"
+                    :key="mark.id"
+                    class="ui-scatter__mark"
+                    tabindex="0"
+                    role="link"
+                    :aria-label="mark.text"
+                    @mouseenter="active = mark.id"
+                    @mouseleave="active = null"
+                    @focus="active = mark.id"
+                    @blur="active = null"
+                    @click="open(mark.id)"
+                    @keydown.enter="open(mark.id)"
+                >
+                    <rect
+                        v-if="mark.cpuHeight !== null"
+                        :x="mark.x - 3"
+                        :y="CPU_BASE - mark.cpuHeight"
+                        width="6"
+                        :height="mark.cpuHeight"
+                        rx="1.5"
+                        class="ui-scatter__cpu"
+                    />
+                    <circle v-else :cx="mark.x" :cy="CPU_BASE - 3" r="2.5" class="ui-scatter__hollow" />
+                    <rect
+                        v-if="mark.memHeight !== null"
+                        :x="mark.x - 3"
+                        :y="MEM_BASE - mark.memHeight"
+                        width="6"
+                        :height="mark.memHeight"
+                        rx="1.5"
+                        class="ui-scatter__mem"
+                        :class="{ 'ui-scatter__mem--heavy': mark.heavy }"
+                    />
+                    <circle v-else :cx="mark.x" :cy="MEM_BASE - 3" r="2.5" class="ui-scatter__hollow" />
+
+                    <circle :cx="mark.x" :cy="mark.y" r="10" class="ui-scatter__hit" />
+                    <circle :cx="mark.x" :cy="mark.y" r="8" class="ui-scatter__ring" />
+                    <rect
+                        v-if="mark.kind === 'failed'"
+                        :x="mark.x - 4.5"
+                        :y="mark.y - 4.5"
+                        width="9"
+                        height="9"
+                        :transform="`rotate(45 ${mark.x} ${mark.y})`"
+                        class="ui-scatter__dot ui-scatter__dot--failed"
+                    />
+                    <circle
+                        v-else
+                        :cx="mark.x"
+                        :cy="mark.y"
+                        :r="mark.kind === 'slow' ? 4.5 : 3.5"
+                        class="ui-scatter__dot"
+                        :class="`ui-scatter__dot--${mark.kind}`"
+                    />
+                </g>
+            </svg>
+        </div>
+
+        <p class="ui-scatter__focus" aria-live="polite">{{ focusText }}</p>
+    </section>
+</template>
+
+<script>
+import { formatBytes } from "../../util-servers";
+import { barPercent, clockText, dayLabel, dayTicks, memShare, niceMax, pointKind, runDuration, runState, timeShare } from "../../util-runners";
+
+const WIDTH = 680;
+const HEIGHT = 336;
+const LEFT = 44;
+const RIGHT = 672;
+const TOP = 12;
+const DURATION_BASE = 150;
+const CPU_BASE = 226;
+const CPU_MAX_HEIGHT = 44;
+const MEM_BASE = 300;
+const MEM_MAX_HEIGHT = 50;
+const DAY_Y = 322;
+const HEAVY_SHARE = 80;
+// A window up to this many days names every day, centred under it
+const CENTRED_DAYS = 8;
+
+export default {
+    name: "RunScatter",
+    props: {
+        /** Runs of one job: { id, startedAt, durationSeconds, conclusion, slow, cpuSeconds, memPeak, memTotal, heavy } */
+        points: {
+            type: Array,
+            required: true,
+        },
+        /** Start of the window, unix seconds */
+        from: {
+            type: Number,
+            required: true,
+        },
+        /** End of the window, unix seconds */
+        to: {
+            type: Number,
+            required: true,
+        },
+        usualSeconds: {
+            type: Number,
+            default: null,
+        },
+        /** Minutes the viewer's clock is ahead of UTC */
+        offsetMinutes: {
+            type: Number,
+            required: true,
+        },
+    },
+    data() {
+        return { WIDTH, HEIGHT, LEFT, RIGHT, CPU_BASE, MEM_BASE, DAY_Y, headingId: "runners-scatter-heading", active: null };
+    },
+    computed: {
+        /**
+         * @returns {number} Top of the duration axis
+         */
+        axisMax() {
+            const longest = Math.max(0, ...this.points.map((p) => p.durationSeconds), this.usualSeconds ?? 0);
+            return niceMax(longest);
+        },
+
+        /**
+         * @returns {Array<{value: number, y: number, text: string}>} Duration grid lines at 0, half and the top
+         */
+        axis() {
+            return [ 0, this.axisMax / 2, this.axisMax ].map((value) => ({
+                value,
+                y: this.durationY(value),
+                text: this.duration(value),
+            }));
+        },
+
+        /**
+         * @returns {?number} Vertical position of the usual time, or null without one
+         */
+        usualY() {
+            return this.usualSeconds === null ? null : this.durationY(this.usualSeconds);
+        },
+
+        /**
+         * @returns {number} Vertical position of the line where memory gets close to the limit
+         */
+        heavyY() {
+            return MEM_BASE - (HEAVY_SHARE / 100) * MEM_MAX_HEIGHT;
+        },
+
+        /**
+         * @returns {object[]} Day separators and names under the lanes
+         */
+        ticks() {
+            const centred = (this.to - this.from) / 86400 <= CENTRED_DAYS;
+            const found = dayTicks(this.from, this.to, this.offsetMinutes, CENTRED_DAYS, this.$i18n?.locale);
+            // A day name that starts near the right edge would run out of the drawing
+            return found
+                .filter((t) => centred || t.pos < 92)
+                .map((t) => ({
+                    ts: t.ts,
+                    label: t.label,
+                    x: this.xOf(t.pos),
+                    labelX: centred ? this.xOf(t.mid) : this.xOf(t.pos) + 3,
+                    anchor: centred ? "middle" : "start",
+                }));
+        },
+
+        /**
+         * @returns {number} The most CPU time any run of the window used
+         */
+        cpuMax() {
+            return Math.max(0, ...this.points.map((p) => (Number.isFinite(p.cpuSeconds) ? p.cpuSeconds : 0)));
+        },
+
+        /**
+         * @returns {object[]} One drawn mark per run, with the words for hover and focus
+         */
+        marks() {
+            return this.points.map((p) => {
+                const cpu = barPercent(p.cpuSeconds, this.cpuMax);
+                const mem = memShare(p.memPeak, p.memTotal);
+                return {
+                    id: p.id,
+                    x: this.xOf(timeShare(p.startedAt, this.from, this.to)),
+                    y: this.durationY(p.durationSeconds),
+                    kind: pointKind(p),
+                    heavy: p.heavy,
+                    cpuHeight: cpu === null ? null : Math.max(2, (cpu / 100) * CPU_MAX_HEIGHT),
+                    memHeight: mem === null ? null : Math.max(2, (mem / 100) * MEM_MAX_HEIGHT),
+                    text: this.describe(p),
+                };
+            });
+        },
+
+        /**
+         * @returns {string} The hovered or focused run in words, or a hint
+         */
+        focusText() {
+            const mark = this.marks.find((m) => m.id === this.active);
+            return mark ? mark.text : this.$t("Hover or focus a run to see its details. Click opens the run.");
+        },
+    },
+    methods: {
+        /**
+         * @param {number} percent Position on the time axis, 0 to 100
+         * @returns {number} Horizontal position in the drawing
+         */
+        xOf(percent) {
+            return LEFT + (percent / 100) * (RIGHT - LEFT);
+        },
+
+        /**
+         * @param {number} seconds Duration
+         * @returns {number} Vertical position in the drawing
+         */
+        durationY(seconds) {
+            return DURATION_BASE - (Math.min(seconds, this.axisMax) / this.axisMax) * (DURATION_BASE - TOP);
+        },
+
+        /**
+         * @param {?number} seconds Seconds
+         * @returns {string} Compact duration
+         */
+        duration(seconds) {
+            return runDuration(seconds);
+        },
+
+        /**
+         * @param {object} p Run of the job
+         * @returns {string} Day and time, length, result, CPU time and peak memory
+         */
+        describe(p) {
+            const kind = pointKind(p);
+            const state = kind === "failed" ? "Failed" : kind === "slow" ? "Slow" : runState({ status: "completed",
+                conclusion: p.conclusion }).label;
+            const params = {
+                time: `${dayLabel(p.startedAt, this.offsetMinutes, this.$i18n?.locale)} ${clockText(p.startedAt, this.offsetMinutes)}`,
+                duration: runDuration(p.durationSeconds),
+                state: this.$t(state),
+                cpu: Number.isFinite(p.cpuSeconds) ? runDuration(p.cpuSeconds) : "-",
+                mem: Number.isFinite(p.memPeak) ? this.bytes(p.memPeak) : "-",
+            };
+            if (!Number.isFinite(p.cpuSeconds) && !Number.isFinite(p.memPeak)) {
+                return this.$t("runPointLineNoData", params);
+            }
+            return this.$t(p.heavy ? "runPointLineHeavy" : "runPointLine", params);
+        },
+
+        /**
+         * @param {number} value Bytes
+         * @returns {string} Formatted size
+         */
+        bytes(value) {
+            return formatBytes(value);
+        },
+
+        /**
+         * Open a run.
+         * @param {number} id Run id
+         * @returns {void}
+         */
+        open(id) {
+            this.$router.push(`/runners/runs/${id}`);
+        },
+    },
+};
+</script>
+
+<style scoped>
+.ui-scatter {
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-panel);
+    background-color: var(--surface-raised);
+}
+
+.ui-scatter__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+}
+
+.ui-scatter__title {
+    flex: 1;
+    min-width: 6rem;
+    margin: 0;
+    font-size: var(--text-size-body);
+    font-weight: 600;
+}
+
+.ui-scatter__key {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-size-caption);
+    color: var(--text-secondary);
+}
+
+.ui-scatter__swatch {
+    display: inline-block;
+    box-sizing: border-box;
+    width: 0.625rem;
+    height: 0.625rem;
+}
+
+.ui-scatter__swatch--passed,
+.ui-scatter__swatch--slow {
+    border-radius: 50%;
+}
+
+.ui-scatter__swatch--passed {
+    background-color: var(--text-tertiary);
+    opacity: 0.7;
+}
+
+.ui-scatter__swatch--slow {
+    background-color: var(--color-pending);
+}
+
+.ui-scatter__swatch--failed {
+    background-color: var(--color-down);
+    transform: rotate(45deg) scale(0.85);
+}
+
+.ui-scatter__swatch--usual {
+    height: 0;
+    width: 0.875rem;
+    border-top: 1.5px dashed var(--text-secondary);
+}
+
+.ui-scatter__swatch--empty {
+    border: 1.5px solid var(--text-tertiary);
+    border-radius: 50%;
+}
+
+.ui-scatter__scroll {
+    overflow-x: auto;
+}
+
+.ui-scatter__svg {
+    display: block;
+    width: 100%;
+    min-width: 36rem;
+    height: auto;
+}
+
+.ui-scatter__line {
+    stroke: var(--border-subtle);
+}
+
+.ui-scatter__line--base {
+    stroke: var(--border-strong);
+}
+
+.ui-scatter__text {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    fill: var(--text-secondary);
+}
+
+.ui-scatter__usual {
+    stroke: var(--text-secondary);
+    stroke-width: 1.5;
+    stroke-dasharray: 6 4;
+}
+
+.ui-scatter__usual--thin {
+    stroke-width: 1;
+}
+
+.ui-scatter__cpu {
+    fill: var(--series-1);
+    fill-opacity: 0.8;
+}
+
+.ui-scatter__mem {
+    fill: var(--series-2);
+    fill-opacity: 0.8;
+}
+
+.ui-scatter__mem--heavy {
+    fill: var(--color-down);
+    fill-opacity: 1;
+}
+
+.ui-scatter__hollow {
+    fill: none;
+    stroke: var(--text-tertiary);
+    stroke-width: 1.5;
+}
+
+.ui-scatter__mark {
+    cursor: pointer;
+    outline: none;
+}
+
+.ui-scatter__hit {
+    fill: transparent;
+}
+
+.ui-scatter__ring {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 2;
+}
+
+.ui-scatter__mark:focus-visible .ui-scatter__ring {
+    stroke: var(--color-accent-500);
+}
+
+.ui-scatter__mark:hover .ui-scatter__ring {
+    stroke: var(--border-strong);
+}
+
+.ui-scatter__dot--passed {
+    fill: var(--text-tertiary);
+    fill-opacity: 0.7;
+}
+
+.ui-scatter__dot--slow {
+    fill: var(--color-pending);
+}
+
+.ui-scatter__dot--failed {
+    fill: var(--color-down);
+}
+
+.ui-scatter__focus {
+    min-height: 1.25rem;
+    margin: var(--space-1) 0 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-size-body-sm);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-secondary);
+}
+</style>

@@ -102,7 +102,7 @@ export default {
     },
     computed: {
         /**
-         * Jobs with their link to the Runs page, the longest worst duration first.
+         * Jobs with their link to the workflow page, the longest worst duration first.
          * @returns {Array<object>} Jobs; those without a worst duration go last
          */
         jobs() {
@@ -112,7 +112,7 @@ export default {
                     ...job,
                     key: JSON.stringify([ job.repo, job.workflowName, job.jobName ]),
                     trend: Array.isArray(job.trend) ? job.trend.filter((v) => Number.isFinite(v)) : [],
-                    to: { path: "/runners/runs",
+                    to: { path: "/runners/workflows/view",
                         query: { repo: job.repo,
                             workflow: job.workflowName,
                             job: job.jobName } },

@@ -2,6 +2,9 @@
     <transition name="slide-fade" appear>
         <div class="ui-run">
             <PageHeader :title="run ? run.jobName : $t('runTitle', { id: runIdText })">
+                <router-link v-if="run" :to="jobTo" class="ui-run__title-link">{{ run.jobName }}</router-link>
+                <template v-else>{{ $t("runTitle", { id: runIdText }) }}</template>
+
                 <template #breadcrumb>
                     <router-link to="/runners">{{ $t("Runners") }}</router-link>
                     <span aria-hidden="true">/</span>
@@ -19,7 +22,7 @@
 
                 <template v-if="run" #meta>
                     <span class="ui-run__meta">
-                        <span class="ui-run__meta-item">{{ run.repo }}</span>
+                        <router-link :to="repoTo" class="ui-run__meta-item ui-run__machine">{{ run.repo }}</router-link>
                         <span v-if="run.branch" class="ui-run__meta-item ui-run__mono">{{ run.branch }}</span>
                         <span v-if="run.sha" class="ui-run__meta-item ui-run__mono">{{ run.sha.slice(0, 7) }}</span>
                         <span v-if="whenText" class="ui-run__meta-item ui-run__mono">{{ whenText }}</span>
@@ -241,6 +244,23 @@ export default {
             }
             const id = Number.parseInt(this.runIdText, 10);
             return Number.isSafeInteger(id) && id > 0 ? id : null;
+        },
+
+        /**
+         * @returns {string} Address of the repo page
+         */
+        repoTo() {
+            return `/runners/repos/${this.run.repo.split("/").map(encodeURIComponent).join("/")}`;
+        },
+
+        /**
+         * @returns {object} Address of the page of this run's job
+         */
+        jobTo() {
+            return { path: "/runners/workflows/view",
+                query: { repo: this.run.repo,
+                    workflow: this.run.workflowName,
+                    job: this.run.jobName } };
         },
 
         /**
@@ -596,6 +616,21 @@ export default {
 .ui-run__meta-item {
     min-width: 0;
     overflow-wrap: anywhere;
+}
+
+.ui-run__title-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.ui-run__title-link:hover {
+    text-decoration: underline;
+}
+
+.ui-run__title-link:focus-visible {
+    outline: 2px solid var(--color-accent-500);
+    outline-offset: 2px;
+    border-radius: var(--radius-control);
 }
 
 .ui-run__machine {

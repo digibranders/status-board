@@ -1,7 +1,9 @@
 const { test } = require("node:test");
 const assert = require("node:assert");
 
-const { runState, slowRatio, avgCores, memShare, webhookUrl, lanePosition, progressPercent, runDuration, foldHours, attentionText, RUNNER_PAGES, percentText, parseQuery, toQuery, debounce } = require("../../src/util-runners");
+const { runState, slowRatio, avgCores, memShare, webhookUrl, lanePosition, progressPercent, runDuration, foldHours, attentionText, RUNNER_PAGES, percentText, parseQuery, toQuery, debounce,
+    SLOW_FACTOR, localMidnight, dayLabel, clockText, dayTicks, labelEvery, barCountVisible, perDay, failedFromDays, failedFromPoints,
+    pointKind, timeShare, niceMax, barPercent, worstPoint, growthBar } = require("../../src/util-runners");
 
 test("runState covers every status", () => {
     assert.strictEqual(runState({ status: "queued" }).key, "queued");
@@ -174,4 +176,122 @@ test("foldHours lands a local-aligned bucket exactly on its local hour", () => {
     const mon1830 = foldHours([ [ Date.UTC(2026, 11, 21, 18, 30) / 1000, 3600, 1 ] ], 330);
     assert.deepStrictEqual(mon1830.peak, { day: 1, hour: 0, busySeconds: 3600 });
     assert.strictEqual(mon1830.waited[1][0], true);
+});
+
+const DAY = 86400;
+// Wednesday 16 December 2026, 12:00 UTC
+const WED_NOON = Date.UTC(2026, 11, 16, 12) / 1000;
+
+test("localMidnight finds the start of the viewer's day", () => {
+    assert.strictEqual(localMidnight(WED_NOON, 0), Date.UTC(2026, 11, 16) / 1000);
+    // 20:00 UTC is 01:30 the next day in IST, whose midnight is 18:30 UTC
+    assert.strictEqual(localMidnight(Date.UTC(2026, 11, 16, 20) / 1000, 330), Date.UTC(2026, 11, 16, 18, 30) / 1000);
+    assert.strictEqual(localMidnight(Date.UTC(2026, 11, 16, 2) / 1000, -480), Date.UTC(2026, 11, 15, 8) / 1000);
+});
+
+test("dayLabel and clockText read the viewer's wall clock", () => {
+    assert.strictEqual(dayLabel(WED_NOON, 0, "en-US"), "Wed 16");
+    assert.strictEqual(dayLabel(Date.UTC(2026, 11, 16, 20) / 1000, 330, "en-US"), "Thu 17");
+    assert.strictEqual(clockText(Date.UTC(2026, 11, 16, 20, 5) / 1000, 330), "01:35");
+    assert.strictEqual(clockText(WED_NOON, 0), "12:00");
+    // A bad locale falls back instead of throwing
+    assert.strictEqual(dayLabel(WED_NOON, 0, "not a locale"), "Wed 16");
+});
+
+test("dayTicks gives one tick per local day, the first for the partial day the window starts in", () => {
+    const ticks = dayTicks(WED_NOON, WED_NOON + 7 * DAY, 0, 8, "en-US");
+    assert.strictEqual(ticks.length, 8);
+    assert.deepStrictEqual(ticks.map((t) => t.label), [ "Wed 16", "Thu 17", "Fri 18", "Sat 19", "Sun 20", "Mon 21", "Tue 22", "Wed 23" ]);
+    assert.strictEqual(ticks[0].pos, 0);
+    assert.strictEqual(ticks[1].pos, (12 / 168) * 100);
+    // The label of a day sits in the middle of the part of the day inside the window
+    assert.strictEqual(ticks[0].mid, (6 / 168) * 100);
+    assert.strictEqual(ticks[1].mid, (24 / 168) * 100);
+    // The last day is cut at the end of the window
+    assert.strictEqual(ticks[7].mid, ((7 * 24 - 12 + 6) / 168) * 100);
+});
+
+test("dayTicks leaves out ticks so a long window never has more labels than it can hold", () => {
+    for (const days of [ 30, 90 ]) {
+        const ticks = dayTicks(WED_NOON, WED_NOON + days * DAY, 0, 8, "en-US");
+        assert.ok(ticks.length <= 8 && ticks.length >= 4, `${days} days gave ${ticks.length}`);
+        assert.strictEqual(ticks[0].label, "Wed 16");
+    }
+    assert.deepStrictEqual(dayTicks(5, 5, 0, 8), []);
+});
+
+test("labelEvery names every bar of a short range and fewer of a long one", () => {
+    assert.strictEqual(labelEvery(7), 1);
+    assert.strictEqual(labelEvery(8), 1);
+    assert.strictEqual(labelEvery(30), 4);
+    assert.strictEqual(labelEvery(31), 4);
+});
+
+test("barCountVisible prints every count on a short range and only failed days on a long one", () => {
+    assert.strictEqual(barCountVisible(8, 0), true);
+    assert.strictEqual(barCountVisible(31, 0), false);
+    assert.strictEqual(barCountVisible(31, 2), true);
+});
+
+test("perDay rounds runs over days and stays quiet below one a day", () => {
+    assert.strictEqual(perDay(41, 7), 6);
+    assert.strictEqual(perDay(24, 7), 3);
+    assert.strictEqual(perDay(3, 7), null);
+    assert.strictEqual(perDay(0, 7), null);
+    assert.strictEqual(perDay(5, 0), null);
+    assert.strictEqual(perDay(null, 7), null);
+});
+
+test("failed counts come from the day buckets and from the points", () => {
+    assert.strictEqual(failedFromDays([ [ 1, 7, 0 ], [ 2, 8, 1 ], [ 3, 9, 2 ] ]), 3);
+    assert.strictEqual(failedFromDays([]), 0);
+    const points = [ { conclusion: "failure" }, { conclusion: "timed_out" }, { conclusion: "success" }, { conclusion: "cancelled" } ];
+    assert.strictEqual(failedFromPoints(points), 2);
+});
+
+test("pointKind: a failed run is failed even when it was also slow", () => {
+    assert.strictEqual(pointKind({ conclusion: "failure", slow: true }), "failed");
+    assert.strictEqual(pointKind({ conclusion: "timed_out", slow: false }), "failed");
+    assert.strictEqual(pointKind({ conclusion: "success", slow: true }), "slow");
+    assert.strictEqual(pointKind({ conclusion: "success", slow: false }), "passed");
+    assert.strictEqual(pointKind({ conclusion: "cancelled", slow: false }), "passed");
+    assert.strictEqual(pointKind({ conclusion: null, slow: false }), "passed");
+});
+
+test("timeShare places a time on the axis in percent and holds it inside", () => {
+    assert.strictEqual(timeShare(150, 100, 200), 50);
+    assert.strictEqual(timeShare(50, 100, 200), 0);
+    assert.strictEqual(timeShare(250, 100, 200), 100);
+    assert.strictEqual(timeShare(150, 100, 100), 0);
+});
+
+test("niceMax rounds the tallest duration up to an axis end", () => {
+    assert.strictEqual(niceMax(538), 600);
+    assert.strictEqual(niceMax(600), 600);
+    assert.strictEqual(niceMax(601), 900);
+    assert.strictEqual(niceMax(0), 60);
+    assert.strictEqual(niceMax(null), 60);
+    assert.strictEqual(niceMax(100000), 2 * DAY);
+});
+
+test("barPercent scales against the largest value and says null for a missing one", () => {
+    assert.strictEqual(barPercent(5, 10), 50);
+    assert.strictEqual(barPercent(20, 10), 100);
+    assert.strictEqual(barPercent(0, 10), 0);
+    assert.strictEqual(barPercent(null, 10), null);
+    assert.strictEqual(barPercent(5, 0), null);
+});
+
+test("worstPoint is the longest run, and null without one", () => {
+    const points = [ { id: 1, durationSeconds: 100 }, { id: 2, durationSeconds: 538 }, { id: 3, durationSeconds: 90 } ];
+    assert.strictEqual(worstPoint(points).id, 2);
+    assert.strictEqual(worstPoint([]), null);
+});
+
+test("growthBar fills a short bar for a small change and caps a big one", () => {
+    assert.strictEqual(growthBar(8), 100);
+    assert.strictEqual(growthBar(20), 100);
+    assert.strictEqual(growthBar(4), 50);
+    assert.strictEqual(growthBar(0.01), 2);
+    assert.strictEqual(SLOW_FACTOR, 1.5);
 });

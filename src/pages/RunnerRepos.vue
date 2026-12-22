@@ -55,7 +55,9 @@
                         </thead>
                         <tbody>
                             <tr v-for="repo in report.repos" :key="repo.repo">
-                                <td class="ui-rrepos__repo">{{ repo.repo }}</td>
+                                <td class="ui-rrepos__repo">
+                                    <router-link :to="repoTo(repo.repo)" class="ui-rrepos__link">{{ repo.repo }}</router-link>
+                                </td>
                                 <td>
                                     <span class="ui-rrepos__share">
                                         <span class="ui-rrepos__track" aria-hidden="true">
@@ -101,6 +103,14 @@ export default {
         return { reportEvent: "getCiRepos" };
     },
     methods: {
+        /**
+         * @param {string} repo Full name, owner/name
+         * @returns {string} Address of the repo page
+         */
+        repoTo(repo) {
+            return `/runners/repos/${repo.split("/").map(encodeURIComponent).join("/")}`;
+        },
+
         /**
          * @param {?number} value Seconds
          * @returns {string} Compact duration, or a dash when unknown

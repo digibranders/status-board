@@ -362,3 +362,198 @@ export function toQuery(options) {
     }
     return query;
 }
+
+// A step is slow when it takes this many times its usual time; the server uses the same factor
+export const SLOW_FACTOR = 1.5;
+
+const DAY_SECONDS = 86400;
+// The bar of a step change fills its cell at this many times the earlier time
+const GROWTH_FULL = 8;
+const DURATION_STEPS = [ 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400, 28800, DAY_SECONDS ];
+const FAILED_CONCLUSIONS = [ "failure", "timed_out" ];
+
+/**
+ * @param {number} ts Unix seconds
+ * @param {number} offsetMinutes Minutes the viewer's clock is ahead of UTC
+ * @returns {number} Unix seconds of the viewer's midnight at or before ts
+ */
+export function localMidnight(ts, offsetMinutes) {
+    return Math.floor((ts + offsetMinutes * 60) / DAY_SECONDS) * DAY_SECONDS - offsetMinutes * 60;
+}
+
+/**
+ * @param {number} ts Unix seconds
+ * @param {number} offsetMinutes Minutes the viewer's clock is ahead of UTC
+ * @param {string} locale Language tag for the weekday name; English when it is not valid
+ * @returns {string} For example "Thu 17"
+ */
+export function dayLabel(ts, offsetMinutes, locale = "en-US") {
+    // Shifting the timestamp and reading it as UTC gives the viewer's wall clock
+    const local = new Date((ts + offsetMinutes * 60) * 1000);
+    let weekday;
+    try {
+        weekday = local.toLocaleDateString(locale, { weekday: "short",
+            timeZone: "UTC" });
+    } catch (e) {
+        weekday = local.toLocaleDateString("en-US", { weekday: "short",
+            timeZone: "UTC" });
+    }
+    return `${weekday} ${local.getUTCDate()}`;
+}
+
+/**
+ * @param {number} ts Unix seconds
+ * @param {number} offsetMinutes Minutes the viewer's clock is ahead of UTC
+ * @returns {string} "HH:mm" on the viewer's clock
+ */
+export function clockText(ts, offsetMinutes) {
+    const local = new Date((ts + offsetMinutes * 60) * 1000);
+    return `${String(local.getUTCHours()).padStart(2, "0")}:${String(local.getUTCMinutes()).padStart(2, "0")}`;
+}
+
+/**
+ * @param {number} ts Time
+ * @param {number} from Axis start
+ * @param {number} to Axis end
+ * @returns {number} Position in percent, held between 0 and 100
+ */
+export function timeShare(ts, from, to) {
+    const span = to - from;
+    return span > 0 ? Math.max(0, Math.min(100, ((ts - from) / span) * 100)) : 0;
+}
+
+/**
+ * Day marks for a time axis: one per local day the window touches, thinned to fit.
+ * @param {number} from Window start, unix seconds
+ * @param {number} to Window end, unix seconds
+ * @param {number} offsetMinutes Minutes the viewer's clock is ahead of UTC
+ * @param {number} maxLabels Most marks the axis can hold
+ * @param {string} locale Language tag for the weekday name
+ * @returns {Array<{ts: number, pos: number, mid: number, label: string}>} pos is where the day starts and mid the middle of its part inside the window, both in percent
+ */
+export function dayTicks(from, to, offsetMinutes, maxLabels, locale = "en-US") {
+    if (!(to - from > 0)) {
+        return [];
+    }
+    const days = [];
+    for (let t = localMidnight(from, offsetMinutes); t < to; t += DAY_SECONDS) {
+        days.push(t);
+    }
+    const step = Math.max(1, Math.ceil(days.length / Math.max(1, maxLabels)));
+    const ticks = [];
+    for (let i = 0; i < days.length; i += step) {
+        const t = days[i];
+        const start = Math.max(t, from);
+        const end = Math.min(t + DAY_SECONDS, to);
+        ticks.push({
+            ts: t,
+            pos: timeShare(t, from, to),
+            mid: timeShare((start + end) / 2, from, to),
+            label: dayLabel(start, offsetMinutes, locale),
+        });
+    }
+    return ticks;
+}
+
+/**
+ * @param {number} count Number of day bars
+ * @returns {number} Label every n-th bar so about eight labels fit
+ */
+export function labelEvery(count) {
+    return Math.max(1, Math.ceil(count / 8));
+}
+
+/**
+ * Whether a day bar prints its count: always on a short range, only on days with failures on a long one.
+ * @param {number} count Number of day bars
+ * @param {number} failed Failed runs of this day
+ * @returns {boolean} True when the count is printed above the bar
+ */
+export function barCountVisible(count, failed) {
+    return count <= 8 || failed > 0;
+}
+
+/**
+ * @param {?number} runs Runs in the window
+ * @param {number} days Days in the window
+ * @returns {?number} Runs a day, rounded, or null below one a day
+ */
+export function perDay(runs, days) {
+    if (!Number.isFinite(runs) || !(days > 0)) {
+        return null;
+    }
+    const n = Math.round(runs / days);
+    return n >= 1 ? n : null;
+}
+
+/**
+ * @param {Array<[number, number, number]>} days Day buckets [dayStart, runs, failed]
+ * @returns {number} Failed runs over all buckets
+ */
+export function failedFromDays(days) {
+    return days.reduce((sum, day) => sum + day[2], 0);
+}
+
+/**
+ * @param {Array<{conclusion: ?string}>} points Runs of one job
+ * @returns {number} Runs that failed or timed out
+ */
+export function failedFromPoints(points) {
+    return points.filter((p) => FAILED_CONCLUSIONS.includes(p.conclusion)).length;
+}
+
+/**
+ * @param {{conclusion: ?string, slow: boolean}} point One run of one job
+ * @returns {"failed"|"slow"|"passed"} Mark kind; any other conclusion counts as passed
+ */
+export function pointKind(point) {
+    if (FAILED_CONCLUSIONS.includes(point.conclusion)) {
+        return "failed";
+    }
+    return point.slow ? "slow" : "passed";
+}
+
+/**
+ * @param {?number} seconds Longest duration to show
+ * @returns {number} Axis end: the next round duration at or above it
+ */
+export function niceMax(seconds) {
+    if (!(seconds > 0)) {
+        return DURATION_STEPS[0];
+    }
+    return DURATION_STEPS.find((step) => step >= seconds) ?? Math.ceil(seconds / DAY_SECONDS) * DAY_SECONDS;
+}
+
+/**
+ * @param {?number} value Value of one bar
+ * @param {number} max Largest value on the lane
+ * @returns {?number} Height in percent held at 100, or null when the value or the scale is missing
+ */
+export function barPercent(value, max) {
+    if (!Number.isFinite(value) || !(max > 0)) {
+        return null;
+    }
+    return Math.max(0, Math.min(100, (value / max) * 100));
+}
+
+/**
+ * @param {Array<{durationSeconds: number}>} points Runs of one job
+ * @returns {?object} The longest run, or null without runs
+ */
+export function worstPoint(points) {
+    let worst = null;
+    for (const point of points) {
+        if (worst === null || point.durationSeconds > worst.durationSeconds) {
+            worst = point;
+        }
+    }
+    return worst;
+}
+
+/**
+ * @param {number} growth Times the earlier duration
+ * @returns {number} Bar width in percent of its cell, never below 2
+ */
+export function growthBar(growth) {
+    return Math.max(2, Math.min(100, (growth / GROWTH_FULL) * 100));
+}

@@ -26,6 +26,8 @@ const Runners = () => import("./pages/Runners.vue");
 const RunnerMachines = () => import("./pages/RunnerMachines.vue");
 const RunnerRepos = () => import("./pages/RunnerRepos.vue");
 const RunnerWorkflows = () => import("./pages/RunnerWorkflows.vue");
+const RunnerRepo = () => import("./pages/RunnerRepo.vue");
+const RunnerWorkflow = () => import("./pages/RunnerWorkflow.vue");
 const RunnerCapacity = () => import("./pages/RunnerCapacity.vue");
 const RunnerRuns = () => import("./pages/RunnerRuns.vue");
 const RunnerRun = () => import("./pages/RunnerRun.vue");
@@ -204,8 +206,16 @@ const routes = [
                         component: RunnerRepos,
                     },
                     {
+                        path: "/runners/repos/:owner/:name",
+                        component: RunnerRepo,
+                    },
+                    {
                         path: "/runners/workflows",
                         component: RunnerWorkflows,
+                    },
+                    {
+                        path: "/runners/workflows/view",
+                        component: RunnerWorkflow,
                     },
                     {
                         path: "/runners/capacity",
