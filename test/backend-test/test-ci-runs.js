@@ -165,4 +165,37 @@ describe("workflow_job event rules", () => {
         assert.strictEqual(row.conclusion, null);
         assert.strictEqual(row.steps, null);
     });
+
+    test("out-of-range times and attempts are stored as null", async () => {
+        assert.strictEqual(
+            await applyWorkflowJob(server, jobEvent("queued", { created_at: "+275760-09-13T00:00:00Z", run_attempt: 9e15 })),
+            "stored"
+        );
+        const row = await run();
+        assert.strictEqual(row.queued_at, null);
+        assert.strictEqual(row.run_attempt, null);
+        assert.strictEqual(await applyWorkflowJob(server, jobEvent("queued", { created_at: "-000001-01-01T00:00:00Z" })), "stored");
+    });
+
+    test("queued and in_progress handled together leave the run in progress", async () => {
+        await Promise.all([
+            applyWorkflowJob(server, jobEvent("queued")),
+            applyWorkflowJob(server, jobEvent("in_progress", { runner_name: "digi-01", started_at: "2026-12-22T08:32:04Z" })),
+        ]);
+        const row = await run();
+        assert.strictEqual(row.status, "in_progress");
+        assert.strictEqual(row.started_at, sec("2026-12-22T08:32:04Z"));
+    });
+
+    test("a call that throws does not block the next call for the same server", async () => {
+        const boom = {
+            get workflow_job() {
+                throw new Error("boom");
+            },
+        };
+        const failing = applyWorkflowJob(server, boom);
+        const next = applyWorkflowJob(server, jobEvent("queued"));
+        await assert.rejects(failing, /boom/);
+        assert.strictEqual(await next, "stored");
+    });
 });

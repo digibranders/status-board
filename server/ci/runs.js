@@ -3,6 +3,7 @@ const { parseLabels, labelsMatch } = require("./runners");
 
 const STATUS_ORDER = ["queued", "in_progress", "completed"];
 const MAX_STEPS = 100;
+const INT32_MAX = 2147483647;
 
 /**
  * @param {unknown} value Any payload field
@@ -21,16 +22,18 @@ function toSeconds(value) {
     if (typeof value !== "string") {
         return null;
     }
-    const ms = Date.parse(value);
-    return Number.isNaN(ms) ? null : Math.floor(ms / 1000);
+    const seconds = Math.floor(Date.parse(value) / 1000);
+    // the columns are 32-bit integers, so anything outside 1970 to 2038 is dropped
+    return seconds >= 0 && seconds <= INT32_MAX ? seconds : null;
 }
 
 /**
  * @param {unknown} value Any payload field
- * @returns {?number} The value when it is a safe integer, else null
+ * @param {number} max Largest allowed value
+ * @returns {?number} The value when it is an integer from 0 to max, else null
  */
-function toInt(value) {
-    return Number.isSafeInteger(value) ? value : null;
+function toInt(value, max = Number.MAX_SAFE_INTEGER) {
+    return Number.isSafeInteger(value) && value >= 0 && value <= max ? value : null;
 }
 
 /**
@@ -65,13 +68,13 @@ function runnerLabelsOf(labels) {
 }
 
 /**
- * Turn one workflow_job webhook payload into an insert, update or delete of a ci_run row.
+ * Apply one workflow_job webhook payload into an insert, update or delete of a ci_run row.
  * The payload is untrusted: every field may be missing or the wrong type.
  * @param {object} serverRow Raw server row of the runner machine
  * @param {unknown} payload Parsed webhook body
  * @returns {Promise<"stored" | "deleted" | "ignored">} What happened
  */
-async function applyWorkflowJob(serverRow, payload) {
+async function applyUnlocked(serverRow, payload) {
     const job = payload?.workflow_job;
     const repo = payload?.repository?.full_name;
     const jobId = job?.id;
@@ -97,7 +100,7 @@ async function applyWorkflowJob(serverRow, payload) {
         workflow_name: text(job.workflow_name, 200),
         job_name: text(job.name, 200),
         run_id: toInt(job.run_id),
-        run_attempt: toInt(job.run_attempt),
+        run_attempt: toInt(job.run_attempt, INT32_MAX),
         head_branch: text(job.head_branch, 255),
         head_sha: text(job.head_sha, 40),
         html_url:
@@ -132,6 +135,28 @@ async function applyWorkflowJob(serverRow, payload) {
     row.status ??= action;
     await R.knex("ci_run").insert(row).onConflict(["server_id", "job_id"]).merge(Object.keys(merged));
     return "stored";
+}
+
+const tails = new Map();
+
+/**
+ * Turn one workflow_job webhook payload into an insert, update or delete of a ci_run row.
+ * Calls for one server run one after another, so the read and the upsert of two events never interleave.
+ * @param {object} serverRow Raw server row of the runner machine
+ * @param {unknown} payload Parsed webhook body
+ * @returns {Promise<"stored" | "deleted" | "ignored">} What happened
+ */
+function applyWorkflowJob(serverRow, payload) {
+    const key = serverRow?.id;
+    const result = (tails.get(key) ?? Promise.resolve()).then(() => applyUnlocked(serverRow, payload));
+    const tail = result.catch(() => {});
+    tails.set(key, tail);
+    tail.then(() => {
+        if (tails.get(key) === tail) {
+            tails.delete(key);
+        }
+    });
+    return result;
 }
 
 module.exports = { applyWorkflowJob };
