@@ -17,6 +17,7 @@ import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { EmptyState } from "@/ui/EmptyState";
 import { Field } from "@/ui/Field";
+import { FilterChip } from "@/ui/FilterChip";
 import { Screen } from "@/ui/Screen";
 import { SegmentedControl } from "@/ui/SegmentedControl";
 import { Skeleton } from "@/ui/Skeleton";
@@ -157,28 +158,9 @@ export default function ServersScreen() {
                     />
 
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                        {STATUS_FILTERS.map((opt) => {
-                            const selected = statusFilter === opt.value;
-                            return (
-                                <Pressable
-                                    key={opt.value}
-                                    accessibilityRole="button"
-                                    accessibilityState={{ selected }}
-                                    onPress={() => setStatusFilter(opt.value)}
-                                    style={[
-                                        styles.chip,
-                                        {
-                                            borderColor: selected ? t.primaryFill : t.line,
-                                            backgroundColor: selected ? t.primaryFill : "transparent",
-                                        },
-                                    ]}
-                                >
-                                    <Text variant="caption" weight={selected ? "medium" : "regular"} tone={selected ? "onPrimary" : "secondary"}>
-                                        {opt.label}
-                                    </Text>
-                                </Pressable>
-                            );
-                        })}
+                        {STATUS_FILTERS.map((opt) => (
+                            <FilterChip key={opt.value} label={opt.label} active={statusFilter === opt.value} onPress={() => setStatusFilter(opt.value)} />
+                        ))}
                     </ScrollView>
 
                     {attention.length === 0 ? (
@@ -352,7 +334,6 @@ const styles = StyleSheet.create({
     title: { flex: 1 },
     addBtn: { width: 42, height: 42, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
     chips: { gap: space.xs },
-    chip: { minHeight: 32, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, justifyContent: "center" },
     calmCard: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.md },
     attentionCard: { gap: space.xs },
     attRow: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingTop: space.sm, borderTopWidth: StyleSheet.hairlineWidth },

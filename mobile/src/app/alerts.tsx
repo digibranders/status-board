@@ -232,8 +232,8 @@ export default function AlertsScreen() {
 
 const styles = StyleSheet.create({
     addBtn: {
-        width: 36,
-        height: 36,
+        width: 44,
+        height: 44,
         borderRadius: radius.control,
         borderWidth: StyleSheet.hairlineWidth,
         alignItems: "center",

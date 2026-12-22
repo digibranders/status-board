@@ -9,16 +9,15 @@ Socket.IO, plus a few REST routes under `/api/mobile`. See `docs/mobile-app-arch
 
 - Connect to a server, sign in (with a two-factor code if enabled), stay signed in with the token in the
   Keychain or Keystore.
-- Live monitors list with a one-line system summary, filters, uptime and recent-check bars, monitor detail,
-  pause, resume and delete.
-- Create a monitor: Website, Keyword, Server ping, Port and Heartbeat, with severity, check interval, failure
-  confirmation and the alert channels to use.
-- Incidents list from the server, with acknowledge.
-- Alerts tab: readiness checks, register this phone, send a test alert, list of channels.
-- Edit a monitor (the same five types, with severity and channels). The app loads the full monitor, changes only the fields you touched and sends it back, so settings the form does not show are kept.
-- Alert channels: add Email (Brevo or SMTP), Microsoft Teams and Webhook channels, send a test before saving, edit them, delete them, and switch a channel on or off per monitor. Other channel types already on the server can be viewed, tested and deleted. The Phone push channel is created for you and has no Delete button.
-- Status pages: a native view with the overall banner, the pinned update, groups, 24 hour uptime and the last 45 checks, pull to refresh, create a page, edit its title, theme and monitors, post, edit, resolve and unpin an update, share the link, delete a page.
-- The Alerts tab shows "Last emergency reached this phone" on Android, from the receipts the server stores. A test alert leaves no receipt.
+- Monitors: a list with a one-line summary, filters, search, uptime and recent-check bars. A monitor shows its response chart, 24 hour, 30 day and 1 year uptime, certificate and domain expiry, job runs and regions. Pause, resume and delete.
+- Create and edit a monitor: Website, Keyword, Server ping, Port and Heartbeat, with severity, check interval, failure confirmation and alert channels. The app sends back only the fields you touched, so settings the form does not show are kept.
+- Incidents: search, older incidents, acknowledge, notes, what the check saw, the screenshot, results from other places, the runbook, what else happened, and who is on call now.
+- Errors: list, filters and saved views shared with the web app, assign, priority, ignore until, the pull request with a fix, and what users wrote.
+- Servers: fleet, projects, usage charts, software, and security findings with "Accept risk".
+- Maintenance windows: create, edit and pause single windows, with the monitors and status pages they affect. Repeating windows keep their schedule. Change it in the web app.
+- Alerts (in the menu): readiness checks, register this phone, send a test alert, and the channels. Email (Brevo or SMTP), Microsoft Teams and Webhook channels can be added, tested and edited. Other types can be viewed, tested and deleted. On Android it shows "Last emergency reached this phone". A test alert leaves no receipt.
+- Status pages: overall state, the pinned update with follow-ups, past updates, groups, uptime and the last 45 checks. Create, edit, share and delete a page. Post, edit, resolve and unpin an update.
+- Older servers: a section whose data the server does not know stays hidden. Screenshots need a server that accepts the phone's token on `/screenshots`.
 - Settings, sign out.
 - Push registration and five Android notification channels (Emergency, Emergency repeat, Alerts, Recoveries, Notices). The two emergency channels play on the alarm volume.
 - The alarm: an emergency card above every tab with Acknowledge and Snooze, an acknowledged strip, a badge on the Incidents tab, and an incident screen that every alert opens. The server rings on a ladder (at once, 1 minute, 3 minutes, then every 3 minutes for up to 30) until someone acknowledges. See `docs/mobile-app-alerts-design.md`.

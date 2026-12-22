@@ -1,5 +1,5 @@
 import type { Requester } from "../api/socketClient";
-import type { MaintenanceSummary, SaveMaintenanceInput } from "./types";
+import type { MaintenanceStrategy, MaintenanceSummary, SaveMaintenanceInput } from "./types";
 
 /** Convert raw server `maintenanceList` map into sorted array (active/scheduled first, then by title). */
 export function parseMaintenanceList(raw: Record<string, unknown> | null | undefined): MaintenanceSummary[] {
@@ -24,8 +24,30 @@ export function parseMaintenanceList(raw: Record<string, unknown> | null | undef
     });
 }
 
-/** Build a payload compatible with `server/model/maintenance.js` `jsonToBean`. */
-export function buildMaintenancePayload(input: SaveMaintenanceInput): Record<string, unknown> {
+const WALL_CLOCK = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/;
+
+/** Date and time as `YYYY-MM-DD HH:mm`. The server reads it in the zone of the window, whatever its suffix says. */
+export function wallClock(value: string | null | undefined): string {
+    const match = WALL_CLOCK.exec(value?.trim() ?? "");
+    return match ? `${match[1]} ${match[2]}` : "";
+}
+
+/** Wall-clock text of a moment on this phone, to go with the time zone of this phone. */
+export function phoneClock(ms: number): string {
+    const date = new Date(ms);
+    const two = (n: number) => String(n).padStart(2, "0");
+    return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+
+export function isRecurring(strategy: MaintenanceStrategy): boolean {
+    return strategy.startsWith("recurring-");
+}
+
+/**
+ * Build a payload compatible with `server/model/maintenance.js` `jsonToBean`, which overwrites every field.
+ * `stored` is the window being edited, so what the phone cannot change is sent back as it was.
+ */
+export function buildMaintenancePayload(input: SaveMaintenanceInput, stored: MaintenanceSummary | null = null): Record<string, unknown> {
     const title = input.title.trim();
     if (!title) {
         throw new Error("Title is required");
@@ -47,18 +69,26 @@ export function buildMaintenancePayload(input: SaveMaintenanceInput): Record<str
         cron: "",
     };
 
-    if (input.strategy === "single") {
-        const start = input.startDate?.trim();
-        const end = input.endDate?.trim();
-        if (!start || !end) {
-            throw new Error("Start and end date/time are required for a scheduled window");
+    if (isRecurring(input.strategy)) {
+        if (stored?.strategy !== input.strategy) {
+            throw new Error("Set up repeating windows in the web app");
         }
-        const startMs = Date.parse(start);
-        const endMs = Date.parse(end);
+        const { intervalDay, timeRange, weekdays, daysOfMonth, dateRange, timezoneOption, durationMinutes, cron } = stored;
+        return { ...base, intervalDay, timeRange, weekdays, daysOfMonth, dateRange, timezoneOption, durationMinutes, cron };
+    }
+    if (input.strategy === "single") {
+        const start = wallClock(input.startDate);
+        const end = wallClock(input.endDate);
+        if (!start || !end) {
+            throw new Error("Enter the start and end as YYYY-MM-DD HH:mm");
+        }
+        // Both are in the same zone, so reading them as UTC is enough to compare them
+        const startMs = Date.parse(`${start.replace(" ", "T")}Z`);
+        const endMs = Date.parse(`${end.replace(" ", "T")}Z`);
         if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
             throw new Error("End date/time must be valid and after start date/time");
         }
-        base.dateRange = [new Date(startMs).toISOString(), new Date(endMs).toISOString()];
+        base.dateRange = [start, end];
     } else if (input.strategy === "cron") {
         const cron = input.cron?.trim();
         if (!cron) {
@@ -70,7 +100,7 @@ export function buildMaintenancePayload(input: SaveMaintenanceInput): Record<str
         }
         base.cron = cron;
         base.durationMinutes = Math.round(duration);
-        base.dateRange = [];
+        base.dateRange = stored?.strategy === "cron" ? stored.dateRange : [];
     }
 
     return base;
@@ -83,9 +113,10 @@ export async function refreshMaintenanceList(request: Requester): Promise<void> 
 export async function saveMaintenance(
     request: Requester,
     input: SaveMaintenanceInput,
-    monitorIds: number[]
+    monitorIds: number[],
+    { stored = null, pageIds }: { stored?: MaintenanceSummary | null; pageIds?: number[] } = {}
 ): Promise<number> {
-    const payload = buildMaintenancePayload(input);
+    const payload = buildMaintenancePayload(input, stored);
     const reply =
         input.id !== undefined
             ? await request("editMaintenance", payload)
@@ -101,18 +132,28 @@ export async function saveMaintenance(
         maintenanceId,
         monitorIds.map((id) => ({ id }))
     );
+    if (pageIds) {
+        await request(
+            "addMaintenanceStatusPage",
+            maintenanceId,
+            pageIds.map((id) => ({ id }))
+        );
+    }
 
     return maintenanceId;
 }
 
+function idsOf(list: unknown): number[] {
+    return (Array.isArray(list) ? list : []).map((item: { id?: unknown } | null) => Number(item?.id ?? Number.NaN)).filter(Number.isFinite);
+}
+
 export async function fetchMaintenanceMonitorIds(request: Requester, maintenanceId: number): Promise<number[]> {
-    const reply = await request("getMonitorMaintenance", maintenanceId);
-    if (!Array.isArray(reply.monitors)) {
-        return [];
-    }
-    return reply.monitors
-        .map((m) => (m && typeof m === "object" ? Number((m as { id?: unknown }).id) : Number.NaN))
-        .filter((id) => Number.isFinite(id));
+    return idsOf((await request("getMonitorMaintenance", maintenanceId)).monitors);
+}
+
+/** The status pages that announce the window */
+export async function fetchMaintenancePageIds(request: Requester, maintenanceId: number): Promise<number[]> {
+    return idsOf((await request("getMaintenanceStatusPage", maintenanceId)).statusPages);
 }
 
 export async function pauseMaintenance(request: Requester, maintenanceId: number): Promise<void> {

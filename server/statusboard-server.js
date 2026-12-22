@@ -14,6 +14,7 @@ const path = require("path");
 const axios = require("axios");
 const { isSSL, sslKey, sslCert, sslKeyPassphrase } = require("./config");
 const { getSession, getDisableAuthSession } = require("./better-auth");
+const { getSessionFromBearer } = require("./mobile/session");
 // DO NOT IMPORT HERE IF THE MODULES USED `StatusboardServer.getInstance()`, put at the bottom of this file instead.
 
 /**
@@ -211,7 +212,9 @@ class StatusboardServer {
             try {
                 let session;
                 if (!(await Settings.get("disableAuth"))) {
-                    session = await getSession(req.headers.cookie);
+                    // The mobile app sends its token instead of a cookie
+                    session =
+                        (await getSession(req.headers.cookie)) ?? (await getSessionFromBearer(req.headers.authorization));
                 } else {
                     session = await getDisableAuthSession();
                 }

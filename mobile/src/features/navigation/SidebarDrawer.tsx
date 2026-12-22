@@ -310,7 +310,7 @@ export function SidebarDrawer() {
                                     <View style={[styles.connDot, { backgroundColor: connColor }]} />
                                     <Text variant="caption" tone="secondary" numberOfLines={1} style={styles.connText}>
                                         {conn.label}
-                                        {serverHost ? ` · ${serverHost}` : ""}
+                                        {serverHost ? `, ${serverHost}` : ""}
                                     </Text>
                                 </View>
                             </View>
@@ -361,7 +361,7 @@ export function SidebarDrawer() {
                         {sections.map((section) => (
                             <View key={section.title} style={styles.section}>
                                 <Text variant="caption" tone="tertiary" weight="medium" style={styles.sectionTitle}>
-                                    {section.title.toUpperCase()}
+                                    {section.title}
                                 </Text>
                                 {section.items.filter((item) => !hidden.has(item.key)).map((item) => {
                                     const active = item.matches(pathname);
@@ -510,8 +510,8 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     closeBtn: {
-        width: 36,
-        height: 36,
+        width: 44,
+        height: 44,
         alignItems: "center",
         justifyContent: "center",
     },
@@ -528,7 +528,7 @@ const styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "center",
         gap: 6,
-        minHeight: 36,
+        minHeight: 44,
         borderRadius: radius.control,
         borderWidth: StyleSheet.hairlineWidth,
         paddingHorizontal: space.sm,

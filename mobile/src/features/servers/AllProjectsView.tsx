@@ -11,7 +11,7 @@ import { buildBrands, emptyBrandConfig, type BrandConfig, type BrandGroup } from
 import { formatBytes, formatCores, shareOfHost } from "@/core/servers/format";
 import { buildAllProjects, filterAllProjects, sortAllProjects, type UnifiedProject, type UnifiedProjectKind } from "@/core/servers/projects";
 import type { FleetServer, ServerProjectsReply } from "@/core/servers/types";
-import { FilterChip } from "@/features/errors/FilterChip";
+import { FilterChip } from "@/ui/FilterChip";
 import { PlatformChip } from "@/features/errors/PlatformChip";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
@@ -254,28 +254,9 @@ export function AllProjectsView({ ListTopComponent }: { ListTopComponent?: React
             ) : (
                 <>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                        {KIND_FILTERS.map((opt) => {
-                            const selected = kind === opt.value;
-                            return (
-                                <Pressable
-                                    key={opt.value}
-                                    accessibilityRole="button"
-                                    accessibilityState={{ selected }}
-                                    onPress={() => setKind(opt.value)}
-                                    style={[
-                                        styles.kindPill,
-                                        {
-                                            borderColor: selected ? t.primaryFill : t.line,
-                                            backgroundColor: selected ? t.primaryFill : "transparent",
-                                        },
-                                    ]}
-                                >
-                                    <Text variant="caption" weight={selected ? "medium" : "regular"} tone={selected ? "onPrimary" : "secondary"}>
-                                        {opt.label}
-                                    </Text>
-                                </Pressable>
-                            );
-                        })}
+                        {KIND_FILTERS.map((opt) => (
+                            <FilterChip key={opt.value} label={opt.label} active={kind === opt.value} onPress={() => setKind(opt.value)} />
+                        ))}
                     </ScrollView>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
                         <FilterChip group="Status" label={statusName} active={statusFilter !== "all"} onPress={() => setSheet("status")} />
@@ -427,7 +408,7 @@ export function AllProjectsView({ ListTopComponent }: { ListTopComponent?: React
                                 <View style={styles.errorMeta}>
                                     {(item.spark?.length ?? 0) > 0 ? <CountBars values={item.spark!} height={18} /> : null}
                                     <Text variant="caption" mono tone="secondary">
-                                        {item.unresolved ?? 0} unresolved · {item.events ?? 0} events
+                                        {item.unresolved ?? 0} unresolved, {item.events ?? 0} events
                                     </Text>
                                 </View>
                             ) : item.kind === "uptime" ? (
@@ -527,7 +508,6 @@ function Metric({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
     header: { paddingHorizontal: space.lg, paddingBottom: space.md, gap: space.md },
     chips: { gap: space.xs },
-    kindPill: { minHeight: 32, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, justifyContent: "center" },
     tiles: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     tile: { flexGrow: 1, flexBasis: "46%", padding: space.md, gap: 2 },
     list: { paddingBottom: space.xxl },
@@ -535,7 +515,7 @@ const styles = StyleSheet.create({
     itemWrap: { paddingHorizontal: space.lg, marginBottom: space.md },
     card: { gap: space.sm },
     cardHead: { flexDirection: "row", alignItems: "center", gap: space.sm },
-    cardAction: { width: 30, height: 30, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
+    cardAction: { width: 44, height: 44, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
     titleCol: { flex: 1, minWidth: 0, gap: 3 },
     subRow: { flexDirection: "row", alignItems: "center", gap: space.xs },
     kindBadge: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },

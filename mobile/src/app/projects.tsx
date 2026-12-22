@@ -77,8 +77,8 @@ export default function ProjectsScreen() {
 const styles = StyleSheet.create({
     top: { paddingTop: space.xs },
     addBtn: {
-        width: 36,
-        height: 36,
+        width: 44,
+        height: 44,
         borderRadius: radius.control,
         borderWidth: StyleSheet.hairlineWidth,
         alignItems: "center",

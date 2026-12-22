@@ -2,7 +2,7 @@ import type { StatusPageSummary } from "../api/connection";
 import type { Requester, ServerReply } from "../api/socketClient";
 import { messageOf } from "../errors";
 import { buildSaveConfig, iconFor, selectMonitors, validateUpdate } from "./edit";
-import type { PageConfig, PageTheme, PageUpdate, PublicGroup, UpdateStyle } from "./types";
+import type { PageConfig, PageTheme, PageUpdate, PublicGroup, UpdateState, UpdateStyle } from "./types";
 
 export interface CreatePageInput {
     title: string;
@@ -108,4 +108,25 @@ export async function resolvePageUpdate(request: Requester, slug: string, id: nu
 
 export async function unpinPageUpdates(request: Requester, slug: string): Promise<void> {
     await request("unpinIncident", slug);
+}
+
+/** Add an entry to the thread of an update. "resolved" also closes it. Subscribers get it by email. */
+export async function postFollowUp(request: Requester, slug: string, id: number, input: { state: UpdateState; body: string }): Promise<PageUpdate> {
+    const body = input.body.trim();
+    if (!body) {
+        throw new Error("Enter a message");
+    }
+    return updateOf(await request("postIncidentUpdate", slug, id, { state: input.state, body }));
+}
+
+export interface UpdateHistory {
+    incidents: PageUpdate[];
+    nextCursor: string | null;
+    hasMore: boolean;
+}
+
+/** All updates of a page, newest first, ten or so at a time. */
+export async function listUpdates(request: Requester, slug: string, cursor: string | null = null): Promise<UpdateHistory> {
+    const { incidents, nextCursor, hasMore } = await request<ServerReply & UpdateHistory>("getIncidentHistory", slug, cursor);
+    return { incidents, nextCursor, hasMore };
 }

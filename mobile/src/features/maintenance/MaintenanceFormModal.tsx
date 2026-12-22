@@ -4,9 +4,9 @@ import { Modal, Pressable, ScrollView, StyleSheet, Switch, View } from "react-na
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useApp } from "@/core/app/useApp";
 import { messageOf } from "@/core/errors";
-import { saveMaintenance } from "@/core/maintenance/api";
-import type { MaintenanceSummary } from "@/core/maintenance/types";
-import { MonitorPicker } from "@/features/pages/MonitorPicker";
+import { isRecurring, phoneClock, saveMaintenance, wallClock } from "@/core/maintenance/api";
+import type { MaintenanceStrategy, MaintenanceSummary } from "@/core/maintenance/types";
+import { MonitorPicker, SwitchList } from "@/features/pages/MonitorPicker";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { Field } from "@/ui/Field";
@@ -15,9 +15,7 @@ import { Text } from "@/ui/Text";
 import { useTheme } from "@/ui/theme";
 import { radius, space } from "@/ui/tokens";
 
-type StrategyChoice = "manual" | "single" | "cron";
-
-const STRATEGY_OPTIONS: Option<StrategyChoice>[] = [
+const STRATEGY_OPTIONS: Option<MaintenanceStrategy>[] = [
     { value: "manual", label: "Manual" },
     { value: "single", label: "Scheduled" },
     { value: "cron", label: "Cron" },
@@ -29,35 +27,21 @@ const CRON_PRESETS: { label: string; value: string }[] = [
     { label: "Hourly", value: "0 * * * *" },
 ];
 
-function formatInputIso(date: Date): string {
-    return date.toISOString().slice(0, 16) + "Z";
-}
-
-function defaultRange(editing: MaintenanceSummary | null): { start: string; end: string } {
-    if (editing && Array.isArray(editing.dateRange) && editing.dateRange[0] && editing.dateRange[1]) {
-        return {
-            start: String(editing.dateRange[0]),
-            end: String(editing.dateRange[1]),
-        };
-    }
-    const now = new Date();
-    const end = new Date(now.getTime() + 60 * 60 * 1000);
-    return {
-        start: formatInputIso(now),
-        end: formatInputIso(end),
-    };
-}
+const PHONE_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || "SAME_AS_SERVER";
+const HOUR = 3600 * 1000;
 
 export function MaintenanceFormModal({
     visible,
     editing,
     initialMonitorIds,
+    initialPageIds,
     onClose,
     onSaved,
 }: {
     visible: boolean;
     editing: MaintenanceSummary | null;
     initialMonitorIds: number[];
+    initialPageIds: number[];
     onClose: () => void;
     onSaved: () => void;
 }) {
@@ -68,6 +52,7 @@ export function MaintenanceFormModal({
                     key={editing ? `edit-${editing.id}` : "new"}
                     editing={editing}
                     initialMonitorIds={initialMonitorIds}
+                    initialPageIds={initialPageIds}
                     onClose={onClose}
                     onSaved={onSaved}
                 />
@@ -79,40 +64,41 @@ export function MaintenanceFormModal({
 function MaintenanceFormBody({
     editing,
     initialMonitorIds,
+    initialPageIds,
     onClose,
     onSaved,
 }: {
     editing: MaintenanceSummary | null;
     initialMonitorIds: number[];
+    initialPageIds: number[];
     onClose: () => void;
     onSaved: () => void;
 }) {
     const { t } = useTheme();
     const request = useApp((s) => s.request);
 
-    const initialStrategy: StrategyChoice =
-        editing?.strategy === "single" || editing?.strategy === "cron" || editing?.strategy === "manual"
-            ? editing.strategy
-            : "manual";
-
-    const [range] = useState(() => defaultRange(editing));
+    const statusPages = useApp((s) => s.statusPages);
+    const recurring = editing !== null && isRecurring(editing.strategy);
+    const [opened] = useState(() => Date.now());
     const [title, setTitle] = useState(editing?.title ?? "");
     const [description, setDescription] = useState(editing?.description ?? "");
-    const [strategy, setStrategy] = useState<StrategyChoice>(initialStrategy);
+    const [strategy, setStrategy] = useState<MaintenanceStrategy>(editing?.strategy ?? "manual");
     const [active, setActive] = useState(editing ? editing.active : true);
-    const [startDate, setStartDate] = useState(range.start);
-    const [endDate, setEndDate] = useState(range.end);
+    const [startDate, setStartDate] = useState(wallClock(editing?.dateRange?.[0]) || phoneClock(opened));
+    const [endDate, setEndDate] = useState(wallClock(editing?.dateRange?.[1]) || phoneClock(opened + HOUR));
+    const [zone, setZone] = useState(editing?.timezoneOption || PHONE_ZONE);
     const [cron, setCron] = useState(editing?.cron ?? "0 2 * * *");
     const [durationMinutes, setDurationMinutes] = useState(String(editing?.durationMinutes || 60));
     const [selectedMonitors, setSelectedMonitors] = useState<number[]>(initialMonitorIds);
+    const [selectedPages, setSelectedPages] = useState<number[]>(initialPageIds);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     function applyQuickDuration(hoursFromNow: number, durationHours: number) {
-        const start = new Date(Date.now() + hoursFromNow * 3600 * 1000);
-        const end = new Date(start.getTime() + durationHours * 3600 * 1000);
-        setStartDate(formatInputIso(start));
-        setEndDate(formatInputIso(end));
+        const start = Date.now() + hoursFromNow * HOUR;
+        setStartDate(phoneClock(start));
+        setEndDate(phoneClock(start + durationHours * HOUR));
+        setZone(PHONE_ZONE);
     }
 
     async function submit() {
@@ -131,9 +117,10 @@ function MaintenanceFormBody({
                     endDate,
                     cron,
                     durationMinutes: Number(durationMinutes) || 60,
-                    timezoneOption: editing?.timezoneOption || "SAME_AS_SERVER",
+                    timezoneOption: zone,
                 },
-                selectedMonitors
+                selectedMonitors,
+                { stored: editing, pageIds: selectedPages }
             );
             onSaved();
         } catch (e) {
@@ -167,15 +154,23 @@ function MaintenanceFormBody({
 
                 <View style={styles.section}>
                     <Text variant="caption" tone="secondary">
-                        Schedule strategy
+                        Schedule
                     </Text>
-                    <SegmentedControl label="Strategy" options={STRATEGY_OPTIONS} value={strategy} onChange={setStrategy} />
+                    {recurring ? (
+                        <Card>
+                            <Text variant="caption" tone="secondary">
+                                This window repeats. Its schedule stays as it is. Change it in the web app.
+                            </Text>
+                        </Card>
+                    ) : (
+                        <SegmentedControl label="Schedule" options={STRATEGY_OPTIONS} value={strategy} onChange={setStrategy} />
+                    )}
                 </View>
 
                 {strategy === "manual" ? (
                     <Card>
                         <Text variant="caption" tone="secondary">
-                            Manual maintenance stays active immediately while enabled and pauses alerts until you pause or turn it off.
+                            Starts as soon as you save and holds back alerts until you pause it.
                         </Text>
                     </Card>
                 ) : null}
@@ -189,7 +184,7 @@ function MaintenanceFormBody({
                                 style={[styles.presetPill, { borderColor: t.line, backgroundColor: t.surfaceHigh }]}
                             >
                                 <Text variant="micro" weight="medium">
-                                    Now · 1h
+                                    Now for 1 h
                                 </Text>
                             </Pressable>
                             <Pressable
@@ -198,7 +193,7 @@ function MaintenanceFormBody({
                                 style={[styles.presetPill, { borderColor: t.line, backgroundColor: t.surfaceHigh }]}
                             >
                                 <Text variant="micro" weight="medium">
-                                    Now · 2h
+                                    Now for 2 h
                                 </Text>
                             </Pressable>
                             <Pressable
@@ -207,21 +202,24 @@ function MaintenanceFormBody({
                                 style={[styles.presetPill, { borderColor: t.line, backgroundColor: t.surfaceHigh }]}
                             >
                                 <Text variant="micro" weight="medium">
-                                    In 6h · 2h
+                                    In 6 h for 2 h
                                 </Text>
                             </Pressable>
                         </View>
                         <Field
-                            label="Start time (ISO UTC)"
-                            placeholder="2026-12-22T02:00Z"
+                            label="Start"
+                            placeholder="YYYY-MM-DD HH:mm"
+                            mono
                             value={startDate}
                             onChangeText={setStartDate}
                             autoCapitalize="none"
                             autoCorrect={false}
                         />
                         <Field
-                            label="End time (ISO UTC)"
-                            placeholder="2026-12-22T03:00Z"
+                            label="End"
+                            placeholder="YYYY-MM-DD HH:mm"
+                            mono
+                            help={`Time zone: ${zone === "SAME_AS_SERVER" ? "same as the server" : zone}`}
                             value={endDate}
                             onChangeText={setEndDate}
                             autoCapitalize="none"
@@ -287,6 +285,19 @@ function MaintenanceFormBody({
                     <MonitorPicker selected={selectedMonitors} onChange={setSelectedMonitors} />
                 </View>
 
+                {statusPages.length > 0 ? (
+                    <View style={styles.section}>
+                        <Text variant="caption" tone="secondary">
+                            Shown on status pages ({selectedPages.length})
+                        </Text>
+                        <SwitchList
+                            items={statusPages.map(({ id, title: name }) => ({ id, name }))}
+                            selected={selectedPages}
+                            onChange={setSelectedPages}
+                        />
+                    </View>
+                ) : null}
+
                 {error ? (
                     <Text variant="caption" tone="down">
                         {error}
@@ -313,7 +324,7 @@ const styles = StyleSheet.create({
     content: { padding: space.lg, gap: space.md, paddingBottom: space.xxl },
     section: { gap: space.sm },
     presetRow: { flexDirection: "row", flexWrap: "wrap", gap: space.xs },
-    presetPill: { paddingHorizontal: space.md, paddingVertical: 6, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
+    presetPill: { paddingHorizontal: space.md, minHeight: 44, justifyContent: "center", borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
     activeCard: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md },
     activeText: { flex: 1, gap: 2 },
 });

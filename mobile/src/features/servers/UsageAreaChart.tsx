@@ -7,10 +7,10 @@ import { Card } from "@/ui/Card";
 import { Skeleton } from "@/ui/Skeleton";
 import { Text } from "@/ui/Text";
 import { useTheme } from "@/ui/theme";
-import { formatClock } from "@/ui/format";
+import { formatClock, formatDay } from "@/ui/format";
 import { space } from "@/ui/tokens";
 
-export type ChartUnit = "percent" | "rate" | "bytes" | "cores" | "number";
+export type ChartUnit = "percent" | "rate" | "bytes" | "cores" | "number" | "ms";
 
 function formatValue(value: number, unit: ChartUnit): string {
     switch (unit) {
@@ -22,6 +22,8 @@ function formatValue(value: number, unit: ChartUnit): string {
             return formatBytes(value);
         case "cores":
             return formatCores(value);
+        case "ms":
+            return `${Math.round(value)} ms`;
         default:
             return value.toFixed(2);
     }
@@ -91,6 +93,15 @@ export function UsageAreaChart({
 
     const firstTs = sorted[0]?.ts;
     const lastTs = sorted[sorted.length - 1]?.ts;
+
+    // A clock time says nothing once the chart covers several days
+    const axisTime = (ts: number | undefined) => {
+        if (!ts || !firstTs || !lastTs) {
+            return "";
+        }
+        const inMs = (value: number) => (Math.abs(value) < 1e12 ? value * 1000 : value);
+        return inMs(lastTs) - inMs(firstTs) > 36 * 3600 * 1000 ? formatDay(new Date(inMs(ts)).toISOString()) : formatClock(inMs(ts));
+    };
 
     return (
         <Card style={styles.card}>
@@ -174,13 +185,13 @@ export function UsageAreaChart({
                     </View>
                     <View style={styles.axis}>
                         <Text variant="micro" mono tone="tertiary">
-                            {firstTs ? formatClock(Math.abs(firstTs) < 1e12 ? firstTs * 1000 : firstTs) : ""}
+                            {axisTime(firstTs)}
                         </Text>
                         <Text variant="micro" mono tone="tertiary">
-                            Min {formatValue(summary.min, unit)} · Max {formatValue(summary.max, unit)}
+                            Min {formatValue(summary.min, unit)}, max {formatValue(summary.max, unit)}
                         </Text>
                         <Text variant="micro" mono tone="tertiary">
-                            {lastTs ? formatClock(Math.abs(lastTs) < 1e12 ? lastTs * 1000 : lastTs) : ""}
+                            {axisTime(lastTs)}
                         </Text>
                     </View>
                 </>

@@ -26,6 +26,7 @@ import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { EmptyState } from "@/ui/EmptyState";
 import { Field } from "@/ui/Field";
+import { FilterChip } from "@/ui/FilterChip";
 import { Header } from "@/ui/Header";
 import { OptionSheet } from "@/ui/OptionSheet";
 import { Screen } from "@/ui/Screen";
@@ -172,18 +173,18 @@ export default function BrandDetailScreen() {
 
     const serverUseLabel = useMemo(() => {
         if (!brand) {
-            return "—";
+            return "-";
         }
         const serverItems = brand.items.filter((i) => i.kind === "server" && i.metricsAvailable);
         if (serverItems.length === 0) {
-            return "—";
+            return "-";
         }
         const totalCpu = serverItems.reduce((sum, i) => sum + (i.cpu ?? 0), 0);
         const totalMem = serverItems.reduce((sum, i) => sum + (i.mem ?? 0), 0);
         if (totalCpu > 0) {
             return formatCores(totalCpu);
         }
-        return totalMem > 0 ? formatBytes(totalMem) : "—";
+        return totalMem > 0 ? formatBytes(totalMem) : "-";
     }, [brand]);
 
     function openItem(item: UnifiedProject) {
@@ -334,7 +335,7 @@ export default function BrandDetailScreen() {
                                     </Text>
                                     <Text variant="caption" tone="secondary" numberOfLines={1}>
                                         {services.length === 1 ? "1 service" : `${services.length} services`}
-                                        {brand.serverNames.length > 0 ? ` · ${brand.serverNames.join(", ")}` : ""}
+                                        {brand.serverNames.length > 0 ? `, ${brand.serverNames.join(", ")}` : ""}
                                     </Text>
                                 </View>
                                 <StatusPill status={brand.status} />
@@ -382,32 +383,9 @@ export default function BrandDetailScreen() {
                         </View>
 
                         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                            {TABS.map((opt) => {
-                                const selected = tab === opt.value;
-                                return (
-                                    <Pressable
-                                        key={opt.value}
-                                        accessibilityRole="button"
-                                        accessibilityState={{ selected }}
-                                        onPress={() => setTab(opt.value)}
-                                        style={[
-                                            styles.tabPill,
-                                            {
-                                                borderColor: selected ? t.primaryFill : t.line,
-                                                backgroundColor: selected ? t.primaryFill : "transparent",
-                                            },
-                                        ]}
-                                    >
-                                        <Text
-                                            variant="caption"
-                                            weight={selected ? "medium" : "regular"}
-                                            tone={selected ? "onPrimary" : "secondary"}
-                                        >
-                                            {opt.label}
-                                        </Text>
-                                    </Pressable>
-                                );
-                            })}
+                            {TABS.map((opt) => (
+                                <FilterChip key={opt.value} label={opt.label} active={tab === opt.value} onPress={() => setTab(opt.value)} />
+                            ))}
                         </ScrollView>
 
                         {error ? (
@@ -495,7 +473,7 @@ export default function BrandDetailScreen() {
                                                 <HardDrives size={13} color={t.textSecondary} />
                                                 <Text variant="caption" mono tone="secondary">
                                                     {row.server.metricsAvailable
-                                                        ? `${formatCores(row.server.cpu)} · ${formatPct(
+                                                        ? `${formatCores(row.server.cpu)}, ${formatPct(
                                                               row.server.hostCpu ? ((row.server.cpu ?? 0) / row.server.hostCpu) * 100 : null
                                                           )}`
                                                         : row.server.serverName || "Server"}
@@ -531,9 +509,9 @@ export default function BrandDetailScreen() {
                                         </Text>
                                         <Text variant="caption" tone="tertiary" mono numberOfLines={1}>
                                             {unified.kind === "server"
-                                                ? `${unified.serverName} · ${formatCores(unified.cpu)} · ${formatBytes(unified.mem)}`
+                                                ? `${unified.serverName}, ${formatCores(unified.cpu)}, ${formatBytes(unified.mem)}`
                                                 : unified.kind === "errors"
-                                                  ? `${unified.unresolved ?? 0} unresolved · ${unified.events ?? 0} events`
+                                                  ? `${unified.unresolved ?? 0} unresolved, ${unified.events ?? 0} events`
                                                   : unified.kind === "uptime"
                                                     ? unified.uptime24h !== null && unified.uptime24h !== undefined
                                                         ? `${unified.uptime24h}% 24h uptime`
@@ -608,12 +586,11 @@ const styles = StyleSheet.create({
     tiles: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     tile: { flexGrow: 1, flexBasis: "46%", padding: space.md, gap: 2 },
     chips: { gap: space.xs },
-    tabPill: { minHeight: 32, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, justifyContent: "center" },
     itemWrap: { paddingHorizontal: space.lg, marginBottom: space.md },
     card: { gap: space.sm },
     cardHead: { flexDirection: "row", alignItems: "center", gap: space.sm },
     serviceTitleWrap: { flex: 1, minWidth: 0, gap: 2 },
-    moveBtn: { width: 32, height: 32, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
+    moveBtn: { width: 44, height: 44, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
     serviceFacts: { flexDirection: "row", flexWrap: "wrap", gap: space.xs },
     linkPill: {
         flexDirection: "row",

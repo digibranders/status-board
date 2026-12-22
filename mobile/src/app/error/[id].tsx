@@ -1,23 +1,26 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ArrowCounterClockwise, Bug, CheckCircle, CircleIcon, EyeSlash, Info, MagnifyingGlass, type Icon } from "phosphor-react-native";
 import { useEffect, useState } from "react";
-import { Alert, Share, StyleSheet, View } from "react-native";
+import { Alert, Linking, Share, StyleSheet, View } from "react-native";
 import { useApp, usePermissions } from "@/core/app/useApp";
 import { ApiError } from "@/core/api/socketClient";
 import { messageOf } from "@/core/errors";
-import { addNote, getIssue, updateIssues } from "@/core/errors/api";
+import { addNote, getIssue, setIssueFields, updateIssues } from "@/core/errors/api";
 import { fixPrompt, issueMarkdown } from "@/core/errors/shared";
-import type { IssueAction, IssueDetail, IssueStatus } from "@/core/errors/types";
+import type { IgnoreUntil, IssueAction, IssueDetail, IssueStatus } from "@/core/errors/types";
 import { highlights, newestFirst, shortRelease } from "@/core/errors/view";
 import { ActivityLog, Breadcrumbs, Pairs, TagBars } from "@/features/errors/Details";
-import { contextGroups, levelTone, statusLabel } from "@/features/errors/logic";
+import { contextGroups, levelTone, PRIORITY_OPTIONS, returnText, statusLabel } from "@/features/errors/logic";
 import { Section } from "@/features/errors/Section";
 import { StackTrace } from "@/features/errors/StackTrace";
+import { TriageSheets, type TriageSheet } from "@/features/errors/TriageSheets";
+import { useErrorPeople } from "@/features/errors/useErrorPeople";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { CountBars } from "@/ui/CountBars";
 import { EmptyState } from "@/ui/EmptyState";
-import { timeAgo } from "@/ui/format";
+import { FilterChip } from "@/ui/FilterChip";
+import { parseServerTime, timeAgo } from "@/ui/format";
 import { Header } from "@/ui/Header";
 import { Screen } from "@/ui/Screen";
 import { Skeleton } from "@/ui/Skeleton";
@@ -46,6 +49,8 @@ export default function IssueScreen() {
     const [eventRowId, setEventRowId] = useState<number | null>(null);
     const [reloads, setReloads] = useState(0);
     const [busy, setBusy] = useState(false);
+    const [sheet, setSheet] = useState<TriageSheet>(null);
+    const people = useErrorPeople();
     const [problem, setProblem] = useState<string | null>(null);
 
     useEffect(() => {
@@ -62,22 +67,21 @@ export default function IssueScreen() {
         };
     }, [request, issueId, validId, eventRowId, errorsVersion, reloads]);
 
-    async function act(action: IssueAction) {
+    async function run(work: () => Promise<void>, after = () => setReloads((n) => n + 1)) {
         setBusy(true);
         setProblem(null);
         try {
-            await updateIssues(request, [issueId], action);
-            if (action === "delete") {
-                router.back();
-            } else {
-                setReloads((n) => n + 1);
-            }
+            await work();
+            after();
         } catch (e) {
             setProblem(messageOf(e));
         } finally {
             setBusy(false);
         }
     }
+
+    const act = (action: IssueAction, until?: IgnoreUntil) =>
+        run(() => updateIssues(request, [issueId], action, until), action === "delete" ? () => router.back() : undefined);
 
     function confirmDelete() {
         Alert.alert("Delete this issue?", "The issue and its events are deleted. A new occurrence opens a new issue.", [
@@ -131,6 +135,11 @@ export default function IssueScreen() {
     const exceptions = event ? newestFirst(event.exceptions) : [];
     const facts = event ? highlights(event) : [];
     const groups = event ? contextGroups(event) : [];
+    const comesBack = returnText(issue, (time) => new Date(parseServerTime(time) ?? 0).toLocaleString());
+    const triaged = issue.priority !== undefined;
+    const assignee = people?.find((person) => person.id === issue.assigneeId)?.name ?? (issue.assigneeId ? "Someone" : "Nobody");
+    const priority = PRIORITY_OPTIONS.find(({ value }) => value === issue.priority)?.label ?? "";
+    const feedback = detail.feedback ?? [];
     const nav = [
         { label: "First", target: detail.firstId },
         { label: "Older", target: detail.olderId },
@@ -166,6 +175,11 @@ export default function IssueScreen() {
                     </Text>
                 </View>
             </View>
+            {comesBack ? (
+                <Text variant="caption" tone="secondary">
+                    {comesBack}
+                </Text>
+            ) : null}
             {issue.culprit ? (
                 <Text variant="caption" mono tone="tertiary" selectable>
                     {issue.culprit}
@@ -177,10 +191,31 @@ export default function IssueScreen() {
                 </Text>
             ) : null}
 
+            {triaged && canEdit && people ? (
+                <View style={styles.triage}>
+                    <FilterChip group="Assignee" label={issue.assigneeId ? assignee : "Assign to"} active={Boolean(issue.assigneeId)} onPress={() => setSheet("assignee")} />
+                    <FilterChip group="Priority" label={`${priority} priority`} active={issue.priority === "high"} onPress={() => setSheet("priority")} />
+                </View>
+            ) : triaged ? (
+                <Text variant="caption" tone="secondary" style={styles.problem}>
+                    {priority} priority, assigned to {assignee.toLowerCase() === "nobody" ? "nobody" : assignee}
+                </Text>
+            ) : null}
+            {issue.stage === "pr" ? (
+                <Card style={styles.ready}>
+                    <Text weight="medium" tone="up">
+                        Fix ready
+                    </Text>
+                    {/^https:\/\//.test(issue.prUrl ?? "") ? (
+                        <Button label="Open pull request" onPress={() => void Linking.openURL(issue.prUrl ?? "").catch((e: unknown) => setProblem(messageOf(e)))} />
+                    ) : null}
+                </Card>
+            ) : null}
+
             <View style={styles.actions}>
                 {canEdit && issue.status !== "resolved" ? <Button label="Resolve" loading={busy} onPress={() => void act("resolved")} style={styles.action} /> : null}
                 {canEdit && issue.status !== "unresolved" ? <Button label="Reopen" variant="secondary" disabled={busy} onPress={() => void act("unresolved")} style={styles.action} /> : null}
-                {canEdit && issue.status !== "ignored" ? <Button label="Ignore" variant="secondary" disabled={busy} onPress={() => void act("ignored")} style={styles.action} /> : null}
+                {canEdit && issue.status !== "ignored" ? <Button label="Ignore" variant="secondary" disabled={busy} onPress={() => (triaged ? setSheet("ignore") : void act("ignored"))} style={styles.action} /> : null}
                 <Button label="Share fix prompt" variant="secondary" disabled={!event} onPress={() => void share(fixPrompt(issue, event))} style={styles.action} />
                 <Button label="Share as Markdown" variant="secondary" disabled={!event} onPress={() => void share(issueMarkdown(issue, event))} style={styles.action} />
                 {canEdit ? <Button label="Delete" variant="danger" disabled={busy} onPress={confirmDelete} style={styles.action} /> : null}
@@ -300,6 +335,24 @@ export default function IssueScreen() {
                 </Section>
             ) : null}
 
+            {feedback.length > 0 ? (
+                <Section title="What users wrote">
+                    {feedback.map((item) => (
+                        <View key={item.id} style={styles.feedback}>
+                            <View style={styles.axis}>
+                                <Text variant="caption" weight="medium">
+                                    {item.name || item.email || "Anonymous"}
+                                </Text>
+                                <Text variant="caption" tone="tertiary">
+                                    {timeAgo(item.time, now)}
+                                </Text>
+                            </View>
+                            <Text selectable>{item.message}</Text>
+                        </View>
+                    ))}
+                </Section>
+            ) : null}
+
             <Section title="Activity">
                 <ActivityLog
                     activity={detail.activity}
@@ -314,6 +367,15 @@ export default function IssueScreen() {
                     }
                 />
             </Section>
+            <TriageSheets
+                open={sheet}
+                people={people ?? []}
+                assigneeId={issue.assigneeId ?? null}
+                priority={issue.priority}
+                onFields={(fields) => void run(() => setIssueFields(request, [issueId], fields))}
+                onIgnore={(until) => void act("ignored", until)}
+                onClose={() => setSheet(null)}
+            />
         </Screen>
     );
 }
@@ -324,6 +386,9 @@ const styles = StyleSheet.create({
     facts: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.md, marginTop: space.md },
     status: { flexDirection: "row", alignItems: "center", gap: space.xs },
     problem: { marginTop: space.sm },
+    triage: { flexDirection: "row", flexWrap: "wrap", columnGap: space.sm, marginTop: space.sm },
+    ready: { gap: space.md, marginTop: space.md },
+    feedback: { gap: 2 },
     actions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, marginTop: space.lg },
     action: { flexGrow: 1, minWidth: 140 },
     counts: { flexDirection: "row", gap: space.xl, marginTop: space.lg, borderRadius: radius.card },

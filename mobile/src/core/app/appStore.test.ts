@@ -113,6 +113,12 @@ describe("createAppStore()", () => {
         socket.serverSends("notificationList", [{ id: 5, name: "Phone push", config: JSON.stringify({ type: "MobilePush" }), active: true, isDefault: true }]);
         socket.serverSends("statusPageList", { "1": { id: 1, slug: "kestrel", title: "Kestrel status" } });
         socket.serverSends("uptime", 1, 24, 0.9971);
+        socket.serverSends("uptime", 1, 720, 0.9985);
+        socket.serverSends("uptime", 1, "1y", 0.999);
+        socket.serverSends("certInfo", 1, JSON.stringify({ valid: true, certInfo: { daysRemaining: 40, validTo: "2027-01-31" } }));
+        socket.serverSends("domainInfo", 1, 200, "2027-07-10T00:00:00.000Z");
+        const { outagesVersion } = store.getState();
+        socket.serverSends("outagesChanged");
 
         const state = store.getState();
         expect(state.connectionState).toBe("live");
@@ -121,6 +127,13 @@ describe("createAppStore()", () => {
         expect(state.channels).toEqual([{ id: 5, name: "Phone push", type: "MobilePush", isDefault: true, config: { type: "MobilePush" } }]);
         expect(state.statusPages.map((p) => p.slug)).toEqual(["kestrel"]);
         expect(state.uptime24[1]).toBe(0.9971);
+        expect(state.monitorInfo[1]).toEqual({
+            uptime30d: 0.9985,
+            uptime1y: 0.999,
+            certificate: { valid: true, daysRemaining: 40, validTo: "2027-01-31" },
+            domain: { daysRemaining: 200, expiresOn: "2027-07-10T00:00:00.000Z" },
+        });
+        expect(state.outagesVersion).toBe(outagesVersion + 1);
     });
 
     it("replaces a status page by slug, appends a new one and removes by slug", async () => {

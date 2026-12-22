@@ -75,7 +75,7 @@ export function ProjectForm({
             {form.alertMode === "new" ? (
                 <Labeled label="Notify via">
                     {channels.length === 0 ? (
-                        <Text tone="tertiary">No channels yet. Add one in the Alerts tab.</Text>
+                        <Text tone="tertiary">No channels yet. Add one under Alerts in the menu.</Text>
                     ) : (
                         <Card style={styles.channels}>
                             {channels.map((channel) => (

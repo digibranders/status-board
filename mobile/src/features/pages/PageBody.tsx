@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import { usePermissions } from "@/core/app/useApp";
-import { healthOf, overallBanner, pinnedUpdate, updateStyleLabel, uptime24 } from "@/core/pages/overview";
+import { healthOf, overallBanner, pinnedUpdate, updateStateLabel, uptime24 } from "@/core/pages/overview";
 import type { PublicHeartbeats, PublicPage } from "@/core/pages/types";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
@@ -11,6 +11,7 @@ import { Text } from "@/ui/Text";
 import { useTheme } from "@/ui/theme";
 import { useNow } from "@/ui/useNow";
 import { space } from "@/ui/tokens";
+import { FollowUps } from "./FollowUps";
 
 const BANNER_DOT = { none: "unknown", operational: "up", partial: "pending", major: "down", maintenance: "pending" } as const;
 
@@ -19,6 +20,7 @@ export function PageBody({
     page,
     beats,
     updatedAt,
+    onFollowUp,
     onEditUpdate,
     onResolveUpdate,
     onUnpinUpdate,
@@ -27,6 +29,7 @@ export function PageBody({
     page: PublicPage;
     beats: PublicHeartbeats;
     updatedAt: number | null;
+    onFollowUp: () => void;
     onEditUpdate: () => void;
     onResolveUpdate: () => void;
     onUnpinUpdate: () => void;
@@ -50,14 +53,17 @@ export function PageBody({
             {update ? (
                 <Card tint={update.style === "danger" ? "down" : update.style === "warning" ? "warn" : undefined} style={styles.update}>
                     <Text variant="caption" tone="secondary">
-                        {`${updateStyleLabel(update.style)}, ${timeAgo(update.createdDate, now)}`}
+                        {`${updateStateLabel(update)}, ${timeAgo(update.createdDate, now)}`}
                     </Text>
                     <Text variant="headline" weight="medium">
                         {update.title}
                     </Text>
+                    <FollowUps items={update.updates ?? []} now={now} />
                     <Text selectable>{update.content}</Text>
                     {canEdit ? (
                         <View style={styles.updateButtons}>
+                            {/* An older server has no state and cannot take follow-ups */}
+                            {update.state !== undefined ? <Button label="Add follow-up" onPress={onFollowUp} disabled={updateBusy} style={styles.grow} /> : null}
                             <Button variant="secondary" label="Edit" onPress={onEditUpdate} disabled={updateBusy} style={styles.grow} />
                             <Button variant="secondary" label="Mark resolved" onPress={onResolveUpdate} disabled={updateBusy} style={styles.grow} />
                             <Button variant="secondary" label="Unpin" onPress={onUnpinUpdate} disabled={updateBusy} style={styles.grow} />

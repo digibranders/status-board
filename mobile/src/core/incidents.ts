@@ -1,3 +1,4 @@
+import type { IncidentItem, IncidentPage } from "./api/mobileRest";
 import type { Requester } from "./api/socketClient";
 
 export interface TimelineEntry {
@@ -26,7 +27,7 @@ const LABELS: Record<string, string> = {
     escalated: "Escalated",
     acknowledged: "Acknowledged",
     comment: "Note",
-    postmortem: "Postmortem",
+    postmortem: "Post-mortem",
     recovered: "Working again",
 };
 
@@ -52,7 +53,83 @@ export function timelineRows(entries: TimelineEntry[]): TimelineRow[] {
     });
 }
 
-export async function getTimeline(request: Requester, incidentKey: string): Promise<TimelineRow[]> {
+/** What the failed check recorded. Every field can be missing. */
+export interface Evidence {
+    elapsedMs?: number;
+    code?: string | null;
+    httpStatus?: number | null;
+    headers?: Record<string, string>;
+    address?: string | null;
+    body?: string;
+    /** File name of what the browser saw, or `true` while it is not stored yet */
+    screenshot?: string | boolean;
+}
+
+export interface IncidentDetail {
+    incident: IncidentItem & { id: number };
+    evidence: Evidence | null;
+    runbook: string;
+    timeline: TimelineRow[];
+    nearby: { id: number; incidentKey: string; monitorName: string }[];
+    errors: { id: number; title: string; traced: boolean }[];
+    serverEvents: { id: number; serverName: string; kind: string; detail: string; log: string | null }[];
+    statusPages: { title: string; slug: string }[];
+    /** Incidents of this monitor in the last 30 days */
+    similar: number;
+}
+
+function listOf<T>(value: unknown): T[] {
+    return Array.isArray(value) ? (value as T[]) : [];
+}
+
+export async function getIncidentDetail(request: Requester, incidentKey: string): Promise<IncidentDetail> {
     const reply = await request("getOutage", incidentKey);
-    return timelineRows(Array.isArray(reply.timeline) ? (reply.timeline as TimelineEntry[]) : []);
+    return {
+        incident: reply.incident as IncidentDetail["incident"],
+        evidence: (reply.evidence as Evidence | null | undefined) ?? null,
+        runbook: typeof reply.runbook === "string" ? reply.runbook.trim() : "",
+        timeline: timelineRows(listOf<TimelineEntry>(reply.timeline)),
+        nearby: listOf(reply.nearby),
+        errors: listOf(reply.errors),
+        serverEvents: listOf(reply.serverEvents),
+        statusPages: listOf(reply.statusPages),
+        similar: Number(reply.similar ?? 0),
+    };
+}
+
+/** Name and value of what the failed check recorded, without the page text and the screenshot. */
+export function evidenceRows(evidence: Evidence | null): { name: string; value: string }[] {
+    const { httpStatus, code, elapsedMs, address, headers } = evidence ?? {};
+    const rows: [string, unknown][] = [
+        ["HTTP status", httpStatus],
+        ["Error code", code],
+        ["Check took", elapsedMs === undefined ? null : `${elapsedMs} ms`],
+        ["Server address", address],
+        ...Object.entries(headers ?? {}),
+    ];
+    return rows.filter(([, value]) => value !== null && value !== undefined && value !== "").map(([name, value]) => ({ name, value: String(value) }));
+}
+
+/** Where the screenshot is, or null when there is none. The name comes from the server, so it must be a plain file name. */
+export function screenshotUrl(serverUrl: string, evidence: Evidence | null): string | null {
+    const name = evidence?.screenshot;
+    return typeof name === "string" && /^[\w-]+\.png$/.test(name) ? `${serverUrl}/screenshots/${name}` : null;
+}
+
+/** "Down for 4 min", "Was slow for 2 h" */
+export function incidentHeadline({ kind, resolvedAt }: Pick<IncidentItem, "kind" | "resolvedAt">, length: string): string {
+    const what = kind === "slow" ? "slow" : "down";
+    return resolvedAt === null ? `${what === "slow" ? "Slow" : "Down"} for ${length}` : `Was ${what} for ${length}`;
+}
+
+export async function searchIncidents(
+    request: Requester,
+    filter: { state: "all" | "open" | "resolved"; search: string; before?: string; limit: number }
+): Promise<IncidentPage> {
+    const { incidents, nextBefore } = await request("getOutages", filter);
+    return { incidents: listOf(incidents), nextBefore: typeof nextBefore === "string" ? nextBefore : null };
+}
+
+export async function addIncidentNote(request: Requester, id: number, kind: "comment" | "postmortem", text: string): Promise<void> {
+    await request("addOutageNote", id, kind, text);
 }

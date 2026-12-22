@@ -29,7 +29,7 @@ function PageCard({ item, refreshKey }: { item: StatusPageSummary; refreshKey: n
 
     const banner = page && beats ? overallBanner(page.publicGroupList, beats.heartbeatList) : null;
     const count = page ? monitorCount(page.publicGroupList) : 0;
-    const summary = banner ? `${banner.label} · ${count === 1 ? "1 monitor" : `${count} monitors`}` : "";
+    const summary = banner ? `${banner.label}, ${count === 1 ? "1 monitor" : `${count} monitors`}` : "";
     const published = item.published !== false;
     const cardTint = banner?.kind === "major" ? "down" : undefined;
 
@@ -219,8 +219,8 @@ export default function PagesScreen() {
 
 const styles = StyleSheet.create({
     addBtn: {
-        width: 36,
-        height: 36,
+        width: 44,
+        height: 44,
         borderRadius: radius.control,
         borderWidth: StyleSheet.hairlineWidth,
         alignItems: "center",
@@ -251,6 +251,6 @@ const styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "center",
         gap: 6,
-        minHeight: 34,
+        minHeight: 48,
     },
 });

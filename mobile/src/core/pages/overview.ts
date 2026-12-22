@@ -1,6 +1,6 @@
 import type { MonitorHealth } from "../store/monitorState";
 import { DOWN, MAINTENANCE, PENDING, UP } from "../../shared/status";
-import type { PageUpdate, PublicBeat, PublicGroup } from "./types";
+import type { PageUpdate, PublicBeat, PublicGroup, UpdateState } from "./types";
 
 export type BannerKind = "none" | "operational" | "partial" | "major" | "maintenance";
 export interface Banner {
@@ -79,4 +79,16 @@ export function themeLabel(theme: string): string {
 
 export function updateStyleLabel(style: string): string {
     return style === "danger" ? "Critical" : capitalise(style);
+}
+
+export const UPDATE_STATES: { value: UpdateState; label: string; template: string }[] = [
+    { value: "investigating", label: "Investigating", template: "We are looking into this problem." },
+    { value: "identified", label: "Identified", template: "We found the cause and are working on a fix." },
+    { value: "monitoring", label: "Monitoring", template: "A fix is in place. We are watching the results." },
+    { value: "resolved", label: "Resolved", template: "The problem is fixed and everything works again." },
+];
+
+/** Where an update stands. Updates without a chosen state are named by their style. */
+export function updateStateLabel(update: Pick<PageUpdate, "state" | "style" | "active">): string {
+    return UPDATE_STATES.find(({ value }) => value === update.state)?.label ?? (update.active ? updateStyleLabel(update.style) : "Resolved");
 }

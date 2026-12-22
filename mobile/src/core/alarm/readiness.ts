@@ -22,7 +22,7 @@ function row(key: ReadinessKey, label: string, ok: boolean, okDetail: string, ba
     return { key, label, ok, detail: ok ? okDetail : badDetail, action: ok ? null : key };
 }
 
-/** Turn the raw phone permission facts into the rows the Alerts tab shows. */
+/** Turn the raw phone permission facts into the rows the Alerts screen shows. */
 export function readinessRows(facts: ReadinessFacts): ReadinessRow[] {
     return [
         row("notifications", "Notifications", facts.notifications, "Allowed", "Blocked. Emergencies cannot reach you"),

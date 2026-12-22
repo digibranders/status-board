@@ -9,9 +9,9 @@ import { useTheme } from "@/ui/theme";
 import { radius, space } from "@/ui/tokens";
 import { levelTone } from "./logic";
 
-function Mark({ label, tone }: { label: string; tone: "down" | "warn" | "secondary" }) {
+function Mark({ label, tone }: { label: string; tone: "up" | "down" | "warn" | "secondary" }) {
     const { t } = useTheme();
-    const border = { down: t.down, warn: t.warn, secondary: t.line }[tone];
+    const border = { up: t.up, down: t.down, warn: t.warn, secondary: t.line }[tone];
     return (
         <View style={[styles.mark, { borderColor: border }]}>
             <Text variant="micro" tone={tone} weight="medium">
@@ -25,6 +25,7 @@ function Mark({ label, tone }: { label: string; tone: "down" | "warn" | "seconda
 export function IssueRow({
     issue,
     now,
+    assignee,
     selecting,
     selected,
     onPress,
@@ -32,6 +33,8 @@ export function IssueRow({
 }: {
     issue: Issue;
     now: number;
+    /** Name of who works on it */
+    assignee?: string;
     selecting: boolean;
     selected: boolean;
     onPress: () => void;
@@ -43,7 +46,9 @@ export function IssueRow({
     const tone = levelTone(issue.level);
     const levelColor = { down: t.down, warn: t.warn, secondary: t.paused }[tone];
     const level = issue.level.charAt(0).toUpperCase() + issue.level.slice(1);
-    const flags = [marks.isNew ? "new" : "", marks.regressed ? "regressed" : "", marks.unhandled ? "unhandled" : ""].filter(Boolean).join(", ");
+    const high = issue.priority === "high";
+    const ready = issue.stage === "pr";
+    const flags = [marks.isNew ? "new" : "", marks.regressed ? "regressed" : "", marks.unhandled ? "unhandled" : "", high ? "high priority" : "", issue.escalating ? "escalating" : "", ready ? "fix ready" : "", assignee ? `assigned to ${assignee}` : ""].filter(Boolean).join(", ");
     const label = `${level}, ${issue.type}, ${issue.value}, ${issue.projectName}, ${issue.count} events, ${issue.users} users, last seen ${timeAgo(issue.lastSeen, now)}${flags ? `, ${flags}` : ""}`;
     const Check = selected ? CheckCircle : CircleIcon;
 
@@ -82,6 +87,18 @@ export function IssueRow({
                         {issue.culprit}
                     </Text>
                 ) : null}
+                {high || issue.escalating || ready || assignee ? (
+                    <View style={styles.marks}>
+                        {high ? <Mark label="High priority" tone="warn" /> : null}
+                        {issue.escalating ? <Mark label="Escalating" tone="down" /> : null}
+                        {ready ? <Mark label="Fix ready" tone="up" /> : null}
+                        {assignee ? (
+                            <Text variant="caption" tone="secondary" numberOfLines={1}>
+                                {assignee}
+                            </Text>
+                        ) : null}
+                    </View>
+                ) : null}
                 <View style={styles.bottom}>
                     <Text variant="caption" tone="secondary" numberOfLines={1} style={styles.project}>
                         {issue.projectName}
@@ -104,6 +121,7 @@ const styles = StyleSheet.create({
     level: { alignSelf: "stretch", width: 3, borderTopRightRadius: radius.pill, borderBottomRightRadius: radius.pill },
     body: { flex: 1, gap: 2 },
     top: { flexDirection: "row", alignItems: "center", gap: space.sm },
+    marks: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.sm, marginTop: space.xs },
     seen: { marginLeft: "auto" },
     mark: { borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 1 },
     bottom: { flexDirection: "row", alignItems: "center", gap: space.md, marginTop: space.xs },

@@ -380,7 +380,7 @@ export default function ServerProjectScreen() {
                             <Button
                                 variant="danger"
                                 label="Delete"
-                                icon={<Trash size={16} color="#FFFFFF" />}
+                                icon={<Trash size={16} color={t.downText} />}
                                 onPress={confirmDelete}
                                 style={styles.linkBtn}
                             />

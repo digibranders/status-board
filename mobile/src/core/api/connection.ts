@@ -37,9 +37,14 @@ export interface ConnectionSink {
     onStatusPageList: (list: Record<string, StatusPageSummary>) => void;
     onMaintenanceList?: (list: Record<string, unknown>) => void;
     onUptime: (monitorId: number, window: number | string, value: number) => void;
+    /** The certificate of a monitor as JSON text */
+    onCertificate?: (monitorId: number, json: string) => void;
+    onDomain?: (monitorId: number, daysRemaining: number, expiresOn: string) => void;
     onAlarmState: (state: AlarmState) => void;
     /** The server's error data changed for this project: an event arrived, or someone changed an issue or project */
     onErrorsChanged: (projectId: number) => void;
+    /** An incident started, ended or was changed by someone */
+    onOutagesChanged?: () => void;
     /** Server monitoring state or metrics changed for this server */
     onServersChanged?: (serverId: number | string) => void;
 }
@@ -108,8 +113,11 @@ export function createConnection({
         target.on("statusPageList", (list: Record<string, StatusPageSummary>) => sink.onStatusPageList(list));
         target.on("maintenanceList", (list: Record<string, unknown>) => sink.onMaintenanceList?.(list));
         target.on("uptime", (id: number, window: number | string, value: number) => sink.onUptime(id, window, value));
+        target.on("certInfo", (id: number, json: string) => sink.onCertificate?.(id, json));
+        target.on("domainInfo", (id: number, days: number, expiresOn: string) => sink.onDomain?.(id, days, expiresOn));
         target.on("alarmState", (state: AlarmState) => sink.onAlarmState(state));
         target.on("errorsChanged", (projectId: number) => sink.onErrorsChanged(projectId));
+        target.on("outagesChanged", () => sink.onOutagesChanged?.());
         target.on("serversChanged", (serverId: number | string) => sink.onServersChanged?.(serverId));
     };
 

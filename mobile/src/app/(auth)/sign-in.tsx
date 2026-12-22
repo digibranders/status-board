@@ -25,7 +25,7 @@ export default function SignInScreen() {
     async function finish(token: string) {
         const session = { serverUrl, username: username.trim(), token };
         await appStore.getState().signIn(session);
-        // Alerts matter most, so ask for notification permission right after signing in. A refusal is shown on the Alerts tab.
+        // Alerts matter most, so ask for notification permission right after signing in. A refusal is shown on the Alerts screen.
         void registerThisDevice(session).catch(() => undefined);
     }
 

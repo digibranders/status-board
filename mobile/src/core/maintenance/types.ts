@@ -43,8 +43,9 @@ export interface SaveMaintenanceInput {
     id?: number;
     title: string;
     description: string;
-    strategy: "manual" | "single" | "cron";
+    strategy: MaintenanceStrategy;
     active: boolean;
+    /** `YYYY-MM-DD HH:mm` in the zone of `timezoneOption` */
     startDate?: string;
     endDate?: string;
     cron?: string;

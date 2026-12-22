@@ -30,6 +30,7 @@ import type {
     TimeRange,
 } from "@/core/servers/types";
 import { CodeBlock } from "@/features/errors/CodeBlock";
+import { Findings } from "@/features/servers/Findings";
 import { ProjectCard } from "@/features/servers/ProjectCard";
 import { RangePicker } from "@/features/servers/RangePicker";
 import { RulesEditorModal } from "@/features/servers/RulesEditorModal";
@@ -425,6 +426,7 @@ export default function ServerDetailScreen() {
 
                 {tab === "overview" ? (
                     <View style={styles.section}>
+                        <Findings serverId={serverId} />
                         <RangePicker value={range} onChange={setRange} />
 
                         <Text variant="caption" weight="medium" tone="secondary">

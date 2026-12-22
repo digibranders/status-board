@@ -7,7 +7,7 @@ import { Field } from "@/ui/Field";
 import { Text } from "@/ui/Text";
 import { useTheme } from "@/ui/theme";
 import { radius, space } from "@/ui/tokens";
-import { activityLabel, crumbView, NOTE_MAX, noteProblem, tagShare, type Pair } from "./logic";
+import { activityLabel, activityText, crumbView, NOTE_MAX, noteProblem, tagShare, type Pair } from "./logic";
 
 /** Names above values. Values are selectable so they can be copied. */
 export function Pairs({ pairs, mono = false }: { pairs: Pair[]; mono?: boolean }) {
@@ -133,8 +133,8 @@ export function ActivityLog({ activity, now, onAdd }: { activity: Activity[]; no
                 </>
             ) : null}
             {activity.map((entry) => {
-                const showNote = Boolean(entry.note) && (entry.kind === "note" || entry.kind === "autofix_pr" || entry.kind === "autofix_none" || entry.kind === "autofix_failed");
-                const isUrl = entry.kind === "autofix_pr" && /^https?:\/\//i.test(entry.note.trim());
+                const text = activityText(entry).trim();
+                const isUrl = entry.kind === "autofix_pr" && /^https?:\/\/\S+$/i.test(text);
                 return (
                     <View key={entry.id} style={styles.entry}>
                         <View style={styles.crumbTop}>
@@ -145,15 +145,15 @@ export function ActivityLog({ activity, now, onAdd }: { activity: Activity[]; no
                                 {timeAgo(entry.time, now)}
                             </Text>
                         </View>
-                        {showNote ? (
+                        {text ? (
                             isUrl ? (
-                                <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(entry.note.trim()).catch(() => undefined)}>
+                                <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(text).catch(() => undefined)}>
                                     <Text tone="accent" selectable>
-                                        {entry.note.trim()}
+                                        {text}
                                     </Text>
                                 </Pressable>
                             ) : (
-                                <Text selectable>{entry.note}</Text>
+                                <Text selectable>{text}</Text>
                             )
                         ) : null}
                     </View>

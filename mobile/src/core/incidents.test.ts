@@ -1,4 +1,4 @@
-import { getTimeline, timelineRows } from "./incidents";
+import { evidenceRows, getIncidentDetail, incidentHeadline, screenshotUrl, timelineRows } from "./incidents";
 
 const at = "2026-12-22 09:00:00";
 
@@ -27,8 +27,30 @@ describe("timelineRows()", () => {
     });
 });
 
-it("getTimeline() asks for the incident by its key", async () => {
-    const request = jest.fn().mockResolvedValue({ ok: true, timeline: [{ id: 1, kind: "failed", body: "timeout", user: null, at }] });
-    expect(await getTimeline(request, "7@2026-12-22 09:00:00")).toHaveLength(1);
+it("getIncidentDetail() asks by key and fills in what an answer leaves out", async () => {
+    const request = jest.fn().mockResolvedValue({ ok: true, incident: { id: 3 }, timeline: [{ id: 1, kind: "failed", body: "timeout", user: null, at }] });
+    expect(await getIncidentDetail(request, "7@2026-12-22 09:00:00")).toMatchObject({ evidence: null, runbook: "", nearby: [], similar: 0, timeline: [{ label: "Check failed" }] });
     expect(request).toHaveBeenCalledWith("getOutage", "7@2026-12-22 09:00:00");
+});
+
+it("evidenceRows() keeps only what was recorded", () => {
+    expect(evidenceRows(null)).toEqual([]);
+    expect(evidenceRows({ httpStatus: 502, code: null, elapsedMs: 0, headers: { server: "nginx" } })).toEqual([
+        { name: "HTTP status", value: "502" },
+        { name: "Check took", value: "0 ms" },
+        { name: "server", value: "nginx" },
+    ]);
+});
+
+it("screenshotUrl() accepts only a plain file name", () => {
+    const url = (screenshot: string | boolean) => screenshotUrl("https://status.example.com", { screenshot });
+    expect(url("outage-4.png")).toBe("https://status.example.com/screenshots/outage-4.png");
+    expect(url(true)).toBeNull();
+    expect(url("../api/x.png")).toBeNull();
+});
+
+it("incidentHeadline() tells slow from down and open from over", () => {
+    expect(incidentHeadline({ kind: "down", resolvedAt: null }, "4 min")).toBe("Down for 4 min");
+    expect(incidentHeadline({ resolvedAt: at }, "4 min")).toBe("Was down for 4 min");
+    expect(incidentHeadline({ kind: "slow", resolvedAt: null }, "4 min")).toBe("Slow for 4 min");
 });
