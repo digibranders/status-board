@@ -261,6 +261,9 @@ async function listRuns(userId, options, nowSec = Math.floor(Date.now() / 1000))
             query.where("ci_run.status", "in_progress");
         } else if (result === "queued") {
             query.where("ci_run.status", "queued");
+        } else if (result === "failure") {
+            // A timed out job counts as failed, as in the summary.
+            query.where("ci_run.status", "completed").whereIn("ci_run.conclusion", ["failure", "timed_out"]);
         } else if (result !== null) {
             query.where({ "ci_run.status": "completed", "ci_run.conclusion": result });
         }

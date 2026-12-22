@@ -159,6 +159,16 @@ describe("run queries", () => {
         }
     });
 
+    test("the failure filter also matches timed out runs, like the failed count", async () => {
+        await addRun({ startedAt: 1000, seconds: 10, conclusion: "failure" });
+        await addRun({ startedAt: 2000, seconds: 10, conclusion: "timed_out" });
+        await addRun({ startedAt: 3000, seconds: 10, conclusion: "success" });
+
+        const failed = await listRuns("alice", { result: "failure" }, nowSec);
+        assert.strictEqual(failed.total, 2);
+        assert.deepStrictEqual(failed.runs.map((r) => r.conclusion).sort(), ["failure", "timed_out"]);
+    });
+
     test("paging gives 50 then 10 of 60 runs", async () => {
         await R.knex("ci_run").insert(
             Array.from({ length: 60 }, (_, i) => ({
