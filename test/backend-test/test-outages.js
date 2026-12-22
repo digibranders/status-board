@@ -1,16 +1,19 @@
 const { describe, test, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert");
+const fs = require("node:fs");
+const path = require("node:path");
 const { R } = require("redbean-node");
 
 // Loaded first on purpose: better-auth reads Database.dataDir from the module object it imports
 require("../../server/better-auth");
 const TestDB = require("../mock-testdb");
+const Database = require("../../server/database");
 const { createOutageEngine } = require("../../server/outages/engine");
-const { addOutageNote, getOutage, listOutages } = require("../../server/outages/queries");
+const { addOutageNote, clearOldOutages, getOutage, listOutages } = require("../../server/outages/queries");
 const { normalizePolicy, nextStep, quietMinutesLeft } = require("../../server/outages/policy");
 const { SlowTracker } = require("../../server/outages/slow");
-const { askOtherLocations, publicTarget } = require("../../server/outages/confirm");
-const { collectEvidence } = require("../../server/outages/evidence");
+const { askOtherLocations, publicTarget, traceRoute } = require("../../server/outages/confirm");
+const { collectEvidence, keepScreenshot } = require("../../server/outages/evidence");
 const { setAlertFields } = require("../../server/outages/fields");
 const { acknowledge } = require("../../server/mobile/ack");
 
@@ -98,6 +101,7 @@ describe("outage engine", () => {
                 sent.push({ monitorId, channels: channels.map((channel) => channel.id) }),
             sendText: async (channels, text, meta) => sent.push({ text, meta }),
             confirm: async () => confirmResult,
+            trace: async (monitor, places) => `${places[0].place}\nhops`,
             settings: async () => ({ groupWaitSeconds: 30, confirm: confirmOn }),
             clock: async () => "12:00",
         });
@@ -186,6 +190,25 @@ describe("outage engine", () => {
         assert.deepStrictEqual(messages(), []);
         await later(2 * MINUTE);
         assert.deepStrictEqual(messages(), [`down:${monitor.id}`]);
+    });
+
+    test("a confirmed failure keeps the route and the screenshot, which goes with the incident", async () => {
+        confirmOn = true;
+        confirmResult = { state: "confirmed", places: [{ place: "Oslo, NO", ok: false }] };
+        const monitor = await insertMonitor("Far", mail, { severity: "critical" });
+        const file = (name) => path.join(Database.screenshotDir, name);
+        fs.writeFileSync(file(`${monitor.id}.png`), "picture");
+        const outage = await engine.open(monitor, { time: at(), cause: "x", evidence: { code: "E", screenshot: true } });
+        await keepScreenshot(monitor.id, outage);
+        await engine.tick();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        const { evidence, timeline } = await getOutage(monitor.user_id, outage.id);
+        assert.strictEqual(timeline.find(({ kind }) => kind === "route").body, "Oslo, NO\nhops");
+        assert.deepStrictEqual(evidence, { code: "E", screenshot: `outage-${outage.id}.png` });
+        assert.strictEqual(fs.readFileSync(file(evidence.screenshot), "utf8"), "picture");
+        await R.knex("outage").where({ id: outage.id }).update({ resolved_at: "2001-01-01 00:00:00" });
+        await clearOldOutages(30);
+        assert.strictEqual(fs.existsSync(file(evidence.screenshot)), false);
     });
 
     test("an alert still goes out when nobody can be asked", async () => {
@@ -321,6 +344,22 @@ describe("outage helpers", () => {
         assert.strictEqual((await askOtherLocations(monitor, client([520, 520, 200]))).state, "confirmed");
         const broken = { createMeasurement: async () => Promise.reject(new Error("offline")) };
         assert.strictEqual((await askOtherLocations(monitor, broken)).state, "unknown");
+    });
+
+    test("the route starts where the site could not be reached, and never throws", async () => {
+        let asked;
+        const client = (result) => ({
+            createMeasurement: async (options) => ((asked = options), { ok: true, data: { id: "1" } }),
+            awaitMeasurement: async () => ({ ok: true, data: { results: [{ probe: { city: "Pune", country: "IN" }, result }] } }),
+        });
+        const monitor = { type: "http", url: "https://example.com:8443/x" };
+        const places = [{ region: "EU", ok: true }, { region: "AS", ok: false }];
+        const done = { status: "finished", rawOutput: "1. gateway" };
+        assert.strictEqual(await traceRoute(monitor, places, client(done)), "Pune, IN\n1. gateway");
+        assert.deepStrictEqual([asked.type, asked.target, asked.locations, asked.measurementOptions.port], ["mtr", "example.com", [{ continent: "AS" }], 8443]);
+        assert.strictEqual(await traceRoute(monitor, places, client({ status: "failed" })), "");
+        assert.strictEqual(await traceRoute(monitor, places, {}), "");
+        assert.strictEqual(await traceRoute({ type: "http", url: "http://10.0.0.1" }, places, client(done)), "");
     });
 
     test("evidence keeps no cookies and hides secrets", () => {

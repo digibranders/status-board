@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { CaretRight, CheckCircle, HardDrives, MagnifyingGlass, Plus } from "phosphor-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useApp } from "@/core/app/useApp";
+import { useApp, usePermissions } from "@/core/app/useApp";
 import { messageOf } from "@/core/errors";
 import { getFleet } from "@/core/servers/api";
 import { filterAndSortServers, fleetAttention, formatPercent } from "@/core/servers/format";
@@ -92,6 +92,7 @@ export default function ServersScreen() {
         [fleet?.servers, search, statusFilter]
     );
 
+    const { isAdmin } = usePermissions();
     const topSwitcher = (
         <View style={styles.topSwitchWrap}>
             <View style={styles.titleRow}>
@@ -99,14 +100,16 @@ export default function ServersScreen() {
                 <Text variant="largeTitle" weight="medium" style={styles.title}>
                     {mode === "fleet" ? "Servers" : "Projects"}
                 </Text>
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Add server"
-                    onPress={() => router.push("/server/new")}
-                    style={[styles.addBtn, { backgroundColor: t.surfaceHigh, borderColor: t.line }]}
-                >
-                    <Plus size={20} color={t.text} weight="bold" />
-                </Pressable>
+                {isAdmin ? (
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Add server"
+                        onPress={() => router.push("/server/new")}
+                        style={[styles.addBtn, { backgroundColor: t.surfaceHigh, borderColor: t.line }]}
+                    >
+                        <Plus size={20} color={t.text} weight="bold" />
+                    </Pressable>
+                ) : null}
             </View>
             <ConnectionBanner />
             <SegmentedControl
@@ -322,7 +325,7 @@ export default function ServersScreen() {
                             title="No servers yet"
                             description="Install the lightweight agent on a VPS to track its CPU, memory, disk and projects."
                         >
-                            <Button label="Add server" onPress={() => router.push("/server/new")} />
+                            {isAdmin ? <Button label="Add server" onPress={() => router.push("/server/new")} /> : null}
                         </EmptyState>
                     ) : !error ? (
                         <EmptyState icon={MagnifyingGlass} title="Nothing matches" description="No server matches that search or status filter.">

@@ -1,9 +1,10 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
-import { StyleSheet, View } from "react-native";
-import { useApp, useRest } from "@/core/app/useApp";
+import { useCallback, useEffect, useState } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { useApp, usePermissions, useRest } from "@/core/app/useApp";
 import type { Delivery, IncidentItem } from "@/core/api/mobileRest";
 import { messageOf } from "@/core/errors";
+import { getTimeline, type TimelineRow } from "@/core/incidents";
 import { SNOOZE_MINUTES } from "@/core/push/actions";
 import { latestState } from "@/core/store/monitorState";
 import { Button } from "@/ui/Button";
@@ -34,12 +35,16 @@ export default function IncidentScreen() {
     const router = useRouter();
     const rest = useRest();
     const { t } = useTheme();
+    const { canRespond } = usePermissions();
+    const request = useApp((s) => s.request);
+    const live = useApp((s) => s.connectionState === "live");
     const now = useNow(1000);
     const monitorState = useApp((s) => s.monitorState);
     const alarmIncident = useApp((s) => s.alarm.incidents.find((i) => i.incidentKey === key));
 
     const [incident, setIncident] = useState<IncidentItem | null>(null);
     const [deliveries, setDeliveries] = useState<Delivery[]>([]);
+    const [timeline, setTimeline] = useState<TimelineRow[]>([]);
     const [loaded, setLoaded] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [pressed, setPressed] = useState<"acknowledge" | "snooze" | null>(null);
@@ -68,6 +73,20 @@ export default function IncidentScreen() {
             void load();
         }, [load])
     );
+
+    // The rest of the screen works over REST, so an old server or a lost socket only leaves the timeline out
+    useEffect(() => {
+        if (!live) {
+            return undefined;
+        }
+        let active = true;
+        getTimeline(request, key)
+            .then((rows) => active && setTimeline(rows))
+            .catch(() => undefined);
+        return () => {
+            active = false;
+        };
+    }, [request, key, live, incident]);
 
     async function press(which: "acknowledge" | "snooze") {
         if (!rest) {
@@ -133,7 +152,7 @@ export default function IncidentScreen() {
                         </Text>
                     </Card>
 
-                    {open && !ackedAt ? (
+                    {open && !ackedAt && canRespond ? (
                         <View style={styles.buttons}>
                             <Button
                                 label="Acknowledge"
@@ -161,6 +180,37 @@ export default function IncidentScreen() {
                         <Text variant="caption" tone="down" style={styles.cause}>
                             {actionError}
                         </Text>
+                    ) : null}
+
+                    {timeline.length > 0 ? (
+                        <>
+                            <Text variant="caption" tone="secondary" style={styles.section}>
+                                Timeline
+                            </Text>
+                            {timeline.map((row) => (
+                                <View key={row.id} style={[styles.delivery, { borderBottomColor: t.line }]}>
+                                    <View style={styles.deliveryTop}>
+                                        <Text weight="medium" style={styles.deliveryName}>
+                                            {row.label}
+                                        </Text>
+                                        <Text variant="caption" mono tone="tertiary">
+                                            {timeAgo(row.at, now)}
+                                        </Text>
+                                    </View>
+                                    {row.detail && row.mono ? (
+                                        <ScrollView horizontal>
+                                            <Text variant="caption" mono tone="secondary" selectable>
+                                                {row.detail}
+                                            </Text>
+                                        </ScrollView>
+                                    ) : row.detail ? (
+                                        <Text variant="caption" tone="secondary" selectable>
+                                            {row.detail}
+                                        </Text>
+                                    ) : null}
+                                </View>
+                            ))}
+                        </>
                     ) : null}
 
                     <Text variant="caption" tone="secondary" style={styles.section}>

@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
-import { useApp } from "@/core/app/useApp";
+import { useApp, usePermissions } from "@/core/app/useApp";
 import { messageOf } from "@/core/errors";
 import { monitorDetails } from "@/core/monitors/details";
 import { isEditableType } from "@/core/monitors/edit";
@@ -28,6 +28,7 @@ export default function MonitorDetailScreen() {
     const now = useNow();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const { canEdit } = usePermissions();
 
     const monitor = monitorState.monitors[monitorId];
     const beats = useMemo(() => monitorState.beats[monitorId] ?? [], [monitorState, monitorId]);
@@ -143,18 +144,20 @@ export default function MonitorDetailScreen() {
                 </Text>
             ) : null}
 
-            <View style={styles.actions}>
-                <Button
-                    variant="secondary"
-                    label={monitor.active ? "Pause" : "Resume"}
-                    loading={busy}
-                    onPress={() => void run(monitor.active ? "pauseMonitor" : "resumeMonitor", monitorId)}
-                />
-                {isEditableType(monitor.type) ? (
-                    <Button variant="secondary" label="Edit" onPress={() => router.push({ pathname: "/monitor/edit", params: { id: String(monitorId) } })} />
-                ) : null}
-                <Button variant="danger" label="Delete monitor" onPress={confirmDelete} />
-            </View>
+            {canEdit ? (
+                <View style={styles.actions}>
+                    <Button
+                        variant="secondary"
+                        label={monitor.active ? "Pause" : "Resume"}
+                        loading={busy}
+                        onPress={() => void run(monitor.active ? "pauseMonitor" : "resumeMonitor", monitorId)}
+                    />
+                    {isEditableType(monitor.type) ? (
+                        <Button variant="secondary" label="Edit" onPress={() => router.push({ pathname: "/monitor/edit", params: { id: String(monitorId) } })} />
+                    ) : null}
+                    <Button variant="danger" label="Delete monitor" onPress={confirmDelete} />
+                </View>
+            ) : null}
         </Screen>
     );
 }

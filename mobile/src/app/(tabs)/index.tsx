@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { Plus, Pulse } from "phosphor-react-native";
 import { useMemo, useState } from "react";
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useApp } from "@/core/app/useApp";
+import { useApp, usePermissions } from "@/core/app/useApp";
 import { latestState, summarize } from "@/core/store/monitorState";
 import { ConnectionBanner } from "@/features/ConnectionBanner";
 import { MonitorRow } from "@/features/MonitorRow";
@@ -26,6 +26,7 @@ export default function MonitorsScreen() {
     const monitorState = useApp((s) => s.monitorState);
     const uptime = useApp((s) => s.uptime24);
     const connectionState = useApp((s) => s.connectionState);
+    const { canEdit } = usePermissions();
     const [filter, setFilter] = useState<Filter>("all");
     const now = useNow();
 
@@ -105,7 +106,7 @@ export default function MonitorsScreen() {
                         </View>
                     ) : summary.total === 0 ? (
                         <EmptyState icon={Pulse} title="Watch your first site" description="Add a monitor and Statusboard checks it around the clock.">
-                            <Button label="Add monitor" onPress={() => router.push("/monitor/new")} />
+                            {canEdit ? <Button label="Add monitor" onPress={() => router.push("/monitor/new")} /> : null}
                         </EmptyState>
                     ) : (
                         <EmptyState icon={Pulse} title="Nothing matches" description="No monitors in this state right now.">
@@ -115,14 +116,16 @@ export default function MonitorsScreen() {
                 }
                 contentContainerStyle={styles.list}
             />
-            <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Add monitor"
-                onPress={() => router.push("/monitor/new")}
-                style={[styles.fab, { backgroundColor: t.primaryFill }]}
-            >
-                <Plus size={24} color={t.primaryLabel} weight="bold" />
-            </Pressable>
+            {canEdit ? (
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Add monitor"
+                    onPress={() => router.push("/monitor/new")}
+                    style={[styles.fab, { backgroundColor: t.primaryFill }]}
+                >
+                    <Plus size={24} color={t.primaryLabel} weight="bold" />
+                </Pressable>
+            ) : null}
         </Screen>
     );
 }

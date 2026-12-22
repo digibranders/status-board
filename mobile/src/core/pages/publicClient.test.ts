@@ -28,6 +28,12 @@ describe("createPublicPageClient()", () => {
         expect(fetchImpl).toHaveBeenCalledWith(`${SERVER}/api/status-page/heartbeat/storefront-status`, { headers: { "x-apicache-bypass": "1" } });
     });
 
+    it("sends the session token, which opens a page behind a password", async () => {
+        const fetchImpl = jest.fn().mockResolvedValue(reply(200, {}));
+        await createPublicPageClient(SERVER, fetchImpl, "tok").getPage("kestrel");
+        expect(fetchImpl.mock.calls[0]?.[1]).toEqual({ headers: { "x-apicache-bypass": "1", Authorization: "Bearer tok" } });
+    });
+
     it("encodes the slug", async () => {
         const fetchImpl = jest.fn().mockResolvedValue(reply(200, {}));
         await createPublicPageClient(SERVER, fetchImpl).getPage("a b");

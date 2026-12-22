@@ -1,3 +1,8 @@
+const fs = require("node:fs/promises");
+const path = require("node:path");
+const { R } = require("redbean-node");
+const { log } = require("../../src/util");
+const Database = require("../database");
 const { scrubText } = require("../errors/normalize");
 
 const BODY_LENGTH = 2048;
@@ -30,6 +35,9 @@ function collectEvidence(monitor, error, elapsedMs) {
     if (monitor.traceId) {
         evidence.traceId = monitor.traceId;
     }
+    if (error?.screenshot) {
+        evidence.screenshot = true;
+    }
     const response = error?.response;
     if (!response) {
         return evidence;
@@ -51,4 +59,36 @@ function collectEvidence(monitor, error, elapsedMs) {
     return evidence;
 }
 
-module.exports = { collectEvidence };
+/**
+ * Keep what the browser saw, as the next check writes over the file of the monitor.
+ * @param {number} monitorId Monitor
+ * @param {object} outage Outage row
+ * @returns {Promise<void>} Never rejects
+ */
+async function keepScreenshot(monitorId, outage) {
+    const evidence = JSON.parse(outage.evidence ?? "{}");
+    if (evidence.screenshot !== true) {
+        return;
+    }
+    const name = `outage-${outage.id}.png`;
+    try {
+        await fs.copyFile(path.join(Database.screenshotDir, `${monitorId}.png`), path.join(Database.screenshotDir, name));
+        await R.knex("outage")
+            .where({ id: outage.id })
+            .update({ evidence: JSON.stringify({ ...evidence, screenshot: name }) });
+    } catch (e) {
+        log.error("outage", `Cannot keep the screenshot: ${e.message}`);
+    }
+}
+
+/**
+ * @param {number[]} outageIds Outages that are deleted
+ * @returns {Promise<void>}
+ */
+async function removeScreenshots(outageIds) {
+    for (const id of outageIds) {
+        await fs.rm(path.join(Database.screenshotDir, `outage-${id}.png`), { force: true });
+    }
+}
+
+module.exports = { collectEvidence, keepScreenshot, removeScreenshots };

@@ -426,6 +426,7 @@ module.exports = {
     describeAlert,
     formatDuration,
     incidentKeyOf,
+    parseStoredTime,
     presentationFor,
     resolveKind,
 };

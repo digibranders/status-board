@@ -23,7 +23,7 @@ export function WorkloadList({
     workloads: ServerWorkload[];
     loading?: boolean;
     error?: string;
-    onRetire: (key: string) => void;
+    onRetire?: (key: string) => void;
     onRetry?: () => void;
 }) {
     const { t } = useTheme();
@@ -77,7 +77,7 @@ export function WorkloadList({
             `${row.name}\n\nRetiring stops it from turning the project red when it stops.`,
             [
                 { text: "Cancel", style: "cancel" },
-                { text: "Retire", style: "destructive", onPress: () => onRetire(row.key) },
+                { text: "Retire", style: "destructive", onPress: () => onRetire?.(row.key) },
             ]
         );
     }
@@ -154,7 +154,7 @@ export function WorkloadList({
                                 </View>
                             </View>
                             <View style={styles.footer}>
-                                {row.required ? (
+                                {row.required ? onRetire && (
                                     <Button variant="ghost" label="Stop requiring this" onPress={() => confirmRetire(row)} />
                                 ) : (
                                     <Text variant="caption" tone="tertiary">

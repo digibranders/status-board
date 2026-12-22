@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { ArrowCounterClockwise, Bug, CheckCircle, CircleIcon, EyeSlash, Info, MagnifyingGlass, type Icon } from "phosphor-react-native";
 import { useEffect, useState } from "react";
 import { Alert, Share, StyleSheet, View } from "react-native";
-import { useApp } from "@/core/app/useApp";
+import { useApp, usePermissions } from "@/core/app/useApp";
 import { ApiError } from "@/core/api/socketClient";
 import { messageOf } from "@/core/errors";
 import { addNote, getIssue, updateIssues } from "@/core/errors/api";
@@ -34,6 +34,7 @@ export default function IssueScreen() {
     const { t } = useTheme();
     const router = useRouter();
     const now = useNow();
+    const { canEdit } = usePermissions();
     const request = useApp((s) => s.request);
     const errorsVersion = useApp((s) => s.errorsVersion);
     const { id } = useLocalSearchParams<{ id: string }>();
@@ -177,12 +178,12 @@ export default function IssueScreen() {
             ) : null}
 
             <View style={styles.actions}>
-                {issue.status !== "resolved" ? <Button label="Resolve" loading={busy} onPress={() => void act("resolved")} style={styles.action} /> : null}
-                {issue.status !== "unresolved" ? <Button label="Reopen" variant="secondary" disabled={busy} onPress={() => void act("unresolved")} style={styles.action} /> : null}
-                {issue.status !== "ignored" ? <Button label="Ignore" variant="secondary" disabled={busy} onPress={() => void act("ignored")} style={styles.action} /> : null}
+                {canEdit && issue.status !== "resolved" ? <Button label="Resolve" loading={busy} onPress={() => void act("resolved")} style={styles.action} /> : null}
+                {canEdit && issue.status !== "unresolved" ? <Button label="Reopen" variant="secondary" disabled={busy} onPress={() => void act("unresolved")} style={styles.action} /> : null}
+                {canEdit && issue.status !== "ignored" ? <Button label="Ignore" variant="secondary" disabled={busy} onPress={() => void act("ignored")} style={styles.action} /> : null}
                 <Button label="Share fix prompt" variant="secondary" disabled={!event} onPress={() => void share(fixPrompt(issue, event))} style={styles.action} />
                 <Button label="Share as Markdown" variant="secondary" disabled={!event} onPress={() => void share(issueMarkdown(issue, event))} style={styles.action} />
-                <Button label="Delete" variant="danger" disabled={busy} onPress={confirmDelete} style={styles.action} />
+                {canEdit ? <Button label="Delete" variant="danger" disabled={busy} onPress={confirmDelete} style={styles.action} /> : null}
             </View>
 
             <Card style={styles.counts}>
@@ -303,10 +304,14 @@ export default function IssueScreen() {
                 <ActivityLog
                     activity={detail.activity}
                     now={now}
-                    onAdd={async (text) => {
-                        await addNote(request, issueId, text);
-                        setReloads((n) => n + 1);
-                    }}
+                    onAdd={
+                        canEdit
+                            ? async (text) => {
+                                  await addNote(request, issueId, text);
+                                  setReloads((n) => n + 1);
+                              }
+                            : undefined
+                    }
                 />
             </Section>
         </Screen>

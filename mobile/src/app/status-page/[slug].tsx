@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Alert, Share, StyleSheet, View } from "react-native";
-import { useApp } from "@/core/app/useApp";
+import { useApp, usePermissions } from "@/core/app/useApp";
 import { messageOf } from "@/core/errors";
 import { deleteStatusPage, resolvePageUpdate, unpinPageUpdates } from "@/core/pages/api";
 import { pinnedUpdate } from "@/core/pages/overview";
@@ -22,6 +22,7 @@ export default function StatusPageScreen() {
     const removeStatusPage = useApp((s) => s.removeStatusPage);
     const { page, beats, loading, refreshing, error, updatedAt, reload } = usePublicPage(slug);
 
+    const { canEdit, isAdmin } = usePermissions();
     const [actionError, setActionError] = useState<string | null>(null);
     const [updateBusy, setUpdateBusy] = useState(false);
 
@@ -127,9 +128,9 @@ export default function StatusPageScreen() {
                         {actionError}
                     </Text>
                 ) : null}
-                <Button label="Post an update" onPress={() => router.push({ pathname: "/status-form/update", params: { slug } })} />
-                <Button variant="secondary" label="Edit page" onPress={() => router.push({ pathname: "/status-form/edit", params: { slug } })} />
-                <Button variant="danger" label="Delete page" onPress={confirmDelete} />
+                {canEdit ? <Button label="Post an update" onPress={() => router.push({ pathname: "/status-form/update", params: { slug } })} /> : null}
+                {isAdmin ? <Button variant="secondary" label="Edit page" onPress={() => router.push({ pathname: "/status-form/edit", params: { slug } })} /> : null}
+                {isAdmin ? <Button variant="danger" label="Delete page" onPress={confirmDelete} /> : null}
             </View>
         </Screen>
     );

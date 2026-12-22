@@ -7,13 +7,13 @@
                 type="email"
                 autocomplete="email"
                 :label="$t('subscribeLabel')"
-                :error="error"
                 maxlength="254"
                 required
             />
             <AppButton variant="secondary" type="submit" :loading="busy" :disabled="!email">
                 {{ $t("Subscribe") }}
             </AppButton>
+            <p v-if="error" class="ui-subscribe__error" role="alert">{{ error }}</p>
         </template>
     </form>
 </template>
@@ -61,6 +61,11 @@ export default {
 .ui-subscribe p {
     grid-column: 1 / -1;
     margin: 0;
+}
+
+.ui-subscribe .ui-subscribe__error {
+    color: var(--color-down);
+    font-size: 0.75rem;
 }
 
 @media (max-width: 550px) {

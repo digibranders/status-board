@@ -22,6 +22,8 @@
             </AppCard>
         </section>
 
+        <OnCall />
+
         <section>
             <div class="ui-escalation__head">
                 <h3 class="ui-escalation__title">{{ $t("Escalation policies") }}</h3>
@@ -127,9 +129,10 @@
 
 <script>
 import Confirm from "../Confirm.vue";
+import OnCall from "./OnCall.vue";
 
 export default {
-    components: { Confirm },
+    components: { Confirm, OnCall },
     inject: ["settingsPage"],
     data() {
         return {

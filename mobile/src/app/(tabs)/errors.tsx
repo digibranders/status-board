@@ -2,7 +2,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Bug, FolderSimple, MagnifyingGlass } from "phosphor-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, BackHandler, FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useApp } from "@/core/app/useApp";
+import { useApp, usePermissions } from "@/core/app/useApp";
 import { messageOf } from "@/core/errors";
 import { listIssues, listProjects, updateIssues } from "@/core/errors/api";
 import type { ErrorProject, Issue, IssueAction } from "@/core/errors/types";
@@ -62,6 +62,7 @@ export default function ErrorsScreen() {
         return () => clearTimeout(timer);
     }, [searchText]);
 
+    const { canEdit, isAdmin } = usePermissions();
     const query = useMemo(() => listFilter({ ...filter, search }), [filter, search]);
 
     const load = useCallback(async () => {
@@ -202,7 +203,7 @@ export default function ErrorsScreen() {
             )
         ) : projects !== null && projects.length === 0 ? (
             <EmptyState icon={Bug} title="No error projects yet" description="Create a project, add its address to your app, and errors show up here.">
-                <Button label="Add project" onPress={() => router.push("/error-project/new")} />
+                {isAdmin ? <Button label="Add project" onPress={() => router.push("/error-project/new")} /> : null}
             </EmptyState>
         ) : (
             <EmptyState
@@ -246,7 +247,7 @@ export default function ErrorsScreen() {
                         selecting={selecting}
                         selected={selected.includes(item.id)}
                         onPress={() => (selecting ? toggle(item.id) : router.push({ pathname: "/error/[id]", params: { id: String(item.id) } }))}
-                        onLongPress={() => toggle(item.id)}
+                        onLongPress={canEdit ? () => toggle(item.id) : undefined}
                     />
                 )}
                 contentContainerStyle={styles.list}

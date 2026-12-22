@@ -23,13 +23,23 @@ const MAX_LISTED = 15;
  * @param {(monitorId: number, outage: object, channels: object[]) => Promise<void>} deps.sendDown Announce one outage
  * @param {(channels: object[], message: string, meta: object) => Promise<void>} deps.sendText Send a plain message
  * @param {(monitor: object) => Promise<{state: string, places: object[]}>} deps.confirm Ask other locations
+ * @param {(monitor: object, places: object[]) => Promise<string>} deps.trace Follow the way to a monitor
  * @param {() => Promise<{groupWaitSeconds: number, confirm: boolean}>} deps.settings Alert settings
  * @param {() => Promise<string>} deps.clock Local time as HH:mm
  * @param {(userId: string) => void} deps.changed Called when something about a user's outages changed
  * @param {() => number} deps.now Clock in milliseconds
  * @returns {object} Engine
  */
-function createOutageEngine({ sendDown, sendText, confirm, settings, clock, changed = () => {}, now = Date.now }) {
+function createOutageEngine({
+    sendDown,
+    sendText,
+    confirm,
+    trace = async () => "",
+    settings,
+    clock,
+    changed = () => {},
+    now = Date.now,
+}) {
     let running = null;
     let again = false;
 
@@ -216,6 +226,24 @@ function createOutageEngine({ sendDown, sendText, confirm, settings, clock, chan
     }
 
     /**
+     * @param {object} outage Outage
+     * @param {object} monitor Its monitor
+     * @param {object[]} places What other locations saw
+     * @returns {Promise<void>} Never rejects
+     */
+    async function addRoute(outage, monitor, places) {
+        try {
+            const route = await trace(monitor, places);
+            if (route) {
+                await addEvent(outage.id, "route", route);
+                changed(monitor.user_id);
+            }
+        } catch (e) {
+            log.error("outage", `Cannot store the route: ${e.message}`);
+        }
+    }
+
+    /**
      * @param {{outage: object, monitor: object}} entry Due outage with its monitor
      * @param {boolean} wanted Whether confirmation is switched on
      * @returns {Promise<boolean>} True when the alert may go out now
@@ -233,6 +261,10 @@ function createOutageEngine({ sendDown, sendText, confirm, settings, clock, chan
         await R.knex("outage").where({ id: outage.id }).update(update);
         if (state !== "unknown") {
             await addEvent(outage.id, state, JSON.stringify(places));
+        }
+        if (state === "confirmed") {
+            // Not awaited: this takes many seconds and only adds to the incident page
+            addRoute(outage, monitor, places);
         }
         return state !== "local";
     }

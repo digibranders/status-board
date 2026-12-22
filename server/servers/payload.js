@@ -7,6 +7,7 @@ const MAX_LABELS = 20;
 const MAX_LABEL_LEN = 200;
 const MAX_SOFTWARE = 100;
 const MAX_PORTS = 200;
+const MAX_LOGINS = 50;
 const MAX_LOGS = 5;
 const MAX_LOG_LINES = 50;
 const MAX_LOG_LINE = 500;
@@ -195,6 +196,29 @@ function parseLogs(raw) {
 }
 
 /**
+ * Normalize the summary of SSH sign-ins.
+ * @param {unknown} raw Raw summary
+ * @returns {?{failed: number, accepted: object[]}} Summary, null when the agent could not read the log
+ */
+function parseLogins(raw) {
+    if (!Array.isArray(raw?.accepted)) {
+        return null;
+    }
+    return {
+        failed: nonNegInt(raw.failed),
+        accepted: raw.accepted
+            .slice(0, MAX_LOGINS)
+            .map((login) => ({
+                user: cleanString(login?.user, 40),
+                ip: cleanString(login?.ip, 45),
+                method: cleanString(login?.method, 40),
+                failures: nonNegInt(login?.failures),
+            }))
+            .filter(({ user, ip }) => user && ip),
+    };
+}
+
+/**
  * Normalize optional host facts metadata.
  * @param {unknown} raw Raw facts object
  * @returns {?object} Normalized facts or null
@@ -219,6 +243,7 @@ function parseFacts(raw) {
         open_ports: Array.isArray(raw.open_ports)
             ? raw.open_ports.filter((port) => Number.isInteger(port) && port > 0 && port < 65536).slice(0, MAX_PORTS)
             : null,
+        logins: parseLogins(raw.logins),
     };
 }
 

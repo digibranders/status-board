@@ -25,6 +25,22 @@ type Facts struct {
 	Updates         *int  `json:"updates,omitempty"`
 	SecurityUpdates *int  `json:"security_updates,omitempty"`
 	OpenPorts       []int `json:"open_ports"`
+	// Nil when the agent may not read the journal
+	Logins *Logins `json:"logins,omitempty"`
+}
+
+// Logins sums up the SSH sign-ins of the last 24 hours.
+type Logins struct {
+	Failed   int     `json:"failed"`
+	Accepted []Login `json:"accepted"`
+}
+
+// Login is one user, address and method that got in, with the failed tries from that address before it.
+type Login struct {
+	User     string `json:"user"`
+	IP       string `json:"ip"`
+	Method   string `json:"method"`
+	Failures int    `json:"failures"`
 }
 
 // Sample holds one interval reading of host and workload metrics.

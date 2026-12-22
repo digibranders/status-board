@@ -57,7 +57,7 @@
                     <main>
                         <section class="ui-incident__panel">
                             <h2>{{ $t("incidentWhatWeSaw") }}</h2>
-                            <p v-if="seen.length === 0 && !detail.evidence?.body" class="ui-incident__quiet">
+                            <p v-if="seen.length === 0 && !detail.evidence?.body && !screenshot" class="ui-incident__quiet">
                                 {{ $t("incidentNoEvidence") }}
                             </p>
                             <dl v-if="seen.length > 0" class="ui-incident__pairs">
@@ -69,6 +69,12 @@
                             <template v-if="detail.evidence?.body">
                                 <h3>{{ $t("incidentResponseBody") }}</h3>
                                 <pre>{{ detail.evidence.body }}</pre>
+                            </template>
+                            <template v-if="screenshot">
+                                <h3>{{ $t("incidentScreenshot") }}</h3>
+                                <a :href="screenshot" target="_blank" rel="noopener noreferrer">
+                                    <img class="ui-incident__shot" :src="screenshot" :alt="$t('incidentScreenshot')" />
+                                </a>
                             </template>
                         </section>
 
@@ -87,6 +93,7 @@
                                     </div>
                                     <!-- eslint-disable-next-line vue/no-v-html -->
                                     <div v-if="entry.html" class="ui-incident__markdown" v-html="entry.html" />
+                                    <pre v-else-if="entry.kind === 'route'">{{ entry.body }}</pre>
                                     <p v-else-if="entry.body">{{ entry.body }}</p>
                                 </li>
                             </ol>
@@ -191,6 +198,7 @@ import dayjs from "dayjs";
 import DOMPurify from "dompurify";
 import { marked } from "marked";
 import { incidentMarkdown } from "../util-incident-report";
+import { getResBaseURL } from "../util-frontend";
 
 const LABELS = {
     failed: "incidentEventFailed",
@@ -198,6 +206,7 @@ const LABELS = {
     local: "incidentEventLocal",
     grouped: "incidentEventGrouped",
     escalated: "incidentEventEscalated",
+    route: "incidentEventRoute",
     recovered: "incidentEventRecovered",
     acknowledged: "Acknowledged",
     comment: "Note",
@@ -250,6 +259,11 @@ export default {
                 [this.$t("incidentAddress"), evidence.address],
                 ...Object.entries(evidence.headers ?? {}),
             ].filter(([, value]) => value !== null && value !== undefined);
+        },
+        /** @returns {string} Address of what the browser saw, which people limited to brands may not load */
+        screenshot() {
+            const name = this.detail.evidence?.screenshot;
+            return typeof name === "string" && !this.$root.access.brands ? `${getResBaseURL()}/screenshots/${name}` : "";
         },
         timeline() {
             return this.detail.timeline.map((entry) => {
@@ -442,6 +456,19 @@ export default {
     font-size: var(--text-size-caption);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+}
+
+.ui-incident__timeline pre {
+    margin: var(--space-2) 0;
+    white-space: pre;
+    overflow-wrap: normal;
+}
+
+.ui-incident__shot {
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-control);
 }
 
 .ui-incident__quiet {

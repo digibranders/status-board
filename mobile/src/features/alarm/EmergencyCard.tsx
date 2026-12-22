@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { describeAlarm, ringingIncidents } from "@/core/alarm/alarmState";
-import { appStore, useApp, useRest } from "@/core/app/useApp";
+import { appStore, useApp, usePermissions, useRest } from "@/core/app/useApp";
 import { messageOf } from "@/core/errors";
 import { SNOOZE_MINUTES } from "@/core/push/actions";
 import { Button } from "@/ui/Button";
@@ -16,6 +16,7 @@ type Pressed = "acknowledge" | "snooze";
 
 /** The ringing emergency, with the two buttons that stop the ringing. Shown above every tab while something rings. */
 export function EmergencyCard() {
+    const { canRespond } = usePermissions();
     const alarm = useApp((s) => s.alarm);
     const rest = useRest();
     const now = useNow(1000);
@@ -67,23 +68,25 @@ export function EmergencyCard() {
                 <Text variant="caption" mono tone="down" numberOfLines={2}>
                     {text.detail}
                 </Text>
-                <View style={styles.buttons}>
-                    <Button
-                        label="Acknowledge"
-                        onPress={() => void press("acknowledge")}
-                        loading={pressed === "acknowledge"}
-                        disabled={pressed !== null}
-                        style={styles.button}
-                    />
-                    <Button
-                        variant="secondary"
-                        label="Snooze 1 h"
-                        onPress={() => void press("snooze")}
-                        loading={pressed === "snooze"}
-                        disabled={pressed !== null}
-                        style={styles.button}
-                    />
-                </View>
+                {canRespond ? (
+                    <View style={styles.buttons}>
+                        <Button
+                            label="Acknowledge"
+                            onPress={() => void press("acknowledge")}
+                            loading={pressed === "acknowledge"}
+                            disabled={pressed !== null}
+                            style={styles.button}
+                        />
+                        <Button
+                            variant="secondary"
+                            label="Snooze 1 h"
+                            onPress={() => void press("snooze")}
+                            loading={pressed === "snooze"}
+                            disabled={pressed !== null}
+                            style={styles.button}
+                        />
+                    </View>
+                ) : null}
                 {error ? (
                     <Text variant="caption" tone="down">
                         {error}

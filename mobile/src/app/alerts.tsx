@@ -3,7 +3,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { CaretRight, CheckCircle, Plus, WarningCircle } from "phosphor-react-native";
 import { useCallback, useState } from "react";
 import { Linking, Platform, Pressable, StyleSheet, View } from "react-native";
-import { useApp, useRest } from "@/core/app/useApp";
+import { useApp, usePermissions, useRest } from "@/core/app/useApp";
 import { channelTypeLabel } from "@/core/channels/forms";
 import { messageOf } from "@/core/errors";
 import { emergencyChannelStatus, notificationPermission, registerThisDevice, savedDeviceId, type PermissionState } from "@/core/push/register";
@@ -26,6 +26,7 @@ interface Check {
 }
 
 export default function AlertsScreen() {
+    const { isAdmin } = usePermissions();
     const { t } = useTheme();
     const router = useRouter();
     const session = useApp((s) => s.session);
@@ -128,7 +129,7 @@ export default function AlertsScreen() {
             <Header
                 title="Alerts & channels"
                 left="menu"
-                right={
+                right={isAdmin ? (
                     <Pressable
                         accessibilityRole="button"
                         accessibilityLabel="Add notification channel"
@@ -138,7 +139,7 @@ export default function AlertsScreen() {
                     >
                         <Plus size={19} color={t.text} weight="bold" />
                     </Pressable>
-                }
+                ) : undefined}
             />
             <ConnectionBanner />
 
@@ -199,7 +200,7 @@ export default function AlertsScreen() {
                 Channels
             </Text>
             {channels.length === 0 ? (
-                <Text tone="tertiary">No channels yet. Add one to get alerts by email, Teams or webhook.</Text>
+                <Text tone="tertiary">{isAdmin ? "No channels yet. Add one to get alerts by email, Teams or webhook." : "An admin manages the channels."}</Text>
             ) : (
                 <Card style={styles.channels}>
                     {channels.map((channel) => (
@@ -224,7 +225,7 @@ export default function AlertsScreen() {
                     ))}
                 </Card>
             )}
-            <Button variant="secondary" label="Add channel" onPress={() => router.push("/channel/new")} style={styles.addChannel} />
+            {isAdmin ? <Button variant="secondary" label="Add channel" onPress={() => router.push("/channel/new")} style={styles.addChannel} /> : null}
         </Screen>
     );
 }

@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { Bug, Plus } from "phosphor-react-native";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
-import { useApp } from "@/core/app/useApp";
+import { useApp, usePermissions } from "@/core/app/useApp";
 import { messageOf } from "@/core/errors";
 import { listProjects } from "@/core/errors/api";
 import type { ErrorProject } from "@/core/errors/types";
@@ -67,14 +67,15 @@ export default function ProjectsScreen() {
         setRefreshing(false);
     }
 
-    const addButton = (
+    const { isAdmin } = usePermissions();
+    const addButton = isAdmin ? (
         <Button
             label="Add project"
             variant="secondary"
             icon={<Plus size={20} color={t.text} />}
             onPress={() => router.push("/error-project/new")}
         />
-    );
+    ) : null;
 
     const header = (
         <View style={styles.header}>
@@ -109,7 +110,7 @@ export default function ProjectsScreen() {
             <Header
                 title="Error projects"
                 left="menu"
-                right={
+                right={isAdmin ? (
                     <Pressable
                         accessibilityRole="button"
                         accessibilityLabel="Add error project"
@@ -119,7 +120,7 @@ export default function ProjectsScreen() {
                     >
                         <Plus size={19} color={t.text} weight="bold" />
                     </Pressable>
-                }
+                ) : undefined}
             />
             <FlatList
                 data={projects ?? []}

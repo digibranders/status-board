@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { ArrowCounterClockwise, FolderSimple, GearSix, MagnifyingGlass, PencilSimple, WarningCircle } from "phosphor-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useApp } from "@/core/app/useApp";
+import { useApp, usePermissions } from "@/core/app/useApp";
 import { messageOf } from "@/core/errors";
 import { listProjects } from "@/core/errors/api";
 import type { ErrorProject } from "@/core/errors/types";
@@ -59,6 +59,7 @@ export function AllProjectsView({ ListTopComponent }: { ListTopComponent?: React
     const { t } = useTheme();
     const router = useRouter();
     const request = useApp((s) => s.request);
+    const { canEdit, isAdmin } = usePermissions();
     const monitorState = useApp((s) => s.monitorState);
     const uptime24 = useApp((s) => s.uptime24);
     const statusPages = useApp((s) => s.statusPages);
@@ -367,22 +368,24 @@ export function AllProjectsView({ ListTopComponent }: { ListTopComponent?: React
                                     </View>
                                 </View>
                                 <StatusPill status={item.status} />
-                                <Pressable
-                                    accessibilityRole="button"
-                                    accessibilityLabel={`Configure ${item.name}`}
-                                    hitSlop={8}
-                                    onPress={(e) => {
-                                        e.stopPropagation();
-                                        openSettings(item);
-                                    }}
-                                    style={[styles.cardAction, { borderColor: t.line, backgroundColor: t.surfaceHigh }]}
-                                >
-                                    {item.kind === "errors" ? (
-                                        <GearSix size={15} color={t.textSecondary} />
-                                    ) : (
-                                        <PencilSimple size={15} color={t.textSecondary} />
-                                    )}
-                                </Pressable>
+                                {(item.kind === "uptime" ? canEdit : isAdmin) ? (
+                                    <Pressable
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`Configure ${item.name}`}
+                                        hitSlop={8}
+                                        onPress={(e) => {
+                                            e.stopPropagation();
+                                            openSettings(item);
+                                        }}
+                                        style={[styles.cardAction, { borderColor: t.line, backgroundColor: t.surfaceHigh }]}
+                                    >
+                                        {item.kind === "errors" ? (
+                                            <GearSix size={15} color={t.textSecondary} />
+                                        ) : (
+                                            <PencilSimple size={15} color={t.textSecondary} />
+                                        )}
+                                    </Pressable>
+                                ) : null}
                             </View>
 
                             {item.reason && item.status !== "up" ? (
@@ -453,7 +456,7 @@ export function AllProjectsView({ ListTopComponent }: { ListTopComponent?: React
                         </View>
                     ) : built.projects.length === 0 ? (
                         <EmptyState icon={FolderSimple} title="No projects yet" description="Add a server, error project, monitor, or status page to see it here.">
-                            <Button label="Add server" onPress={() => router.push("/server/new")} />
+                            {isAdmin ? <Button label="Add server" onPress={() => router.push("/server/new")} /> : null}
                         </EmptyState>
                     ) : (
                         <EmptyState icon={MagnifyingGlass} title="Nothing matches" description="No projects match the current search or filters.">

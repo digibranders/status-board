@@ -1,3 +1,4 @@
+import { parseAccess, type Access } from "../access";
 import type { AlarmState } from "../alarm/alarmState";
 import type { Heartbeat, Monitor } from "../store/monitorState";
 import type { RawNotification } from "../store/channels";
@@ -25,6 +26,8 @@ export interface SocketLike {
 /** Where the connection puts what the server sends. The app state implements it. */
 export interface ConnectionSink {
     onState: (state: ConnectionState) => void;
+    /** Who is signed in, sent on every connect. A changed role disconnects first. */
+    onAccess?: (access: Access) => void;
     onMonitorList: (list: Record<string, Monitor>) => void;
     onMonitorUpdate: (list: Record<string, Monitor>) => void;
     onMonitorRemoved: (monitorId: number) => void;
@@ -76,8 +79,9 @@ export function createConnection({
                 setState("connecting");
             }
         });
-        target.on("session", () => {
+        target.on("session", (_username: string, access: unknown) => {
             hasBeenLive = true;
+            sink.onAccess?.(parseAccess(access));
             setState("live");
         });
         target.on("loginRequired", () => setState("auth-expired"));

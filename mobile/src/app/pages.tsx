@@ -3,7 +3,7 @@ import { ArrowSquareOut, Globe, PencilSimple, Plus, ShareNetwork } from "phospho
 import { useMemo, useState } from "react";
 import { FlatList, Pressable, Share, StyleSheet, View } from "react-native";
 import type { StatusPageSummary } from "@/core/api/connection";
-import { useApp } from "@/core/app/useApp";
+import { useApp, usePermissions } from "@/core/app/useApp";
 import { monitorCount, overallBanner } from "@/core/pages/overview";
 import { ConnectionBanner } from "@/features/ConnectionBanner";
 import { usePublicPage } from "@/features/pages/usePublicPage";
@@ -24,6 +24,7 @@ function PageCard({ item, refreshKey }: { item: StatusPageSummary; refreshKey: n
     const { t } = useTheme();
     const router = useRouter();
     const serverUrl = useApp((s) => s.session?.serverUrl ?? "");
+    const { isAdmin } = usePermissions();
     const { page, beats, loading, error } = usePublicPage(item.slug, refreshKey);
 
     const banner = page && beats ? overallBanner(page.publicGroupList, beats.heartbeatList) : null;
@@ -96,16 +97,18 @@ function PageCard({ item, refreshKey }: { item: StatusPageSummary; refreshKey: n
                             Open
                         </Text>
                     </Pressable>
-                    <Pressable
-                        accessibilityRole="button"
-                        onPress={() => router.push({ pathname: "/status-form/edit", params: { slug: item.slug } })}
-                        style={styles.actionBtn}
-                    >
-                        <PencilSimple size={16} color={t.textSecondary} />
-                        <Text variant="caption" weight="medium" tone="secondary">
-                            Edit
-                        </Text>
-                    </Pressable>
+                    {isAdmin ? (
+                        <Pressable
+                            accessibilityRole="button"
+                            onPress={() => router.push({ pathname: "/status-form/edit", params: { slug: item.slug } })}
+                            style={styles.actionBtn}
+                        >
+                            <PencilSimple size={16} color={t.textSecondary} />
+                            <Text variant="caption" weight="medium" tone="secondary">
+                                Edit
+                            </Text>
+                        </Pressable>
+                    ) : null}
                     <Pressable
                         accessibilityRole="button"
                         accessibilityLabel={`Share ${item.title}`}
@@ -128,6 +131,7 @@ export default function PagesScreen() {
     const { t } = useTheme();
     const router = useRouter();
     const pages = useApp((s) => s.statusPages);
+    const { isAdmin } = usePermissions();
     const [refreshKey, setRefreshKey] = useState(0);
     const [refreshing, setRefreshing] = useState(false);
 
@@ -151,7 +155,7 @@ export default function PagesScreen() {
             <Header
                 title="Status pages"
                 left="menu"
-                right={
+                right={isAdmin ? (
                     <Pressable
                         accessibilityRole="button"
                         accessibilityLabel="New status page"
@@ -161,7 +165,7 @@ export default function PagesScreen() {
                     >
                         <Plus size={19} color={t.text} weight="bold" />
                     </Pressable>
-                }
+                ) : undefined}
             />
             <FlatList
                 data={pages}
@@ -205,7 +209,7 @@ export default function PagesScreen() {
                 renderItem={({ item }) => <PageCard item={item} refreshKey={refreshKey} />}
                 ListEmptyComponent={
                     <EmptyState icon={Globe} title="Show your status to customers" description="Create a page that lists the monitors you choose.">
-                        <Button label="Create a status page" onPress={() => router.push("/status-form/new")} />
+                        {isAdmin ? <Button label="Create a status page" onPress={() => router.push("/status-form/new")} /> : null}
                     </EmptyState>
                 }
             />

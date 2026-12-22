@@ -1,4 +1,5 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
+import type { Access } from "../access";
 import { createConnection, type Connection, type ConnectionState, type SocketLike, type StatusPageSummary } from "../api/connection";
 import type { Requester } from "../api/socketClient";
 import type { Session, SessionStorage } from "../auth/sessionStorage";
@@ -28,6 +29,8 @@ export interface AppState {
     /** False until the stored session has been read, so the app can keep the splash screen up */
     sessionLoaded: boolean;
     connectionState: ConnectionState;
+    /** Null until the server has said who is signed in */
+    access: Access | null;
     monitorState: MonitorState;
     channels: Channel[];
     statusPages: StatusPageSummary[];
@@ -56,6 +59,7 @@ export interface AppState {
 }
 
 const emptyData = () => ({
+    access: null as Access | null,
     monitorState: emptyMonitorState(),
     channels: [] as Channel[],
     statusPages: [] as StatusPageSummary[],
@@ -83,6 +87,7 @@ export function createAppStore(deps: AppDeps): StoreApi<AppState> {
                             void get().signOut();
                         }
                     },
+                    onAccess: (access) => set({ access }),
                     onMonitorList: (list) => set((s) => ({ monitorState: applyMonitorList(s.monitorState, list) })),
                     onMonitorUpdate: (list) => set((s) => ({ monitorState: applyMonitorUpdate(s.monitorState, list) })),
                     onMonitorRemoved: (id) => set((s) => ({ monitorState: removeMonitor(s.monitorState, id) })),

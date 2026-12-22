@@ -260,6 +260,9 @@ describe("Newer checks", () => {
         const element = {
             or: () => element,
             first: () => element,
+            filter: () => element,
+            waitFor: async () => {},
+            count: async () => 1,
             fill: async (value) => done.push(value),
             click: async () => {
                 throw new Error("Timeout 15000ms exceeded.\nCall log: secret");

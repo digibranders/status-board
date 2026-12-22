@@ -92,6 +92,26 @@ describe("push sender", () => {
         await R.knex("mobile_device").del();
     });
 
+    test("only the phones of the person on call are used, or all when those fail or do not exist", async () => {
+        const phone = (accountId, pushToken) =>
+            registerDevice({ userId: "user-a", accountId, platform: "android", pushToken, deviceName: pushToken, capabilities: {} });
+        await R.knex("team_member").insert({ user_id: "user-b", owner_id: "user-a", role: "member", created_date: "2026-12-22 00:00:00" });
+        await phone("user-a", "fcm-owner");
+        await phone("user-b", "fcm-oncall");
+        const tokens = async (onlyAccount) => {
+            fcmCalls = [];
+            const { delivered } = await makeSender().send("user-a", spec, { onlyAccount });
+            return [delivered, ...fcmCalls.map(({ message }) => message.token).sort()];
+        };
+        assert.deepStrictEqual(await tokens("user-b"), [1, "fcm-oncall"]);
+        assert.deepStrictEqual(await tokens(null), [2, "fcm-oncall", "fcm-owner"]);
+        assert.deepStrictEqual(await tokens("someone-without-phone"), [2, "fcm-oncall", "fcm-owner"]);
+        failing["fcm-oncall"] = new FcmError("UNAVAILABLE", "try later");
+        assert.deepStrictEqual((await tokens("user-b"))[0], 1);
+        assert.ok(fcmCalls.some(({ message }) => message.token === "fcm-owner"));
+        await R.knex("team_member").delete();
+    });
+
     test("sends an Android phone through FCM and an iPhone through APNs in one call", async () => {
         await device("user-a", "android", "fcm-1");
         await device("user-a", "ios", "apns-1");

@@ -98,6 +98,11 @@ function createAuthInstance() {
 
             // Requests per window
             max: 10,
+
+            customRules: {
+                // Every visit to a status page asks who is signed in. With the limit above, an admin loses the edit button
+                "/get-session": { window: 60, max: 300 },
+            },
         },
         plugins: [
             // Enable login by username

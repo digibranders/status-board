@@ -3,7 +3,8 @@ const { R } = require("redbean-node");
 const { log, DOWN } = require("../../src/util");
 const { Settings } = require("../settings");
 const { createOutageEngine } = require("./engine");
-const { askOtherLocations } = require("./confirm");
+const { askOtherLocations, traceRoute } = require("./confirm");
+const { keepScreenshot } = require("./evidence");
 
 const MAX_GROUP_WAIT_SECONDS = 300;
 
@@ -52,6 +53,7 @@ function getOutageEngine() {
             await Notification.sendAll(channels, message, null, null, meta);
         },
         confirm: askOtherLocations,
+        trace: traceRoute,
         settings: alertSettings,
         clock: async () => {
             const { StatusboardServer } = require("../statusboard-server");
@@ -78,7 +80,8 @@ async function onStateChange(monitor, bean, isFirstBeat, evidence) {
     let result = { announce: true, channels: null };
     try {
         if (down) {
-            await getOutageEngine().open(monitor, { time: bean.time, cause: bean.msg, evidence });
+            const outage = await getOutageEngine().open(monitor, { time: bean.time, cause: bean.msg, evidence });
+            await keepScreenshot(monitor.id, outage);
             return;
         }
         result = await getOutageEngine().resolve(monitor, { time: bean.time, message: bean.msg });

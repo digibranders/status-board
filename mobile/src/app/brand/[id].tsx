@@ -3,7 +3,7 @@ import { Bug, DotsThree, FolderSimple, Globe, HardDrives, Pulse } from "phosphor
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useApp } from "@/core/app/useApp";
+import { useApp, usePermissions } from "@/core/app/useApp";
 import { messageOf } from "@/core/errors";
 import { listProjects } from "@/core/errors/api";
 import type { ErrorProject } from "@/core/errors/types";
@@ -54,6 +54,7 @@ const TAB_TO_KIND: Record<Exclude<DetailTab, "services">, UnifiedProjectKind> = 
 let navNonce = 0;
 
 export default function BrandDetailScreen() {
+    const { isAdmin } = usePermissions();
     const { id } = useLocalSearchParams<{ id: string }>();
     const { t } = useTheme();
     const router = useRouter();
@@ -439,15 +440,17 @@ export default function BrandDetailScreen() {
                                             ) : null}
                                         </Pressable>
                                         <StatusPill status={row.status} />
-                                        <Pressable
-                                            accessibilityRole="button"
-                                            accessibilityLabel={`Move ${row.name}`}
-                                            hitSlop={8}
-                                            onPress={() => setMoveRow(row)}
-                                            style={[styles.moveBtn, { borderColor: t.line, backgroundColor: t.surfaceHigh }]}
-                                        >
-                                            <DotsThree size={18} color={t.textSecondary} weight="bold" />
-                                        </Pressable>
+                                        {isAdmin ? (
+                                            <Pressable
+                                                accessibilityRole="button"
+                                                accessibilityLabel={`Move ${row.name}`}
+                                                hitSlop={8}
+                                                onPress={() => setMoveRow(row)}
+                                                style={[styles.moveBtn, { borderColor: t.line, backgroundColor: t.surfaceHigh }]}
+                                            >
+                                                <DotsThree size={18} color={t.textSecondary} weight="bold" />
+                                            </Pressable>
+                                        ) : null}
                                     </View>
 
                                     <View style={styles.serviceFacts}>

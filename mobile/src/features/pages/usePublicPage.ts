@@ -19,7 +19,8 @@ async function fetchLoaded(client: PublicPageClient, slug: string): Promise<Load
 /** Loads one status page from the public routes and reloads it on demand. A failed reload keeps the data on screen. */
 export function usePublicPage(slug: string, refreshKey = 0) {
     const serverUrl = useApp((s) => s.session?.serverUrl ?? "");
-    const client = useMemo(() => createPublicPageClient(serverUrl), [serverUrl]);
+    const token = useApp((s) => s.session?.token);
+    const client = useMemo(() => createPublicPageClient(serverUrl, fetch, token), [serverUrl, token]);
     const [loaded, setLoaded] = useState<Loaded | null>(null);
     const [failure, setFailure] = useState<{ slug: string; message: string } | null>(null);
     const [refreshing, setRefreshing] = useState(false);

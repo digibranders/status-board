@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter, type Href } from "expo-router";
 import { CheckCircle } from "phosphor-react-native";
 import { useCallback, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
-import { useRest } from "@/core/app/useApp";
+import { usePermissions, useRest } from "@/core/app/useApp";
 import type { IncidentItem, IncidentState } from "@/core/api/mobileRest";
 import { messageOf } from "@/core/errors";
 import { incidentRoute } from "@/core/push/actions";
@@ -128,6 +128,7 @@ export default function IncidentsScreen() {
 function IncidentRow({ item, onAcknowledge }: { item: IncidentItem; onAcknowledge: () => void }) {
     const { t } = useTheme();
     const router = useRouter();
+    const { canRespond } = usePermissions();
     const now = useNow();
     const open = item.resolvedAt === null;
     const start = parseServerTime(item.startedAt);
@@ -156,7 +157,7 @@ function IncidentRow({ item, onAcknowledge }: { item: IncidentItem; onAcknowledg
                 {open ? `Started ${timeAgo(item.startedAt)}` : `Resolved ${timeAgo(item.resolvedAt)}`}
                 {item.ackedAt ? ", acknowledged" : ""}
             </Text>
-            {open && !item.ackedAt ? <Button label="Acknowledge" onPress={onAcknowledge} style={styles.ack} /> : null}
+            {open && !item.ackedAt && canRespond ? <Button label="Acknowledge" onPress={onAcknowledge} style={styles.ack} /> : null}
         </Pressable>
     );
 }

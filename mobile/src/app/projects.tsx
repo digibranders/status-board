@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import { Plus } from "phosphor-react-native";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { usePermissions } from "@/core/app/useApp";
 import { ConnectionBanner } from "@/features/ConnectionBanner";
 import { AllProjectsView } from "@/features/servers/AllProjectsView";
 import { Header } from "@/ui/Header";
@@ -22,6 +23,7 @@ const CREATE_OPTIONS: { value: CreateTarget; label: string }[] = [
 export default function ProjectsScreen() {
     const { t } = useTheme();
     const router = useRouter();
+    const { canEdit, isAdmin } = usePermissions();
     const [createOpen, setCreateOpen] = useState(false);
 
     function handleCreate(target: CreateTarget) {
@@ -41,7 +43,7 @@ export default function ProjectsScreen() {
             <Header
                 title="Projects"
                 left="menu"
-                right={
+                right={canEdit ? (
                     <Pressable
                         accessibilityRole="button"
                         accessibilityLabel="Create project or resource"
@@ -51,7 +53,7 @@ export default function ProjectsScreen() {
                     >
                         <Plus size={19} color={t.text} weight="bold" />
                     </Pressable>
-                }
+                ) : undefined}
             />
             <AllProjectsView
                 ListTopComponent={
@@ -63,7 +65,7 @@ export default function ProjectsScreen() {
             <OptionSheet
                 visible={createOpen}
                 title="Create new"
-                options={CREATE_OPTIONS}
+                options={isAdmin ? CREATE_OPTIONS : CREATE_OPTIONS.filter(({ value }) => value === "monitor")}
                 value={"server" as CreateTarget}
                 onSelect={handleCreate}
                 onClose={() => setCreateOpen(false)}

@@ -26,7 +26,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ringingIncidents } from "@/core/alarm/alarmState";
-import { useApp } from "@/core/app/useApp";
+import { useApp, usePermissions } from "@/core/app/useApp";
 import type { ConnectionState } from "@/core/api/connection";
 import { latestState, summarize } from "@/core/store/monitorState";
 import { Text } from "@/ui/Text";
@@ -63,6 +63,7 @@ export function SidebarDrawer() {
     const { mounted, drawerWidth, slideX, backdropOpacity, closeDrawer } = useDrawer();
 
     const session = useApp((s) => s.session);
+    const { canEdit, isAdmin, seesErrors, seesAll } = usePermissions();
     const connectionState = useApp((s) => s.connectionState);
     const monitorState = useApp((s) => s.monitorState);
     const monitors = monitorState.monitors;
@@ -195,6 +196,8 @@ export function SidebarDrawer() {
         [activeMaintCount, alarmActive, channelsCount, downCount, monitorCount, statusPagesCount]
     );
 
+    const hidden = new Set([...(seesErrors ? [] : ["errors", "projects"]), ...(seesAll ? [] : ["servers", "pages", "maintenance", "error-projects"])]);
+
     const navigateTo = useCallback(
         (item: NavItemConfig) => {
             const alreadyHere = item.matches(pathname);
@@ -323,28 +326,32 @@ export function SidebarDrawer() {
                         </Pressable>
                     </View>
 
-                    <View style={styles.quickRow}>
-                        <Pressable
-                            accessibilityRole="button"
-                            onPress={() => openQuickModal("/monitor/new")}
-                            style={[styles.quickBtn, { backgroundColor: t.surfaceHigh, borderColor: t.line }]}
-                        >
-                            <Plus size={14} color={t.accent} weight="bold" />
-                            <Text variant="caption" weight="medium">
-                                Add monitor
-                            </Text>
-                        </Pressable>
-                        <Pressable
-                            accessibilityRole="button"
-                            onPress={() => openQuickModal("/server/new")}
-                            style={[styles.quickBtn, { backgroundColor: t.surfaceHigh, borderColor: t.line }]}
-                        >
-                            <Plus size={14} color={t.up} weight="bold" />
-                            <Text variant="caption" weight="medium">
-                                Add server
-                            </Text>
-                        </Pressable>
-                    </View>
+                    {canEdit ? (
+                        <View style={styles.quickRow}>
+                            <Pressable
+                                accessibilityRole="button"
+                                onPress={() => openQuickModal("/monitor/new")}
+                                style={[styles.quickBtn, { backgroundColor: t.surfaceHigh, borderColor: t.line }]}
+                            >
+                                <Plus size={14} color={t.accent} weight="bold" />
+                                <Text variant="caption" weight="medium">
+                                    Add monitor
+                                </Text>
+                            </Pressable>
+                            {isAdmin ? (
+                                <Pressable
+                                    accessibilityRole="button"
+                                    onPress={() => openQuickModal("/server/new")}
+                                    style={[styles.quickBtn, { backgroundColor: t.surfaceHigh, borderColor: t.line }]}
+                                >
+                                    <Plus size={14} color={t.up} weight="bold" />
+                                    <Text variant="caption" weight="medium">
+                                        Add server
+                                    </Text>
+                                </Pressable>
+                            ) : null}
+                        </View>
+                    ) : null}
 
                     <ScrollView
                         style={styles.scroll}
@@ -356,7 +363,7 @@ export function SidebarDrawer() {
                                 <Text variant="caption" tone="tertiary" weight="medium" style={styles.sectionTitle}>
                                     {section.title.toUpperCase()}
                                 </Text>
-                                {section.items.map((item) => {
+                                {section.items.filter((item) => !hidden.has(item.key)).map((item) => {
                                     const active = item.matches(pathname);
                                     const Icon = item.icon;
                                     const badgeBg =

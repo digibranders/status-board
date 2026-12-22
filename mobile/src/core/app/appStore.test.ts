@@ -76,6 +76,19 @@ describe("createAppStore()", () => {
         expect(sockets).toHaveLength(0);
     });
 
+    it("keeps who is signed in and forgets it at sign-out", async () => {
+        const { store, sockets, ready } = setup(session);
+        await ready;
+        await store.getState().bootstrap();
+        expect(store.getState().access).toBeNull();
+
+        sockets[0]?.serverSends("session", "meera", { role: "viewer", brands: null });
+        expect(store.getState().access).toEqual({ role: "viewer", brands: null });
+
+        await store.getState().signOut();
+        expect(store.getState().access).toBeNull();
+    });
+
     it("restores a stored session and connects", async () => {
         const { store, sockets, ready } = setup(session);
         await ready;

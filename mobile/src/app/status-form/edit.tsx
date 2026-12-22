@@ -31,8 +31,9 @@ export default function EditStatusPageScreen() {
     const router = useRouter();
     const request = useApp((s) => s.request);
     const serverUrl = useApp((s) => s.session?.serverUrl ?? "");
+    const token = useApp((s) => s.session?.token);
     const upsertStatusPage = useApp((s) => s.upsertStatusPage);
-    const client = useMemo(() => createPublicPageClient(serverUrl), [serverUrl]);
+    const client = useMemo(() => createPublicPageClient(serverUrl, fetch, token), [serverUrl, token]);
 
     const [initial, setInitial] = useState<Initial | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);

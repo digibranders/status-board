@@ -39,12 +39,19 @@ function scoped(rows, scope, build) {
  * regular `tick` that walks the ring ladder, resends unconfirmed rings and restarts alarms after a snooze.
  * @param {object} deps Dependencies
  * @param {{send: Function}} deps.sender Push sender
+ * @param {(userId: string, startedAt: number, now: number) => Promise<?string>} deps.phonesOf Whose phones ring, null for all
  * @param {() => number} deps.now Clock in milliseconds
  * @param {(userId: string, state: object) => void} deps.emitState Called when the alarm state of a user changes
  * @param {(row: object) => Promise<void>} deps.recordDelivery Stores a delivery log row
  * @returns {object} Engine
  */
-function createAlarmEngine({ sender, now = Date.now, emitState = () => {}, recordDelivery = async () => {} }) {
+function createAlarmEngine({
+    sender,
+    phonesOf = async () => null,
+    now = Date.now,
+    emitState = () => {},
+    recordDelivery = async () => {},
+}) {
     /** @type {Map<string, Promise<unknown>>} Tail of the work queued for each user */
     const locks = new Map();
     let ticking = false;
@@ -200,6 +207,7 @@ function createAlarmEngine({ sender, now = Date.now, emitState = () => {}, recor
         let delivery;
         try {
             delivery = await sender.send(session.user_id, ringSpec(session, members, stage), {
+                onlyAccount: await phonesOf(session.user_id, parseStoredTime(session.started_at), now()),
                 forScope: (scope) => scoped(members, scope, (own) => ringSpec(session, own, stage)),
             });
         } catch (e) {
@@ -247,6 +255,7 @@ function createAlarmEngine({ sender, now = Date.now, emitState = () => {}, recor
                     now: now(),
                 });
             await sender.send(session.user_id, build(incidents), {
+                onlyAccount: await phonesOf(session.user_id, parseStoredTime(session.started_at), now()),
                 forScope: (scope) => scoped(incidents, scope, build),
             });
         } catch (e) {

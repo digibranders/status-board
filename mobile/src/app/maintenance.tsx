@@ -2,7 +2,7 @@ import { useFocusEffect } from "expo-router";
 import { Clock, Pause, PencilSimple, Play, Plus, Trash, Wrench } from "phosphor-react-native";
 import { useCallback, useMemo, useState } from "react";
 import { Alert, FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useApp } from "@/core/app/useApp";
+import { useApp, usePermissions } from "@/core/app/useApp";
 import { messageOf } from "@/core/errors";
 import {
     deleteMaintenance,
@@ -125,6 +125,8 @@ export default function MaintenanceScreen() {
         setRefreshing(false);
     }
 
+    const { canEdit } = usePermissions();
+
     function openCreate() {
         setEditing(null);
         setEditingMonitors([]);
@@ -183,7 +185,7 @@ export default function MaintenanceScreen() {
             <Header
                 title="Maintenance"
                 left="menu"
-                right={
+                right={canEdit ? (
                     <Pressable
                         accessibilityRole="button"
                         accessibilityLabel="Create maintenance window"
@@ -193,7 +195,7 @@ export default function MaintenanceScreen() {
                     >
                         <Plus size={19} color={t.text} weight="bold" />
                     </Pressable>
-                }
+                ) : undefined}
             />
 
             <FlatList
@@ -313,41 +315,43 @@ export default function MaintenanceScreen() {
                                     </Text>
                                 </View>
 
-                                <View style={[styles.actions, { borderTopColor: t.line }]}>
-                                    <Pressable
-                                        accessibilityRole="button"
-                                        disabled={isBusy}
-                                        onPress={() => void togglePause(item)}
-                                        style={styles.actionBtn}
-                                    >
-                                        {item.active ? <Pause size={16} color={t.warnText} /> : <Play size={16} color={t.upText} />}
-                                        <Text variant="caption" weight="medium" style={{ color: item.active ? t.warnText : t.upText }}>
-                                            {item.active ? "Pause" : "Resume"}
-                                        </Text>
-                                    </Pressable>
-                                    <Pressable
-                                        accessibilityRole="button"
-                                        disabled={isBusy}
-                                        onPress={() => void openEdit(item)}
-                                        style={styles.actionBtn}
-                                    >
-                                        <PencilSimple size={16} color={t.textSecondary} />
-                                        <Text variant="caption" weight="medium" tone="secondary">
-                                            Edit
-                                        </Text>
-                                    </Pressable>
-                                    <Pressable
-                                        accessibilityRole="button"
-                                        disabled={isBusy}
-                                        onPress={() => confirmDelete(item)}
-                                        style={styles.actionBtn}
-                                    >
-                                        <Trash size={16} color={t.downText} />
-                                        <Text variant="caption" weight="medium" style={{ color: t.downText }}>
-                                            Delete
-                                        </Text>
-                                    </Pressable>
-                                </View>
+                                {canEdit ? (
+                                    <View style={[styles.actions, { borderTopColor: t.line }]}>
+                                        <Pressable
+                                            accessibilityRole="button"
+                                            disabled={isBusy}
+                                            onPress={() => void togglePause(item)}
+                                            style={styles.actionBtn}
+                                        >
+                                            {item.active ? <Pause size={16} color={t.warnText} /> : <Play size={16} color={t.upText} />}
+                                            <Text variant="caption" weight="medium" style={{ color: item.active ? t.warnText : t.upText }}>
+                                                {item.active ? "Pause" : "Resume"}
+                                            </Text>
+                                        </Pressable>
+                                        <Pressable
+                                            accessibilityRole="button"
+                                            disabled={isBusy}
+                                            onPress={() => void openEdit(item)}
+                                            style={styles.actionBtn}
+                                        >
+                                            <PencilSimple size={16} color={t.textSecondary} />
+                                            <Text variant="caption" weight="medium" tone="secondary">
+                                                Edit
+                                            </Text>
+                                        </Pressable>
+                                        <Pressable
+                                            accessibilityRole="button"
+                                            disabled={isBusy}
+                                            onPress={() => confirmDelete(item)}
+                                            style={styles.actionBtn}
+                                        >
+                                            <Trash size={16} color={t.downText} />
+                                            <Text variant="caption" weight="medium" style={{ color: t.downText }}>
+                                                Delete
+                                            </Text>
+                                        </Pressable>
+                                    </View>
+                                ) : null}
                             </Card>
                         </View>
                     );
@@ -359,7 +363,7 @@ export default function MaintenanceScreen() {
                             title="No maintenance windows"
                             description="Schedule planned downtime so alerts and status pages stay accurate while you upgrade."
                         >
-                            <Button label="Schedule maintenance" onPress={openCreate} />
+                            {canEdit ? <Button label="Schedule maintenance" onPress={openCreate} /> : null}
                         </EmptyState>
                     ) : (
                         <EmptyState icon={Wrench} title="Nothing in this filter" description="Switch filter tabs above to view other windows." />

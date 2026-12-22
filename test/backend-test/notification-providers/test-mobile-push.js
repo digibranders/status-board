@@ -18,6 +18,8 @@ describe("MobilePush", () => {
     let resolveResult;
     let silenced;
     let senderCalls;
+    let narrowedTo;
+    let rotaCalls;
     let engineCalls;
     let senderError;
     let provider;
@@ -28,12 +30,15 @@ describe("MobilePush", () => {
         resolveResult = { wasAlarm: false, replaceTag: null };
         silenced = false;
         senderCalls = [];
+        narrowedTo = [];
+        rotaCalls = [];
         engineCalls = [];
         senderError = null;
         provider = new MobilePush({
             sender: {
-                send: async (userId, spec) => {
+                send: async (userId, spec, { onlyAccount }) => {
                     senderCalls.push({ userId, spec });
+                    narrowedTo.push(onlyAccount);
                     if (senderError) {
                         throw senderError;
                     }
@@ -51,7 +56,19 @@ describe("MobilePush", () => {
                 },
             },
             isSilenced: async () => silenced,
+            phonesOf: async (userId, startedAt) => {
+                rotaCalls.push(new Date(startedAt).toISOString());
+                return "nora";
+            },
         });
+    });
+
+    test("the person on call when the outage started gets the alert, and a test push goes to all", async () => {
+        await provider.send(channel, "m", monitor, downBeat);
+        await provider.send(channel, "m", monitor, upBeat);
+        await provider.send(channel, "m", null, null, { kind: "test" });
+        assert.deepStrictEqual(narrowedTo, ["nora", "nora", null]);
+        assert.deepStrictEqual(rotaCalls, ["2026-12-03T09:14:02.000Z", "2026-12-03T09:14:02.000Z"]);
     });
 
     test("a critical down goes to engine.open and not straight to the sender", async () => {

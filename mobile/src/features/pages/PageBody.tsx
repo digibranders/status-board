@@ -1,4 +1,5 @@
 import { StyleSheet, View } from "react-native";
+import { usePermissions } from "@/core/app/useApp";
 import { healthOf, overallBanner, pinnedUpdate, updateStyleLabel, uptime24 } from "@/core/pages/overview";
 import type { PublicHeartbeats, PublicPage } from "@/core/pages/types";
 import { Button } from "@/ui/Button";
@@ -33,6 +34,7 @@ export function PageBody({
 }) {
     const { t } = useTheme();
     const now = useNow();
+    const { canEdit } = usePermissions();
     const banner = overallBanner(page.publicGroupList, beats.heartbeatList);
     const update = pinnedUpdate(page.incidents);
 
@@ -54,11 +56,13 @@ export function PageBody({
                         {update.title}
                     </Text>
                     <Text selectable>{update.content}</Text>
-                    <View style={styles.updateButtons}>
-                        <Button variant="secondary" label="Edit" onPress={onEditUpdate} disabled={updateBusy} style={styles.grow} />
-                        <Button variant="secondary" label="Mark resolved" onPress={onResolveUpdate} disabled={updateBusy} style={styles.grow} />
-                        <Button variant="secondary" label="Unpin" onPress={onUnpinUpdate} disabled={updateBusy} style={styles.grow} />
-                    </View>
+                    {canEdit ? (
+                        <View style={styles.updateButtons}>
+                            <Button variant="secondary" label="Edit" onPress={onEditUpdate} disabled={updateBusy} style={styles.grow} />
+                            <Button variant="secondary" label="Mark resolved" onPress={onResolveUpdate} disabled={updateBusy} style={styles.grow} />
+                            <Button variant="secondary" label="Unpin" onPress={onUnpinUpdate} disabled={updateBusy} style={styles.grow} />
+                        </View>
+                    ) : null}
                 </Card>
             ) : null}
 

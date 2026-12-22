@@ -2,7 +2,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Bug, PencilSimple, Plus, Pulse, Trash, X } from "phosphor-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import { useApp } from "@/core/app/useApp";
+import { useApp, usePermissions } from "@/core/app/useApp";
 import { messageOf } from "@/core/errors";
 import {
     deleteServerProject,
@@ -61,6 +61,7 @@ function sumNullable(a: number | null | undefined, b: number | null | undefined)
 }
 
 export default function ServerProjectScreen() {
+    const { isAdmin } = usePermissions();
     const { t } = useTheme();
     const router = useRouter();
     const now = useNow();
@@ -367,22 +368,24 @@ export default function ServerProjectScreen() {
                         ) : null}
                     </View>
 
-                    <View style={styles.linkRow}>
-                        <Button
-                            variant="secondary"
-                            label="Edit rules"
-                            icon={<PencilSimple size={16} color={t.text} />}
-                            onPress={() => setRulesOpen(true)}
-                            style={styles.linkBtn}
-                        />
-                        <Button
-                            variant="danger"
-                            label="Delete"
-                            icon={<Trash size={16} color="#FFFFFF" />}
-                            onPress={confirmDelete}
-                            style={styles.linkBtn}
-                        />
-                    </View>
+                    {isAdmin ? (
+                        <View style={styles.linkRow}>
+                            <Button
+                                variant="secondary"
+                                label="Edit rules"
+                                icon={<PencilSimple size={16} color={t.text} />}
+                                onPress={() => setRulesOpen(true)}
+                                style={styles.linkBtn}
+                            />
+                            <Button
+                                variant="danger"
+                                label="Delete"
+                                icon={<Trash size={16} color="#FFFFFF" />}
+                                onPress={confirmDelete}
+                                style={styles.linkBtn}
+                            />
+                        </View>
+                    ) : null}
                 </Card>
 
                 <RangePicker value={range} onChange={setRange} />
@@ -429,15 +432,17 @@ export default function ServerProjectScreen() {
                     <Text variant="headline" weight="medium">
                         Apps
                     </Text>
-                    <Button
-                        variant="secondary"
-                        label="Add app"
-                        icon={<Plus size={15} color={t.text} />}
-                        onPress={() => {
-                            setEditingApp(null);
-                            setAppModalOpen(true);
-                        }}
-                    />
+                    {isAdmin ? (
+                        <Button
+                            variant="secondary"
+                            label="Add app"
+                            icon={<Plus size={15} color={t.text} />}
+                            onPress={() => {
+                                setEditingApp(null);
+                                setAppModalOpen(true);
+                            }}
+                        />
+                    ) : null}
                 </View>
 
                 {apps.length === 0 ? (
@@ -455,10 +460,10 @@ export default function ServerProjectScreen() {
                                 selectable
                                 selected={activeAppFilter === app.id}
                                 onSelect={(id) => setActiveAppFilter((curr) => (curr === id ? null : id))}
-                                onEdit={(target) => {
+                                onEdit={isAdmin ? (target) => {
                                     setEditingApp(target);
                                     setAppModalOpen(true);
-                                }}
+                                } : undefined}
                             />
                         ))}
                         {other ? (
@@ -554,7 +559,7 @@ export default function ServerProjectScreen() {
                 <Text variant="headline" weight="medium">
                     Workloads
                 </Text>
-                <WorkloadList workloads={filteredWorkloads} onRetire={handleRetire} onRetry={() => void loadDetails()} />
+                <WorkloadList workloads={filteredWorkloads} onRetire={isAdmin ? handleRetire : undefined} onRetry={() => void loadDetails()} />
             </ScrollView>
 
             <RulesEditorModal
