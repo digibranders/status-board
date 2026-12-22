@@ -171,6 +171,16 @@ describe("attentionItems", () => {
         assert.deepStrictEqual([wrap.detail.fromHour, wrap.detail.toHour], [23, 0]);
     });
 
+    test("the queue hour is on the viewer's clock: a wait queued at 10:10 UTC lands in 15:00 at offset 330", () => {
+        const base = nowSec - (nowSec % DAY) - DAY;
+        const waits = [0, 1, 2, 3, 4].map((i) => run({ waitSeconds: 200, startedAt: base + 10 * 3600 + 600 + 200 + i, queuedAt: base + 10 * 3600 + 600 + i }));
+        const detailAt = (offset) => attentionItems(waits, nowSec, offset)[0].detail;
+        assert.deepStrictEqual([detailAt(330).fromHour, detailAt(330).toHour], [15, 16]);
+        assert.strictEqual(detailAt(0).fromHour, 10);
+        // west of UTC the hour moves back and wraps past midnight
+        assert.deepStrictEqual([detailAt(-660).fromHour, detailAt(-660).toHour], [23, 0]);
+    });
+
     test("six qualifying jobs still return 5 items, in the kind order", () => {
         const failing = [1, 2, 3, 4, 5, 6].flatMap((n) => [
             ...runs(3, 60, nowSec - 3 * DAY, { jobName: `fail${n}` }),
@@ -276,6 +286,18 @@ describe("getAttention and getCiAttention", () => {
         assert.strictEqual(items[0].detail.step, "test");
         assert.strictEqual(items[0].detail.stepRatio, 4);
         assert.deepStrictEqual(await getAttention("bob", nowSec), []);
+    });
+
+    test("getAttention reads the viewer's offset and ignores one that is not an integer in range", async () => {
+        await R.knex("ci_run").del();
+        const now = Math.floor(Date.now() / 1000);
+        const base = now - (now % DAY) - DAY;
+        for (let i = 0; i < 5; i++) {
+            await addRun(base + 10 * 3600 + 800 + i, 30, { job_name: `q${i}`, queued_at: base + 10 * 3600 + 600 + i });
+        }
+        assert.strictEqual((await getAttention("alice", now, { offsetMinutes: 330 }))[0].detail.fromHour, 15);
+        assert.strictEqual((await getAttention("alice", now, { offsetMinutes: "330" }))[0].detail.fromHour, 10);
+        assert.strictEqual((await getAttention("alice", now))[0].detail.fromHour, 10);
     });
 
     test("the socket event answers items and bob sees none of alice's data", async () => {

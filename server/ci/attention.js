@@ -1,4 +1,5 @@
 const { USUAL_WINDOW, USUAL_MIN, SLOW_FACTOR, WAIT_FLAG_SEC } = require("./constants");
+const { cleanOffset } = require("./aggregates");
 const { LIST_COLUMNS, median, ownRuns, parseList, span, toPublicRuns, usualFor } = require("./queries");
 
 const DAY_SEC = 86400;
@@ -30,7 +31,12 @@ function groupBy(runs, keyOf) {
     const groups = new Map();
     for (const run of runs) {
         const key = keyOf(run);
-        groups.set(key, [...(groups.get(key) ?? []), run]);
+        const group = groups.get(key);
+        if (group) {
+            group.push(run);
+        } else {
+            groups.set(key, [run]);
+        }
     }
     return groups;
 }
@@ -136,16 +142,17 @@ function memoryItems(runs) {
 /**
  * One item when many runs waited long for the runner.
  * @param {object[]} runs Runs of the week
+ * @param {number} shiftSec Seconds the viewer's clock is ahead of UTC, so the hours are the viewer's
  * @returns {object[]} Zero or one item
  */
-function queueItems(runs) {
+function queueItems(runs, shiftSec) {
     const waits = runs.filter((r) => r.waitSeconds !== null && r.waitSeconds > WAIT_FLAG_SEC && r.queuedAt !== null);
     if (waits.length < QUEUE_MIN_WAITS) {
         return [];
     }
     const perHour = new Array(24).fill(0);
     for (const r of waits) {
-        perHour[Math.floor((r.queuedAt % DAY_SEC) / 3600)]++;
+        perHour[Math.floor((((r.queuedAt + shiftSec) % DAY_SEC) + DAY_SEC) % DAY_SEC / 3600)]++;
     }
     const fromHour = perHour.indexOf(Math.max(...perHour)); // the first hit is the earlier hour on a tie
     return [
@@ -164,13 +171,14 @@ function queueItems(runs) {
  * The needs-attention list: at most 5 items, kinds in a fixed order, the worst first inside a kind.
  * @param {object[]} runs PublicRuns, optionally with steps as {name, seconds}[]
  * @param {number} nowSec Current unix time
+ * @param {number} offsetMinutes Minutes the viewer's clock is ahead of UTC; the queue hours are on that clock
  * @returns {object[]} Items
  */
-function attentionItems(runs, nowSec) {
+function attentionItems(runs, nowSec, offsetMinutes = 0) {
     const weekStart = nowSec - WEEK_SEC;
     const week = runs.filter((r) => (r.startedAt ?? r.queuedAt) !== null && (r.startedAt ?? r.queuedAt) >= weekStart);
     const text = (value) => value ?? "";
-    return [...slowerItems(runs, weekStart), ...failsItems(week), ...memoryItems(week), ...queueItems(week)]
+    return [...slowerItems(runs, weekStart), ...failsItems(week), ...memoryItems(week), ...queueItems(week, offsetMinutes * 60)]
         .sort(
             (a, b) =>
                 KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) ||
@@ -185,9 +193,10 @@ function attentionItems(runs, nowSec) {
  * The needs-attention items of a user's recent runs.
  * @param {string} userId Owner
  * @param {number} nowSec Current unix time
+ * @param {{offsetMinutes?: number}} options offsetMinutes is the viewer's minutes east of UTC; anything unusable means 0
  * @returns {Promise<object[]>} Items
  */
-async function getAttention(userId, nowSec) {
+async function getAttention(userId, nowSec, options) {
     // shortcut: reads up to 5000 runs of the last 30 days in memory, move the rules into SQL when a user has more.
     const rows = await ownRuns(userId)
         .where("ci_run.started_at", ">=", nowSec - LOAD_SEC)
@@ -202,7 +211,7 @@ async function getAttention(userId, nowSec) {
         ...run,
         steps: parseList(rows[i].steps).map((step) => ({ name: step?.name ?? "", seconds: span(step?.completedAt, step?.startedAt) })),
     }));
-    return attentionItems(withSteps, nowSec);
+    return attentionItems(withSteps, nowSec, cleanOffset(options));
 }
 
 module.exports = { attentionItems, getAttention };

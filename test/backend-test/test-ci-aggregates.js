@@ -190,6 +190,26 @@ describe("repo, workflow and capacity aggregates", () => {
             assert.strictEqual(job.usualSeconds, 15.5);
         });
 
+        test("a job with 6 old successes and 1 inside the range has a usual, as on its run page", async () => {
+            for (let i = 0; i < 6; i++) {
+                await addRun(nowSec - 20 * DAY + i * 100, 100);
+            }
+            await addRun(nowSec - DAY, 100);
+            const [job] = (await getWorkflows("alice", { days: 7 }, nowSec)).jobs;
+            assert.strictEqual(job.runs, 1);
+            assert.strictEqual(job.usualSeconds, 100);
+            // The range toggle does not change it
+            assert.strictEqual((await getWorkflows("alice", { days: 30 }, nowSec)).jobs[0].usualSeconds, 100);
+        });
+
+        test("a job with fewer than 5 successes of any age has no usual", async () => {
+            for (let i = 0; i < 4; i++) {
+                await addRun(nowSec - 20 * DAY + i * 100, 100);
+            }
+            await addRun(nowSec - DAY, 100, { conclusion: "failure" });
+            assert.strictEqual((await getWorkflows("alice", { days: 7 }, nowSec)).jobs[0].usualSeconds, null);
+        });
+
         test("jobs sort by repo, then workflow, then job name; memPeak is the highest", async () => {
             const at = nowSec - DAY;
             await addRun(at, 10, { repo: "b/x", job_name: "a" });

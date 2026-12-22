@@ -72,6 +72,12 @@ function createGithubWebhookRouter({ onChange = () => undefined, now = Date.now 
 
             const event = req.get("x-github-event");
             if (event === "ping") {
+                // A form-encoded webhook signs fine but every job delivery would fail to parse, so it is not connected
+                const type = (req.get("content-type") || "").split(";")[0].trim().toLowerCase();
+                if (type !== "application/json") {
+                    res.status(400).json({ ok: false, msg: "Set the webhook content type to application/json" });
+                    return;
+                }
                 await markVerified(serverRow.id);
                 res.status(200).json({ ok: true });
                 return;

@@ -97,6 +97,13 @@ describe("run queries", () => {
         assert.strictEqual(runs.at(-1).slow, false);
     });
 
+    test("an end before the start gives zero seconds, not a negative duration or wait", async () => {
+        await addRun({ startedAt: nowSec - 1000, seconds: -30, queuedAt: nowSec - 900 });
+        const { runs } = await listRuns("alice", {}, nowSec);
+        assert.strictEqual(runs[0].durationSeconds, 0);
+        assert.strictEqual(runs[0].waitSeconds, 0);
+    });
+
     test("heavy and waited use 80 percent of RAM and two minutes", async () => {
         await addRun({ startedAt: 5000, seconds: 60, memPeak: 6.4e9, queuedAt: 5000 - 121 });
         await addRun({ startedAt: 6000, seconds: 60, memPeak: 6.3e9, queuedAt: 6000 - 120 });

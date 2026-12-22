@@ -49,6 +49,14 @@ describe("runner settings", () => {
         assert.strictEqual(row.runner_labels, "self-hosted,linux,x64");
     });
 
+    test("saveRunner refuses a server that is not a runner machine and leaves it alone", async () => {
+        const plain = (await R.knex("server").where({ name: "plain-box" }).first()).id;
+        await assert.rejects(saveRunner("alice", plain, { runnerName: "digi-09", labels: "self-hosted" }), /not a runner machine/);
+        const row = await R.knex("server").where({ id: plain }).first();
+        assert.strictEqual(row.runner_name, null);
+        assert.strictEqual(row.webhook_secret, null);
+    });
+
     test("detectRunnerName reads the runner's unit", () => {
         assert.strictEqual(
             detectRunnerName([{ kind: "unit", name: "actions.runner.digibranders.digibranders-ubuntu-01.service" }]),

@@ -68,6 +68,15 @@ function usualFor(durations) {
 }
 
 /**
+ * The usual duration of a job.
+ * @param {Array<{started_at: number, completed_at: number}>} history Successful runs of the job, oldest first, of any age
+ * @returns {?number} Median of the last USUAL_WINDOW durations, null under USUAL_MIN runs
+ */
+function usualOfHistory(history) {
+    return usualFor(history.slice(-USUAL_WINDOW).map((h) => span(h.completed_at, h.started_at)));
+}
+
+/**
  * Parse a JSON column that holds a list; null or broken text reads as an empty list.
  * @param {?string} text Column value
  * @returns {Array} The list
@@ -88,7 +97,8 @@ function parseList(text) {
  * @returns {?number} Seconds
  */
 function span(to, from) {
-    return Number.isFinite(to) && Number.isFinite(from) ? to - from : null;
+    // GitHub can send an end before its start; a negative length would feed the medians and sums
+    return Number.isFinite(to) && Number.isFinite(from) ? Math.max(0, to - from) : null;
 }
 
 /**
@@ -221,8 +231,7 @@ function toPublicRun(row, usualSeconds, nowSec) {
 async function toPublicRuns(userId, rows, nowSec) {
     const histories = await loadHistories(userId, rows);
     return rows.map((row) => {
-        const durations = runsBefore(histories.get(jobKey(row)), row).map((h) => h.completed_at - h.started_at);
-        return toPublicRun(row, usualFor(durations), nowSec);
+        return toPublicRun(row, usualOfHistory(runsBefore(histories.get(jobKey(row)), row)), nowSec);
     });
 }
 
@@ -349,7 +358,7 @@ async function getRun(userId, runId, nowSec = Math.floor(Date.now() / 1000)) {
 
     const histories = await loadHistories(userId, [row], true);
     const before = runsBefore(histories.get(jobKey(row)), row);
-    const usualSeconds = usualFor(before.map((h) => h.completed_at - h.started_at));
+    const usualSeconds = usualOfHistory(before);
 
     const stepUsual = new Map();
     for (const h of before) {
@@ -482,12 +491,15 @@ module.exports = {
     getRun,
     getSummary,
     isStale,
+    jobKey,
     listRuns,
     LIST_COLUMNS,
+    loadHistories,
     median,
     ownRuns,
     parseList,
     span,
     toPublicRuns,
     usualFor,
+    usualOfHistory,
 };

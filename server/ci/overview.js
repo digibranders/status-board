@@ -4,6 +4,8 @@ const { LIST_COLUMNS, cpuCountOf, isStale, ownRuns, toPublicRuns } = require("./
 
 const OVERVIEW_RANGES = ["1h", "6h", "24h"];
 const DEFAULT_RANGE = "6h";
+// The agent reports every 30 seconds; a newer-than-this sample still counts as live
+const LIVE_SAMPLE_SEC = 60;
 
 /**
  * When each waiting job is expected to start, given the running job and the queue order.
@@ -92,7 +94,9 @@ async function getOverview(userId, options, nowSec) {
     ];
 
     const { points } = await getSeries(userId, machine.id, { scope: 0, range }, nowSec);
-    const newest = points[points.length - 1] ?? null;
+    const last = points[points.length - 1] ?? null;
+    // An agent that stopped reporting leaves an old sample, which must not read as the live load
+    const newest = last && nowSec - last.ts <= LIVE_SAMPLE_SEC ? last : null;
     const cpuCount = cpuCountOf(machine.facts);
 
     let running = null;

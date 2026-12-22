@@ -67,7 +67,7 @@ function ciSocketHandler(socket) {
 
     handle("getCiSummary", () => queries.getSummary(socket.userID));
     handle("getCiOverview", (options) => overview.getOverview(socket.userID, options, Math.floor(Date.now() / 1000)));
-    handle("getCiAttention", async () => ({ items: await attention.getAttention(socket.userID, Math.floor(Date.now() / 1000)) }));
+    handle("getCiAttention", async (options) => ({ items: await attention.getAttention(socket.userID, Math.floor(Date.now() / 1000), options) }));
     handle("getCiRepos", (options) => aggregates.getRepos(socket.userID, options, Math.floor(Date.now() / 1000)));
     handle("getCiWorkflows", (options) => aggregates.getWorkflows(socket.userID, options, Math.floor(Date.now() / 1000)));
     handle("getCiCapacity", (options) => aggregates.getCapacity(socket.userID, options, Math.floor(Date.now() / 1000)));

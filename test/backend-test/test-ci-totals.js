@@ -115,6 +115,21 @@ describe("finalizeRuns", () => {
         assert.strictEqual(Boolean(row.metrics_final), true);
     });
 
+    test("a completed run with no end time is finalised with null totals", async () => {
+        await R.knex("ci_run").update({ completed_at: null });
+        assert.strictEqual(await finalizeRuns(serverId, 1100), 1);
+        const row = await R.knex("ci_run").first();
+        assert.strictEqual(row.cpu_seconds, null);
+        assert.strictEqual(Boolean(row.metrics_final), true);
+    });
+
+    test("two passes at once count a run once", async () => {
+        await addMetrics();
+        await R.knex("server").where({ id: serverId }).update({ last_seq: 1080 });
+        const counts = await Promise.all([finalizeRuns(serverId, 1100), finalizeRuns(serverId, 1100)]);
+        assert.strictEqual(counts[0] + counts[1], 1);
+    });
+
     test("finalizeAllRunners covers every runner server", async () => {
         await addMetrics();
         await R.knex("server").where({ id: serverId }).update({ last_seq: 1080 });

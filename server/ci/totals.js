@@ -62,11 +62,12 @@ async function finalizeRuns(serverId, nowSec = Math.floor(Date.now() / 1000)) {
     const runs = await R.knex("ci_run").where({ server_id: serverId, status: "completed", metrics_final: false });
     let finalised = 0;
     for (const run of runs) {
-        if (run.completed_at === null || (lastSeq < run.completed_at && run.completed_at >= nowSec - LATE_SEC)) {
+        // A run with no end has no series to wait for, so it is finalised with null totals
+        if (run.completed_at !== null && lastSeq < run.completed_at && run.completed_at >= nowSec - LATE_SEC) {
             continue;
         }
         const rows =
-            run.started_at === null
+            run.started_at === null || run.completed_at === null
                 ? []
                 : await R.knex("server_metric")
                       .where({ server_id: serverId, scope: 0, res: 0 })
@@ -74,8 +75,9 @@ async function finalizeRuns(serverId, nowSec = Math.floor(Date.now() / 1000)) {
                       .orderBy("ts")
                       .select("ts", "cpu", "mem", "mem_total");
         const totals = computeTotals(run, rows);
-        await R.knex("ci_run")
-            .where({ id: run.id })
+        // The guard keeps a second pass that read the same run from counting it again
+        const changed = await R.knex("ci_run")
+            .where({ id: run.id, metrics_final: false })
             .update({
                 cpu_seconds: totals?.cpuSeconds ?? null,
                 mem_peak: totals?.memPeak ?? null,
@@ -83,7 +85,9 @@ async function finalizeRuns(serverId, nowSec = Math.floor(Date.now() / 1000)) {
                 samples: totals ? JSON.stringify(totals.samples) : null,
                 metrics_final: true,
             });
-        finalised++;
+        if (changed > 0) {
+            finalised++;
+        }
     }
     return finalised;
 }

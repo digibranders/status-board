@@ -137,6 +137,17 @@ describe("getOverview", () => {
         assert.ok(o.lanes[0].runs.some((r) => r.id === id));
     });
 
+    test("a host sample older than two report intervals is not shown as the live load", async () => {
+        await addRun({ status: "in_progress", conclusion: null, started_at: nowSec - 185, completed_at: null });
+        await addHost(nowSec - 300, { cpu: 3500, mem: 5e9, load1: 2.5 });
+        const o = await getOverview("alice", { range: "1h" }, nowSec);
+        assert.strictEqual(o.running.cpuMillicores, null);
+        assert.strictEqual(o.running.memBytes, null);
+        assert.strictEqual(o.load1, null);
+        // The chart still has the sample
+        assert.strictEqual(o.series.length, 1);
+    });
+
     test("with nothing running idleSince is the last completion, and a stale run is not running", async () => {
         await addRun({ completed_at: nowSec - 300, started_at: nowSec - 360 });
         await addRun({ status: "in_progress", conclusion: null, started_at: nowSec - 30000, completed_at: null, job_name: "old" });

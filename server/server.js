@@ -236,8 +236,12 @@ app.use(
 );
 
 const serverIngest = createServerIngest({
-    onChange: (userId, serverId) => {
+    onChange: (userId, serverId, isRunner) => {
         io.to(userId).emit("serversChanged", serverId);
+        // Plain servers have no runs to finalise
+        if (!isRunner) {
+            return;
+        }
         finalizeRuns(serverId)
             .then((count) => {
                 if (count > 0) {

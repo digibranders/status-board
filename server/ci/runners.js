@@ -127,10 +127,14 @@ async function newSecret() {
  * @param {number} serverId Server ID
  * @param {{runnerName: string, labels: string | string[]}} input Settings
  * @returns {Promise<{webhookSecret: string}>} The webhook secret
- * @throws {Error} When the name or labels are invalid, or the server is not found
+ * @throws {Error} When the name or labels are invalid, or the server is not found or is not a runner machine
  */
 async function saveRunner(userId, serverId, input) {
     const row = await requireServer(userId, serverId);
+    // A runner machine is created with an empty runner name; a plain server has none
+    if (row.runner_name === null || row.runner_name === undefined) {
+        throw new Error("Server is not a runner machine");
+    }
     const runnerName = typeof input?.runnerName === "string" ? input.runnerName.trim() : "";
     if (!runnerName || runnerName.length > MAX_NAME_LENGTH) {
         throw new Error("Enter the runner name");

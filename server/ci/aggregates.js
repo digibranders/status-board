@@ -1,5 +1,5 @@
 const { USUAL_WINDOW } = require("./constants");
-const { LIST_COLUMNS, ownRuns, toPublicRuns, usualFor } = require("./queries");
+const { jobKey, LIST_COLUMNS, loadHistories, ownRuns, toPublicRuns, usualFor, usualOfHistory } = require("./queries");
 
 const HOUR_SEC = 3600;
 const DAY_SEC = 86400;
@@ -31,17 +31,18 @@ function cleanOffset(options) {
  * @returns {Promise<object[]>} PublicRuns that started and ended no earlier than from
  */
 async function loadRuns(userId, from, nowSec) {
-    // shortcut: reads up to 20000 runs of the window in memory, so the sums are wrong past that; move them into SQL when a user has more.
+    // shortcut: reads up to 20000 runs of the window in memory, so the sums miss the oldest runs past that; move them into SQL when a user has more.
     const rows = await ownRuns(userId)
         .whereNotNull("ci_run.started_at")
         .where((q) => q.where("ci_run.completed_at", ">=", from).orWhereNull("ci_run.completed_at"))
         .select(LIST_COLUMNS)
         .orderBy([
-            { column: "ci_run.started_at", order: "asc" },
-            { column: "ci_run.id", order: "asc" },
+            { column: "ci_run.started_at", order: "desc" },
+            { column: "ci_run.id", order: "desc" },
         ])
         .limit(LOAD_CAP);
-    return toPublicRuns(userId, rows, nowSec);
+    // Newest first so the cap drops the oldest runs; the callers want oldest first
+    return toPublicRuns(userId, rows.reverse(), nowSec);
 }
 
 /**
@@ -93,7 +94,12 @@ function groupBy(runs, keyOf) {
     const groups = new Map();
     for (const run of runs) {
         const key = keyOf(run);
-        groups.set(key, [...(groups.get(key) ?? []), run]);
+        const group = groups.get(key);
+        if (group) {
+            group.push(run);
+        } else {
+            groups.set(key, [run]);
+        }
     }
     return groups;
 }
@@ -134,12 +140,18 @@ async function getRepos(userId, options, nowSec) {
  */
 async function getWorkflows(userId, options, nowSec) {
     const runs = await loadFinished(userId, cleanDays(options), nowSec);
-    const jobs = [...groupBy(runs, (r) => JSON.stringify([r.repo, r.workflowName, r.jobName])).values()].map((group) => ({
+    const groups = [...groupBy(runs, (r) => JSON.stringify([r.repo, r.workflowName, r.jobName])).values()];
+    const histories = await loadHistories(
+        userId,
+        groups.map((g) => ({ repo: g[0].repo, workflow_name: g[0].workflowName, job_name: g[0].jobName }))
+    );
+    const jobs = groups.map((group) => ({
         repo: group[0].repo,
         workflowName: group[0].workflowName,
         jobName: group[0].jobName,
         runs: group.length,
-        usualSeconds: usualOf(group),
+        // The job's own usual, as on its run page: its last successes of any age, not only those in the range
+        usualSeconds: usualOfHistory(histories.get(jobKey({ repo: group[0].repo, workflow_name: group[0].workflowName, job_name: group[0].jobName }))),
         worstSeconds: Math.max(...group.map((r) => r.durationSeconds)),
         failedShare: failedShareOf(group),
         memPeak: memPeakOf(group),
@@ -201,4 +213,4 @@ async function getCapacity(userId, options, nowSec) {
     };
 }
 
-module.exports = { getCapacity, getRepos, getWorkflows };
+module.exports = { cleanOffset, getCapacity, getRepos, getWorkflows };

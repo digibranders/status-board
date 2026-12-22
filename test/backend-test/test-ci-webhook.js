@@ -41,11 +41,12 @@ describe("github webhook endpoint", () => {
      * @param {number} opts.id Server ID in the URL
      * @param {boolean} opts.sign Whether to send a signature
      * @param {?string} opts.header Signature header override
+     * @param {string} opts.contentType Content-Type header value
      * @returns {Promise<Response>} Fetch response
      */
-    async function post(body, { event = "workflow_job", secret = good, id = serverId, sign: signed = true, header = null } = {}) {
+    async function post(body, { event = "workflow_job", secret = good, id = serverId, sign: signed = true, header = null, contentType = "application/json" } = {}) {
         const raw = typeof body === "string" ? body : JSON.stringify(body);
-        const headers = { "content-type": "application/json", "x-github-event": event };
+        const headers = { "content-type": contentType, "x-github-event": event };
         if (header !== null) {
             headers["x-hub-signature-256"] = header;
         } else if (signed) {
@@ -82,6 +83,18 @@ describe("github webhook endpoint", () => {
     after(async () => {
         httpServer.close();
         await testDb.destroy();
+    });
+
+    test("a signed ping with a form content type is refused and does not connect the runner", async () => {
+        const formId = (await servers.createServer("alice", { name: "form-box", runner: true })).server.id;
+        const secret = (await saveRunner("alice", formId, { runnerName: "digi-02", labels: "self-hosted" })).webhookSecret;
+        const form = "payload=" + encodeURIComponent(JSON.stringify({ zen: "x" }));
+        const refused = await post(form, { event: "ping", id: formId, secret, contentType: "application/x-www-form-urlencoded" });
+        assert.strictEqual(refused.status, 400);
+        assert.strictEqual((await getRunnerSetup("alice", formId)).verified, false);
+        const accepted = await post({ zen: "x" }, { event: "ping", id: formId, secret, contentType: "application/json; charset=utf-8" });
+        assert.strictEqual(accepted.status, 200);
+        assert.strictEqual((await getRunnerSetup("alice", formId)).verified, true);
     });
 
     test("a signed ping marks the runner connected", async () => {
