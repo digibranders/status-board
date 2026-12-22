@@ -300,12 +300,13 @@ describe("run queries", () => {
         await live(8004, "queued", { queued_at: nowSec - 91000 }); // stale, and older than a day
         await addRun({ startedAt: nowSec - 7200, seconds: 100, conclusion: "failure" });
         await addRun({ startedAt: nowSec - 3600, seconds: 100 });
+        await addRun({ startedAt: nowSec - 1800, seconds: 100, conclusion: "timed_out" });
         await addRun({ startedAt: nowSec - 2 * DAY, seconds: 100, conclusion: "failure" });
 
         const summary = await getSummary("alice", nowSec);
         assert.strictEqual(summary.running, 1);
         assert.strictEqual(summary.queued, 1);
-        assert.deepStrictEqual(summary.today, { runs: 4, failed: 1 });
+        assert.deepStrictEqual(summary.today, { runs: 5, failed: 2 });
         assert.strictEqual(summary.recent.length, 5);
         assert.strictEqual(summary.recent[0].status, "queued");
         assert.strictEqual(summary.recent[0].queuedAt, nowSec - 60);

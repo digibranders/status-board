@@ -214,6 +214,7 @@ const { createErrorIngestRouter } = require("./routers/error-ingest-router");
 const { createErrorUploadRouter } = require("./routers/error-upload-router");
 const { errorSocketHandler } = require("./socket-handlers/error-socket-handler");
 const { serverSocketHandler } = require("./socket-handlers/server-socket-handler");
+const { ciSocketHandler } = require("./socket-handlers/ci-socket-handler");
 const { projectBrandsSocketHandler } = require("./socket-handlers/project-brands-socket-handler");
 const { createServerIngest } = require("./servers/ingest");
 const { createServerAgentRouter } = require("./routers/server-agent-router");
@@ -1335,6 +1336,7 @@ app.use(function (req, res, next) {
         monitorToolsSocketHandler(socket);
         errorSocketHandler(socket);
         serverSocketHandler(socket, { startMonitor });
+        ciSocketHandler(socket);
         projectBrandsSocketHandler(socket);
         remoteBrowserSocketHandler(socket);
         generalSocketHandler(socket, server);

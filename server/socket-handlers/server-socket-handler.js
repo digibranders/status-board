@@ -51,7 +51,7 @@ function serverSocketHandler(socket, hooks = {}) {
         });
     };
 
-    handle("getFleet", () => metrics.getFleet(socket.userID));
+    handle("getFleet", (options) => metrics.getFleet(socket.userID, undefined, options));
     handle("getServer", async (serverId) => ({
         server: await metrics.getServerDetail(socket.userID, serverId),
     }));

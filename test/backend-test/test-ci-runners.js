@@ -88,6 +88,17 @@ describe("runner settings", () => {
         await assert.rejects(() => getRunnerSetup("bob", runnerId), { message: "Server not found" });
     });
 
+    test("an unreadable stored secret reads as null so the admin can still rotate it", async () => {
+        const good = await R.knex("server").where({ id: runnerId }).first("webhook_secret");
+        await R.knex("server").where({ id: runnerId }).update({ webhook_secret: "not-a-valid-ciphertext" });
+        const setup = await getRunnerSetup("alice", runnerId);
+        assert.strictEqual(setup.webhookSecret, null);
+        assert.strictEqual(setup.runnerName, "digi-01");
+        const rotated = await rotateWebhookSecret("alice", runnerId);
+        assert.strictEqual((await getRunnerSetup("alice", runnerId)).webhookSecret, rotated.webhookSecret);
+        await R.knex("server").where({ id: runnerId }).update({ webhook_secret: good.webhook_secret });
+    });
+
     test("getRunnerSetup reports the runner name detected from the snapshot", async () => {
         await R.knex("server")
             .where({ id: runnerId })

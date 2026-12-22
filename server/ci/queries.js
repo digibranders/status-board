@@ -399,7 +399,7 @@ async function getSummary(userId, nowSec = Math.floor(Date.now() / 1000)) {
     const since = nowSec - DAY_SEC;
     const today = await ownRuns(userId)
         .whereRaw(`${TIME_SQL} >= ?`, [since])
-        .select({ failed: R.knex.raw("coalesce(sum(case when ci_run.conclusion = 'failure' then 1 else 0 end), 0)") })
+        .select({ failed: R.knex.raw("coalesce(sum(case when ci_run.conclusion in ('failure', 'timed_out') then 1 else 0 end), 0)") })
         .count({ runs: "*" })
         .first();
 

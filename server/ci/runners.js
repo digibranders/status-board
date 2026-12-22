@@ -87,7 +87,7 @@ async function markVerified(serverId) {
  * Read the runner settings of a server, with the runner name the agent detected.
  * @param {string} userId Owner user ID
  * @param {number} serverId Server ID
- * @returns {Promise<{runnerName: string, labels: string[], detectedName: ?string, verified: boolean, webhookSecret: ?string}>} Settings
+ * @returns {Promise<{runnerName: string, labels: string[], detectedName: ?string, verified: boolean, webhookSecret: ?string}>} Settings, with a null secret when the stored one cannot be read
  * @throws {Error} When the server is not found
  */
 async function getRunnerSetup(userId, serverId) {
@@ -98,12 +98,18 @@ async function getRunnerSetup(userId, serverId) {
     } catch {
         // an unreadable snapshot only means nothing is detected
     }
+    let webhookSecret = null;
+    try {
+        webhookSecret = await loadWebhookSecret(row);
+    } catch {
+        // an unreadable secret must not block the admin from rotating it
+    }
     return {
         runnerName: row.runner_name ?? "",
         labels: splitLabels(row.runner_labels),
         detectedName: detectRunnerName(snapshot),
         verified: !!row.webhook_verified_at,
-        webhookSecret: await loadWebhookSecret(row),
+        webhookSecret,
     };
 }
 
