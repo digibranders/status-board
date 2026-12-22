@@ -15,6 +15,7 @@ const { recordCheckIn, recordReport } = require("../../server/heartbeats/record"
 const { listRuns } = require("../../server/heartbeats/runs");
 const { cleanOptions } = require("../../server/monitors/options");
 const manage = require("../../server/monitors/manage");
+const { proposeChecks } = require("../../server/monitors/propose");
 const { tryMonitor } = require("../../server/monitors/trial");
 const { readFeed, problemOf } = require("../../server/monitor-types/vendor");
 const { runSteps } = require("../../server/monitor-types/real-browser-monitor-type");
@@ -391,6 +392,41 @@ describe("Newer checks", () => {
         const row = await R.knex("monitor").where({ id }).first();
         assert.deepStrictEqual([row.interval, row.severity, row.user_id], [7200, "low", "user-a"]);
         await assert.rejects(manage.bulkEdit("user-b", [id], { interval: 60 }), /not found/);
+    });
+
+    test("a website is looked at, and its checks go in a new group", async () => {
+        const shop = express();
+        shop.get("/", (req, res) => res.send("<h1>Shop</h1>"));
+        shop.get("/api/health", (req, res) => res.json({ ok: true }));
+        shop.get("/sitemap.xml", (req, res) => {
+            const own = `http://${req.headers.host}`;
+            const list = ["/", "/a/b/deep", "/pricing"].map((path) => `<url><loc>${own}${path}</loc></url>`);
+            res.type("xml").send(`<urlset>${list.join("")}<url><loc>http://elsewhere.test/x</loc></url></urlset>`);
+        });
+        const listener = shop.listen(0, "127.0.0.1");
+        await new Promise((resolve) => listener.once("listening", resolve));
+        const origin = `http://127.0.0.1:${listener.address().port}`;
+        try {
+            await assert.rejects(proposeChecks("user-a", origin, false), /own this website/);
+            await assert.rejects(proposeChecks("user-a", "not a domain", true), /Invalid domain/);
+            const { checks, domainExpiry } = await proposeChecks("user-a", origin, true);
+            assert.deepStrictEqual(
+                checks.map(({ url, kind }) => [url.replace(origin, ""), kind]),
+                [["/", "home"], ["/api/health", "api"], ["/pricing", "page"], ["/a/b/deep", "page"]]
+            );
+            assert.strictEqual(domainExpiry, false);
+            const urls = checks.slice(0, 2).map(({ url }) => url);
+            const settings = { interval: 3600, group: "Shop", newGroup: true, owned: true, domainExpiry: [urls[0]] };
+            const { ids } = await manage.addWebsites("user-a", urls, settings);
+            const group = await R.knex("monitor").where({ name: "Shop", type: "group" }).first();
+            const rows = await R.knex("monitor").whereIn("id", ids).orderBy("id");
+            assert.deepStrictEqual(rows.map((row) => row.parent), [group.id, group.id]);
+            assert.deepStrictEqual(rows.map((row) => Boolean(row.domain_expiry_notification)), [true, false]);
+            assert.strictEqual((await proposeChecks("user-a", origin, true)).checks[0].known, true);
+        } finally {
+            listener.closeAllConnections();
+            listener.close();
+        }
     });
 
     test("a monitor that goes down keeps the old path through the check loop", async () => {

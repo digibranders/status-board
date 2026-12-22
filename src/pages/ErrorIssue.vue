@@ -238,6 +238,24 @@
                             </small>
                         </section>
 
+                        <section v-if="suspects?.commitUrl" class="ui-issue__panel ui-issue__cause">
+                            <h2>{{ $t("errorLikelyCause") }}</h2>
+                            <ul v-if="suspects.commits?.length > 0" class="ui-issue__activity">
+                                <li v-for="commit in suspects.commits" :key="commit.sha">
+                                    <a :href="commit.url" target="_blank" rel="noopener noreferrer">{{ commit.title }}</a>
+                                    <p>{{ commit.author }}</p>
+                                    <small>{{ $t("errorCommitChanged", { files: commit.files.join(", ") }) }}</small>
+                                </li>
+                            </ul>
+                            <template v-else>
+                                <p>{{ $t("errorCameWith", { release: shortRelease(suspects.release) }) }}</p>
+                                <small v-if="suspects.commits">{{ $t("errorNoCommitInStack") }}</small>
+                            </template>
+                            <a :href="suspects.compareUrl || suspects.commitUrl" target="_blank" rel="noopener noreferrer">
+                                {{ suspects.compareUrl ? $t("errorCompareRelease") : $t("errorReleaseCommit") }}
+                            </a>
+                        </section>
+
                         <section v-if="tags.length > 0" class="ui-issue__panel">
                             <h2>{{ $t("Tags") }}</h2>
                             <div v-for="tag in tags" :key="tag.key" class="ui-issue__tag">
@@ -334,6 +352,7 @@ export default {
             markers: [],
             merged: [],
             feedback: [],
+            suspects: null,
             people: [],
             note: "",
         };
@@ -450,11 +469,13 @@ export default {
         id() {
             this.loading = true;
             this.load();
+            this.loadSuspects();
         },
     },
     mounted() {
         this.callErrors("getErrorPeople").then((res) => (this.people = res.people));
         this.load();
+        this.loadSuspects();
     },
     methods: {
         fixPrompt,
@@ -485,6 +506,19 @@ export default {
                 })
                 .catch(() => (this.issue = null))
                 .finally(() => (this.loading = false));
+        },
+        /** @returns {void} */
+        loadSuspects() {
+            const { id } = this;
+            this.suspects = null;
+            // The server refuses this to people limited to brands
+            if (!this.$root.access.brands) {
+                this.$root.getSocket().emit("getErrorSuspects", id, (res) => {
+                    if (res.ok && id === this.id) {
+                        this.suspects = res;
+                    }
+                });
+            }
         },
         setStatus(status, options = {}) {
             this.callErrors("updateErrorIssues", [this.id], status, options).then(() => this.load(this.ids.current));
@@ -810,6 +844,16 @@ export default {
 
 .ui-issue__note > :first-child {
     width: 100%;
+}
+
+.ui-issue__cause {
+    font-size: var(--text-size-body-sm);
+}
+
+.ui-issue__cause a {
+    color: var(--color-accent-400);
+    text-decoration: underline;
+    overflow-wrap: anywhere;
 }
 
 .ui-issue__activity {

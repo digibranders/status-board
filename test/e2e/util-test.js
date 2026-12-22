@@ -70,6 +70,14 @@ export async function restoreSqliteSnapshot() {
  * @returns {Promise<void>}
  */
 export async function selectOption(page, testId, value) {
+    // The add form shows the list of every type only after this choice
+    const other = page.getByTestId("monitor-type-other");
+    if (testId === "monitor-type-select") {
+        await other.or(page.getByTestId(testId)).first().waitFor();
+        if (await other.isVisible()) {
+            await other.click();
+        }
+    }
     await page.getByTestId(testId).click();
     await page.locator(`[role="option"][data-value="${value}"]`).click();
 }

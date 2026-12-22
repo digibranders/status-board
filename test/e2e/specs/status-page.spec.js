@@ -38,7 +38,7 @@ test.describe("Status Page", () => {
         // Set up a monitor that can be added to the Status Page
         await page.goto("./add");
         await login(page);
-        await expect(page.getByTestId("monitor-type-select")).toBeVisible();
+        await expect(page.getByTestId("monitor-type-other")).toBeVisible();
         await selectOption(page, "monitor-type-select", "http");
         await page.getByTestId("friendly-name-input").fill(monitorName);
         await page.getByTestId("url-input").fill(monitorUrl);
@@ -238,7 +238,7 @@ test.describe("Status Page", () => {
         await login(page);
 
         // Create first monitor with script tag payload
-        await expect(page.getByTestId("monitor-type-select")).toBeVisible();
+        await expect(page.getByTestId("monitor-type-other")).toBeVisible();
         await selectOption(page, "monitor-type-select", "http");
         await page.getByTestId("friendly-name-input").fill(maliciousMonitorName1);
         await page.getByTestId("url-input").fill("https://malicious1.example.com");

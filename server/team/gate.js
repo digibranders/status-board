@@ -41,6 +41,7 @@ const READ = [
     "getErrorProjects",
     "getErrorReleases",
     "getErrorRules",
+    "getErrorSuspects",
     "getErrorViews",
     "getEscalationPolicies",
     "getFleet",
@@ -58,6 +59,7 @@ const READ = [
     "getServerProjects",
     "getServerSeries",
     "getServerStacked",
+    "getSlowSuggestion",
     "getStatusPage",
     "getVendorComponents",
     "getVendors",
@@ -74,6 +76,8 @@ const EDIT = [
     "addMonitorTag",
     "addTag",
     "addWebsites",
+    // The report names errors and servers of every brand, so people limited to brands cannot ask
+    "askIncidentSummary",
     "bulkEditMonitors",
     "clearEvents",
     "clearHeartbeats",
@@ -93,6 +97,7 @@ const EDIT = [
     "pauseMonitor",
     "postIncident",
     "postIncidentUpdate",
+    "proposeWebsite",
     "resolveIncident",
     "resumeMaintenance",
     "resumeMonitor",
@@ -186,6 +191,7 @@ const NOT_AUDITED = new Set([
     ...READ,
     ...ADMIN.filter((event) => /^(get|check|test|preview|suggest|init)/.test(event)),
     "testMonitor",
+    "proposeWebsite",
 ]);
 
 const always = () => true;
@@ -336,6 +342,8 @@ function cleanAnswer(access, event, answer) {
             nearby: answer.nearby.filter(({ monitorId }) => seesMonitor(access.scope, monitorId)),
             errors: [],
             serverEvents: [],
+            // Written from what happened in every brand
+            timeline: answer.timeline.filter(({ kind }) => kind !== "ai_summary"),
         };
     }
     return answer;

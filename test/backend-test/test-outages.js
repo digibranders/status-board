@@ -10,6 +10,8 @@ const TestDB = require("../mock-testdb");
 const Database = require("../../server/database");
 const { createOutageEngine } = require("../../server/outages/engine");
 const { addOutageNote, clearOldOutages, getOutage, listOutages } = require("../../server/outages/queries");
+const { reportSummary, requestSummary } = require("../../server/outages/summary");
+const { Notification } = require("../../server/notification");
 const { normalizePolicy, nextStep, quietMinutesLeft } = require("../../server/outages/policy");
 const { SlowTracker } = require("../../server/outages/slow");
 const { askOtherLocations, publicTarget, traceRoute } = require("../../server/outages/confirm");
@@ -280,6 +282,47 @@ describe("outage engine", () => {
         await assert.rejects(addOutageNote("user-b", outage.id, "comment", "x"), /not found/);
         const found = await listOutages({ userId: "user-a", state: "open", search: "502" });
         assert.deepStrictEqual([found.incidents.length, found.open, found.total], [1, 1, 1]);
+    });
+
+    test("the AI answers once for each request, and a failed request can be repeated", async () => {
+        const outage = await open(await insertMonitor("Asked", mail, { url: "https://u:p@example.com/a?token=s3cret" }), "HTTP 502");
+        await assert.rejects(requestSummary("user-a", outage.id), /Auto-Fix channel/);
+        const config = { type: "aiAgentAutofix", autofixMode: "claude_routine", autofixEndpointUrl: "x", autofixBearerToken: "x" };
+        const [channel] = await R.knex("notification").insert({
+            name: "Agent",
+            config: JSON.stringify(config),
+            active: true,
+            user_id: "user-a",
+        });
+        const { aiAgentAutofix } = Notification.providerList ?? (Notification.init(), Notification.providerList);
+        let payload;
+        aiAgentAutofix.dispatch = async (notification, mode, body) => {
+            payload = body;
+            if (!body.incidentKey) {
+                throw new Error("unreachable");
+            }
+            return { message: "ok", sessionUrl: "https://claude.ai/code/session_x" };
+        };
+        try {
+            await assert.rejects(reportSummary("user-a", outage.id, "Nobody asked"), /no summary was asked/);
+            await requestSummary("user-a", outage.id);
+            assert.match(payload.text, /add_incident_summary[^]*Address: https:\/\/example\.com\/a\n/);
+            assert.doesNotMatch(payload.text, /s3cret|u:p/);
+            await assert.rejects(requestSummary("user-a", outage.id), /on its way/);
+            await assert.rejects(reportSummary("user-b", outage.id, "x"), /not found/);
+            await reportSummary("user-a", outage.outage_key, "The upstream was restarted.");
+            await assert.rejects(reportSummary("user-a", outage.id, "Again"), /no summary was asked/);
+
+            aiAgentAutofix.dispatch = async () => {
+                throw new Error("unreachable");
+            };
+            await assert.rejects(requestSummary("user-a", outage.id), /unreachable/);
+            const { timeline } = await getOutage("user-a", outage.id);
+            assert.deepStrictEqual(timeline.map(({ kind }) => kind), ["failed", "ai_asked", "ai_summary"]);
+        } finally {
+            delete aiAgentAutofix.dispatch;
+            await R.knex("notification").where({ id: channel }).delete();
+        }
     });
 
     test("alert options survive a save and a load", async () => {

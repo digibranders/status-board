@@ -2,7 +2,12 @@
 
 Date: 22 December 2026. Compares Sentry, Better Stack and UptimeRobot with Statusboard, and turns the gaps into a build plan.
 
-**Status, 22 December 2026.** Phases 0 to 6 are built, apart from 6.3 (full logs, traces and session replay), which waits for a decision by the owner.
+**Status, 22 December 2026.** Phases 0 to 6 are built, with these exceptions:
+
+- **6.3** (full logs, traces and session replay) waits for a decision by the owner.
+- **2.4** Likely commits need a GitHub token on the server and source maps from the apps. Without them the issue only links the changes of the release.
+- **4.5** `EditMonitor.vue` and `StatusPage.vue` are not split into smaller files.
+- Crash-free sessions are not recorded.
 
 **How this was done.** I used the live accounts for all three products (read-only), their public docs, the live Statusboard, and this repo. Marks used below:
 

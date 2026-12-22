@@ -50,6 +50,15 @@
                             <template #icon><font-awesome-icon icon="copy" /></template>
                             {{ $t("incidentCopyForAi") }}
                         </AppButton>
+                        <AppButton
+                            v-if="$root.canEdit"
+                            variant="secondary"
+                            :loading="asking"
+                            :disabled="awaitingSummary"
+                            @click="askForSummary"
+                        >
+                            {{ awaitingSummary ? $t("incidentSummaryAwaited") : $t("incidentAskSummary") }}
+                        </AppButton>
                     </div>
                 </header>
 
@@ -94,7 +103,10 @@
                                     <!-- eslint-disable-next-line vue/no-v-html -->
                                     <div v-if="entry.html" class="ui-incident__markdown" v-html="entry.html" />
                                     <pre v-else-if="entry.kind === 'route'">{{ entry.body }}</pre>
-                                    <p v-else-if="entry.body">{{ entry.body }}</p>
+                                    <p v-else-if="entry.kind === 'ai_asked' && entry.body">
+                                        <a :href="entry.body" target="_blank" rel="noopener noreferrer">{{ $t("incidentOpenSession") }}</a>
+                                    </p>
+                                    <p v-else-if="entry.body" :class="{ 'ui-incident__summary': entry.kind === 'ai_summary' }">{{ entry.body }}</p>
                                 </li>
                             </ol>
                             <form v-if="$root.canRespond" class="ui-incident__note" @submit.prevent="addNote">
@@ -211,7 +223,11 @@ const LABELS = {
     acknowledged: "Acknowledged",
     comment: "Note",
     postmortem: "Post-mortem",
+    ai_asked: "incidentEventAiAsked",
+    ai_summary: "incidentEventAiSummary",
 };
+// The server lets people ask again after this time
+const SUMMARY_WAIT_MINUTES = 10;
 const TONES = { failed: "down", undelivered: "down", local: "pending", recovered: "up" };
 
 export default {
@@ -219,6 +235,7 @@ export default {
         return {
             loading: true,
             saving: false,
+            asking: false,
             detail: null,
             note: "",
             noteKind: "comment",
@@ -279,6 +296,11 @@ export default {
                 };
             });
         },
+        /** @returns {boolean} Was a summary asked for a short while ago and has not come yet? */
+        awaitingSummary() {
+            const last = this.detail.timeline.filter(({ kind }) => kind === "ai_asked" || kind === "ai_summary").at(-1);
+            return last?.kind === "ai_asked" && this.now.diff(this.$root.toDayjs(last.at), "minute") < SUMMARY_WAIT_MINUTES;
+        },
         /** @returns {object[]} Services that failed around the same time and sent their last log lines */
         withLog() {
             return this.detail.serverEvents.filter(({ log }) => log);
@@ -338,6 +360,17 @@ export default {
                 this.saving = false;
                 if (res.ok) {
                     this.note = "";
+                    this.load();
+                } else {
+                    this.$root.toastError(res.msg);
+                }
+            });
+        },
+        askForSummary() {
+            this.asking = true;
+            this.$root.getSocket().emit("askIncidentSummary", this.incident.id, (res) => {
+                this.asking = false;
+                if (res.ok) {
                     this.load();
                 } else {
                     this.$root.toastError(res.msg);
@@ -539,6 +572,17 @@ export default {
     margin: 0;
     color: var(--text-secondary);
     overflow-wrap: anywhere;
+}
+
+.ui-incident__timeline a {
+    color: var(--color-accent-400);
+    text-decoration: underline;
+}
+
+.ui-incident__timeline .ui-incident__summary {
+    max-width: 65ch;
+    white-space: pre-wrap;
+    color: var(--text-primary);
 }
 
 .ui-incident__note {

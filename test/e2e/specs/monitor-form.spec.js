@@ -9,7 +9,7 @@ import { login, openMonitorAdvanced, restoreSqliteSnapshot, screenshot, selectOp
  */
 async function selectMonitorType(page, monitorType = "dns") {
     const monitorTypeSelect = page.getByTestId("monitor-type-select");
-    await expect(monitorTypeSelect).toBeVisible();
+    await expect(page.getByTestId("monitor-type-other")).toBeVisible();
     await selectOption(page, "monitor-type-select", monitorType);
 
     // The dropdown closes after choosing and the trigger shows the chosen type

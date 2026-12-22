@@ -2,6 +2,7 @@ const { McpServer } = require("@modelcontextprotocol/sdk/server/mcp.js");
 const { z } = require("zod");
 const service = require("./service");
 const manage = require("../monitors/manage");
+const { MAX_SUMMARY } = require("../outages/summary");
 const { DASHBOARD_APP_URI, renderDashboardAppHtml } = require("./ui-app");
 const packageJson = require("../../package.json");
 
@@ -349,7 +350,7 @@ function createStatusboardMcpServer(authContext) {
         {
             title: "Create or Change a Monitor",
             description:
-                "Create a monitor, or change one when monitorId is given. Fields: name, type, url, hostname, port, interval, retryInterval, retries, timeout, method, statusCodes, keyword, invertKeyword, jsonPath, jsonPathOperator, expectedValue, conditions, options, severity, group, channels, recoveryChecks, slowMs, runbook, description, active. Fields left out keep their value.",
+                "Create a monitor, or change one when monitorId is given. Fields: name, type, url, hostname, port, interval, retryInterval, retries, timeout, method, statusCodes, keyword, invertKeyword, jsonPath, jsonPathOperator, expectedValue, conditions, options, domainExpiry, severity, group, channels, recoveryChecks, slowMs, runbook, description, active. Fields left out keep their value.",
             inputSchema: {
                 monitorId: z.number().int().positive().optional(),
                 fields: z.record(z.string(), z.unknown()),
@@ -432,6 +433,24 @@ function createStatusboardMcpServer(authContext) {
             assertScope(authContext, "mcp:write");
             const result = await service.reportAutofixResult(userId, issueId, { outcome, prUrl, summary });
             return okToolResult(`Recorded the auto-fix result for issue #${issueId}.`, result);
+        }
+    );
+
+    server.registerTool(
+        "add_incident_summary",
+        {
+            title: "Add Incident Summary",
+            description:
+                "Call this once, when a Statusboard request asked you to summarize an incident. The text is plain text for the owner: the likely cause, the evidence for it, and what to check first. Only one answer is accepted per request.",
+            inputSchema: {
+                incidentKey: z.string().min(3),
+                summary: z.string().min(1).max(MAX_SUMMARY),
+            },
+        },
+        async ({ incidentKey, summary }) => {
+            assertScope(authContext, "mcp:write");
+            const result = await service.addIncidentSummary(userId, incidentKey, summary);
+            return okToolResult(`Added the summary to incident ${incidentKey}.`, result);
         }
     );
 

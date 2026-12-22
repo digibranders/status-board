@@ -2,6 +2,7 @@ const { R } = require("redbean-node");
 const { checkLogin } = require("../util-server");
 const { log } = require("../../src/util");
 const { addOutageNote, getOutage, listOutages } = require("../outages/queries");
+const { requestSummary } = require("../outages/summary");
 const { normalizePolicy } = require("../outages/policy");
 
 const MAX_PAGE = 100;
@@ -57,6 +58,11 @@ function outageSocketHandler(socket) {
     handle("getOutage", (id) => getOutage(socket.userID, id));
     handle("addOutageNote", async (id, kind, text) => {
         await addOutageNote(socket.userID, id, kind, text, socket.access?.accountId);
+        return {};
+    });
+
+    handle("askIncidentSummary", async (id) => {
+        await requestSummary(socket.userID, id, socket.access?.accountId);
         return {};
     });
 

@@ -102,6 +102,14 @@ function setOutageEmitter(fn) {
 }
 
 /**
+ * @param {string} userId Whose open pages should load their incidents again
+ * @returns {void}
+ */
+function tellBrowsers(userId) {
+    emitter(userId);
+}
+
+/**
  * @param {number} intervalMs Time between rounds
  * @returns {NodeJS.Timeout} Timer that never keeps the process alive
  */
@@ -111,4 +119,4 @@ function startOutageTick(intervalMs = 5000) {
     return timer;
 }
 
-module.exports = { getOutageEngine, onStateChange, setOutageEmitter, startOutageTick };
+module.exports = { getOutageEngine, onStateChange, setOutageEmitter, startOutageTick, tellBrowsers };
