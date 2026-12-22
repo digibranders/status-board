@@ -14,6 +14,7 @@ const path = require("path");
 const axios = require("axios");
 const { isSSL, sslKey, sslCert, sslKeyPassphrase } = require("./config");
 const { getSession, getDisableAuthSession } = require("./better-auth");
+const { getSessionFromBearer } = require("./mobile/session");
 // DO NOT IMPORT HERE IF THE MODULES USED `StatusboardServer.getInstance()`, put at the bottom of this file instead.
 
 /**
@@ -131,6 +132,8 @@ class StatusboardServer {
         StatusboardServer.monitorTypeList["sftp"] = new SFTPMonitorType();
         StatusboardServer.monitorTypeList["oracledb"] = new OracleDbMonitorType();
         StatusboardServer.monitorTypeList["ntp"] = new NTPMonitorType();
+        StatusboardServer.monitorTypeList["vendor"] = new VendorMonitorType();
+        StatusboardServer.monitorTypeList["server-metric"] = new ServerMetricMonitorType();
         StatusboardServer.monitorTypeList["server-agent"] = new ServerAgentMonitorType();
         StatusboardServer.monitorTypeList["server-project"] = new ServerProjectMonitorType();
 
@@ -209,11 +212,15 @@ class StatusboardServer {
             try {
                 let session;
                 if (!(await Settings.get("disableAuth"))) {
-                    session = await getSession(req.headers.cookie);
+                    // The mobile app sends its token instead of a cookie
+                    session =
+                        (await getSession(req.headers.cookie)) ?? (await getSessionFromBearer(req.headers.authorization));
                 } else {
                     session = await getDisableAuthSession();
                 }
-                if (session) {
+                const access = session && (await resolveAccess(session.user));
+                // The file names are ids, so nothing says which brand a screenshot is from
+                if (access && !access.brands) {
                     express.static(Database.screenshotDir)(req, res, next);
                 } else {
                     res.sendStatus(401);
@@ -581,7 +588,7 @@ class StatusboardServer {
      */
     disconnectAllSocketClients(userID, currentSocketID = undefined) {
         for (const socket of this.io.sockets.sockets.values()) {
-            if (socket.userID === userID && socket.id !== currentSocketID) {
+            if ((socket.access?.accountId ?? socket.userID) === userID && socket.id !== currentSocketID) {
                 try {
                     socket.emit("refresh");
                     socket.disconnect();
@@ -596,6 +603,7 @@ module.exports = {
 };
 
 // Must be at the end to avoid circular dependencies
+const { resolveAccess } = require("./team/access");
 const { RealBrowserMonitorType } = require("./monitor-types/real-browser-monitor-type");
 const { TailscalePing } = require("./monitor-types/tailscale-ping");
 const { WebSocketMonitorType } = require("./monitor-types/websocket-upgrade");
@@ -623,5 +631,7 @@ const { SFTPMonitorType } = require("./monitor-types/sftp");
 const { OracleDbMonitorType } = require("./monitor-types/oracledb");
 const { NTPMonitorType } = require("./monitor-types/ntp");
 const { ServerAgentMonitorType } = require("./monitor-types/server-agent");
+const { VendorMonitorType } = require("./monitor-types/vendor");
+const { ServerMetricMonitorType } = require("./monitor-types/server-metric");
 const { ServerProjectMonitorType } = require("./monitor-types/server-project");
 const Monitor = require("./model/monitor");

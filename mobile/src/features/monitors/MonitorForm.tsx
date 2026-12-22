@@ -145,7 +145,7 @@ export function MonitorForm({ title, type, initial, submitLabel, busy, error, on
 
                 <Labeled label="Alert through">
                     {channels.length === 0 ? (
-                        <Text tone="tertiary">No channels yet. Add one in the Alerts tab.</Text>
+                        <Text tone="tertiary">No channels yet. Add one under Alerts in the menu.</Text>
                     ) : (
                         <Card style={styles.channelCard}>
                             {channels.map((channel) => (

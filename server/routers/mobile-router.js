@@ -1,6 +1,8 @@
 const express = require("express");
 const { R } = require("redbean-node");
 const { getSessionFromBearer } = require("../mobile/session");
+const { resolveAccess, seesMonitor } = require("../team/access");
+const { cleanMessage } = require("../team/gate");
 const { listDevices, registerDevice, removeDevice } = require("../mobile/devices");
 const { acknowledge, parseIncidentKey, snooze } = require("../mobile/ack");
 const { getIncidentFeed } = require("../mobile/incidents");
@@ -33,13 +35,14 @@ function createMobileRouter({ onChannelsChanged = () => undefined, engine = null
 
     /**
      * Acknowledge or snooze every incident that is ringing in the named session. A stale session id changes nothing.
-     * @param {string} userId Caller
+     * @param {import("../team/access").Access} access Caller
      * @param {number} sessionId Session the caller names, which must still be the active one
      * @param {(incidentKey: string) => Promise<object>} apply Stores the acknowledgement or snooze for one incident
      * @returns {Promise<number>} How many incidents were changed
      */
-    async function applyToRingingIncidents(userId, sessionId, apply) {
-        const keys = await alarm().activeIncidentKeys(userId, sessionId);
+    async function applyToRingingIncidents({ ownerId: userId, scope }, sessionId, apply) {
+        const ringing = await alarm().activeIncidentKeys(userId, sessionId);
+        const keys = ringing.filter((key) => seesMonitor(scope, parseIncidentKey(key).monitorId));
         for (const incidentKey of keys) {
             await apply(incidentKey);
         }
@@ -53,13 +56,20 @@ function createMobileRouter({ onChannelsChanged = () => undefined, engine = null
             res.status(401).json({ ok: false, msg: "You are not logged in." });
             return;
         }
-        req.userId = session.user.id;
+        const access = await resolveAccess(session.user);
+        if (!access) {
+            res.status(401).json({ ok: false, msg: "You are not on the team any more." });
+            return;
+        }
+        // The data belongs to the owner, the phone to the person
+        req.userId = access.ownerId;
+        req.access = access;
         next();
     });
 
     router.get("/api/mobile/devices", async (req, res) => {
         try {
-            res.json({ ok: true, devices: await listDevices(req.userId) });
+            res.json({ ok: true, devices: await listDevices(req.access.accountId) });
         } catch (e) {
             generalErrorResponse(res, e);
         }
@@ -70,6 +80,7 @@ function createMobileRouter({ onChannelsChanged = () => undefined, engine = null
             const { platform, pushToken, deviceName, appVersion, osVersion, capabilities } = req.body ?? {};
             const device = await registerDevice({
                 userId: req.userId,
+                accountId: req.access.accountId,
                 platform,
                 pushToken,
                 deviceName,
@@ -87,7 +98,7 @@ function createMobileRouter({ onChannelsChanged = () => undefined, engine = null
 
     router.delete("/api/mobile/devices/:id", async (req, res) => {
         try {
-            if (await removeDevice(req.userId, Number(req.params.id))) {
+            if (await removeDevice(req.access.accountId, Number(req.params.id))) {
                 res.json({ ok: true });
             } else {
                 res.status(404).json({ ok: false, msg: "Device not found" });
@@ -104,6 +115,7 @@ function createMobileRouter({ onChannelsChanged = () => undefined, engine = null
                 ok: true,
                 ...(await getIncidentFeed({
                     userId: req.userId,
+                    monitorIds: req.access.scope && [...req.access.scope.monitorIds],
                     state: typeof state === "string" ? state : undefined,
                     before: typeof before === "string" ? before : null,
                     limit: typeof limit === "string" ? Number(limit) : undefined,
@@ -114,20 +126,34 @@ function createMobileRouter({ onChannelsChanged = () => undefined, engine = null
         }
     });
 
-    router.post("/api/mobile/ack", async (req, res) => {
+    const mayRespond = async (req, res, next) => {
+        const { incidentKey } = req.body ?? {};
+        try {
+            const outside = incidentKey !== undefined && !seesMonitor(req.access.scope, parseIncidentKey(incidentKey).monitorId);
+            if (req.access.role === "viewer" || outside) {
+                res.status(403).json({ ok: false, msg: "Your role does not allow this." });
+                return;
+            }
+            next();
+        } catch (e) {
+            generalErrorResponse(res, e);
+        }
+    };
+
+    router.post("/api/mobile/ack", mayRespond, async (req, res) => {
         try {
             const { incidentKey, sessionId } = req.body ?? {};
             if (sessionId !== undefined) {
                 if (!isId(sessionId)) {
                     throw new Error("sessionId must be a number");
                 }
-                const acknowledged = await applyToRingingIncidents(req.userId, sessionId, (key) =>
-                    acknowledge({ userId: req.userId, incidentKey: key })
+                const acknowledged = await applyToRingingIncidents(req.access, sessionId, (key) =>
+                    acknowledge({ userId: req.userId, actorId: req.access.accountId, incidentKey: key })
                 );
                 res.json({ ok: true, acknowledged });
                 return;
             }
-            const state = await acknowledge({ userId: req.userId, incidentKey });
+            const state = await acknowledge({ userId: req.userId, actorId: req.access.accountId, incidentKey });
             await alarm().onSilenced(req.userId);
             res.json({ ok: true, state });
         } catch (e) {
@@ -135,20 +161,20 @@ function createMobileRouter({ onChannelsChanged = () => undefined, engine = null
         }
     });
 
-    router.post("/api/mobile/snooze", async (req, res) => {
+    router.post("/api/mobile/snooze", mayRespond, async (req, res) => {
         try {
             const { incidentKey, sessionId, minutes } = req.body ?? {};
             if (sessionId !== undefined) {
                 if (!isId(sessionId)) {
                     throw new Error("sessionId must be a number");
                 }
-                const snoozed = await applyToRingingIncidents(req.userId, sessionId, (key) =>
-                    snooze({ userId: req.userId, incidentKey: key, minutes })
+                const snoozed = await applyToRingingIncidents(req.access, sessionId, (key) =>
+                    snooze({ userId: req.userId, actorId: req.access.accountId, incidentKey: key, minutes })
                 );
                 res.json({ ok: true, snoozed });
                 return;
             }
-            const state = await snooze({ userId: req.userId, incidentKey, minutes });
+            const state = await snooze({ userId: req.userId, actorId: req.access.accountId, incidentKey, minutes });
             await alarm().onSilenced(req.userId);
             res.json({ ok: true, state });
         } catch (e) {
@@ -170,7 +196,8 @@ function createMobileRouter({ onChannelsChanged = () => undefined, engine = null
 
     router.get("/api/mobile/alarm", async (req, res) => {
         try {
-            res.json({ ok: true, ...(await alarm().getState(req.userId)) });
+            const [state] = cleanMessage(req.access, "alarmState", [await alarm().getState(req.userId)]);
+            res.json({ ok: true, ...state });
         } catch (e) {
             generalErrorResponse(res, e);
         }
@@ -190,7 +217,7 @@ function createMobileRouter({ onChannelsChanged = () => undefined, engine = null
             const incidentKey = req.query.incidentKey;
             const { monitorId } = parseIncidentKey(incidentKey);
             const monitor = await R.getRow("SELECT id FROM monitor WHERE id = ? AND user_id = ?", [monitorId, req.userId]);
-            if (!monitor) {
+            if (!monitor || !seesMonitor(req.access.scope, monitorId)) {
                 throw new Error("Monitor not found");
             }
             res.json({ ok: true, deliveries: await listDeliveries({ incidentKey }) });

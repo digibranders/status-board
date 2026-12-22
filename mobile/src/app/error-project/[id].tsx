@@ -2,7 +2,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from "expo
 import { Bug, MagnifyingGlass } from "phosphor-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Share, StyleSheet, View } from "react-native";
-import { useApp } from "@/core/app/useApp";
+import { useApp, usePermissions } from "@/core/app/useApp";
 import { ApiError } from "@/core/api/socketClient";
 import { messageOf } from "@/core/errors";
 import { getProject } from "@/core/errors/api";
@@ -27,6 +27,7 @@ type Load = { kind: "loading" } | { kind: "missing" } | { kind: "failed"; messag
 
 /** The setup guide of one project: whether events have arrived, the DSN, and the code for its platform. */
 export default function SetupScreen() {
+    const { isAdmin } = usePermissions();
     const router = useRouter();
     const now = useNow();
     const request = useApp((s) => s.request);
@@ -156,9 +157,11 @@ export default function SetupScreen() {
                 <CodeBlock title="Test" code={setup.verify} />
             </Section>
 
-            <View style={styles.actions}>
-                <Button label="Project settings" variant="secondary" onPress={() => router.push({ pathname: "/error-project/edit", params: { id: String(project.id) } })} />
-            </View>
+            {isAdmin ? (
+                <View style={styles.actions}>
+                    <Button label="Project settings" variant="secondary" onPress={() => router.push({ pathname: "/error-project/edit", params: { id: String(project.id) } })} />
+                </View>
+            ) : null}
         </Screen>
     );
 }

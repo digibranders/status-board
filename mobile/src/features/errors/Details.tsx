@@ -7,7 +7,7 @@ import { Field } from "@/ui/Field";
 import { Text } from "@/ui/Text";
 import { useTheme } from "@/ui/theme";
 import { radius, space } from "@/ui/tokens";
-import { activityLabel, crumbView, NOTE_MAX, noteProblem, tagShare, type Pair } from "./logic";
+import { activityLabel, activityText, crumbView, NOTE_MAX, noteProblem, tagShare, type Pair } from "./logic";
 
 /** Names above values. Values are selectable so they can be copied. */
 export function Pairs({ pairs, mono = false }: { pairs: Pair[]; mono?: boolean }) {
@@ -90,8 +90,8 @@ export function TagBars({ tags }: { tags: TagSummary[] }) {
     );
 }
 
-/** The history of the issue and a box to add a note. `onAdd` rejects with a message to show under the box. */
-export function ActivityLog({ activity, now, onAdd }: { activity: Activity[]; now: number; onAdd: (text: string) => Promise<void> }) {
+/** The history of the issue and, with `onAdd`, a box to add a note. `onAdd` rejects with a message to show under the box. */
+export function ActivityLog({ activity, now, onAdd }: { activity: Activity[]; now: number; onAdd?: (text: string) => Promise<void> }) {
     const [note, setNote] = useState("");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -104,7 +104,7 @@ export function ActivityLog({ activity, now, onAdd }: { activity: Activity[]; no
         }
         setBusy(true);
         try {
-            await onAdd(note.trim());
+            await onAdd?.(note.trim());
             setNote("");
             setError(null);
         } catch (e) {
@@ -116,21 +116,25 @@ export function ActivityLog({ activity, now, onAdd }: { activity: Activity[]; no
 
     return (
         <View style={styles.activity}>
-            <Field
-                label="Add a note"
-                value={note}
-                onChangeText={setNote}
-                multiline
-                maxLength={NOTE_MAX}
-                error={error}
-                help={`${note.length} of ${NOTE_MAX}`}
-                style={styles.note}
-                textAlignVertical="top"
-            />
-            <Button label="Add note" variant="secondary" loading={busy} disabled={note.trim() === ""} onPress={() => void submit()} />
+            {onAdd ? (
+                <>
+                    <Field
+                        label="Add a note"
+                        value={note}
+                        onChangeText={setNote}
+                        multiline
+                        maxLength={NOTE_MAX}
+                        error={error}
+                        help={`${note.length} of ${NOTE_MAX}`}
+                        style={styles.note}
+                        textAlignVertical="top"
+                    />
+                    <Button label="Add note" variant="secondary" loading={busy} disabled={note.trim() === ""} onPress={() => void submit()} />
+                </>
+            ) : null}
             {activity.map((entry) => {
-                const showNote = Boolean(entry.note) && (entry.kind === "note" || entry.kind === "autofix_pr" || entry.kind === "autofix_none" || entry.kind === "autofix_failed");
-                const isUrl = entry.kind === "autofix_pr" && /^https?:\/\//i.test(entry.note.trim());
+                const text = activityText(entry).trim();
+                const isUrl = entry.kind === "autofix_pr" && /^https?:\/\/\S+$/i.test(text);
                 return (
                     <View key={entry.id} style={styles.entry}>
                         <View style={styles.crumbTop}>
@@ -141,15 +145,15 @@ export function ActivityLog({ activity, now, onAdd }: { activity: Activity[]; no
                                 {timeAgo(entry.time, now)}
                             </Text>
                         </View>
-                        {showNote ? (
+                        {text ? (
                             isUrl ? (
-                                <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(entry.note.trim()).catch(() => undefined)}>
+                                <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(text).catch(() => undefined)}>
                                     <Text tone="accent" selectable>
-                                        {entry.note.trim()}
+                                        {text}
                                     </Text>
                                 </Pressable>
                             ) : (
-                                <Text selectable>{entry.note}</Text>
+                                <Text selectable>{text}</Text>
                             )
                         ) : null}
                     </View>

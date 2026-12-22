@@ -7,6 +7,7 @@ require("../../server/better-auth");
 const TestDB = require("../mock-testdb");
 const { getIncidentFeed, findOutageStart } = require("../../server/mobile/incidents");
 const { acknowledge } = require("../../server/mobile/ack");
+const { backfill } = require("../../db/knex_migrations/2026-12-25-0000-outages");
 
 const testDb = new TestDB("./data/test-mobile-incidents");
 
@@ -77,8 +78,9 @@ describe("getIncidentFeed()", () => {
         await beat(payments, UP, recent(1, "09:19:00.000"), "200 - OK");
         await beat(payments, DOWN, recent(0, "00:01:00.000"), "Timeout after 10 s");
         await beat(foreign, DOWN, recent(1, "08:00:00.000"), "should not appear");
-        await beat(storefront, DOWN, recent(200, "10:00:00.000"), "too old");
-        await beat(storefront, UP, recent(200, "10:05:00.000"), "too old");
+        await beat(storefront, DOWN, recent(200, "10:00:00.000"), "long ago");
+        await beat(storefront, UP, recent(200, "10:05:00.000"), "long ago");
+        await backfill(R.knex);
     });
 
     after(async () => {
@@ -94,17 +96,17 @@ describe("getIncidentFeed()", () => {
                 ["Payments API", "Timeout after 10 s", true],
                 ["Payments API", "HTTP 502", false],
                 ["Storefront", "Connection refused", false],
+                ["Storefront", "long ago", false],
             ]
         );
         assert.strictEqual(incidents[0].severity, "critical");
         assert.strictEqual(incidents[0].incidentKey, `${payments}@${incidents[0].startedAt}`);
     });
 
-    test("ignores heartbeats that are not state changes, other users' monitors and outages older than 90 days", async () => {
+    test("ignores heartbeats that are not state changes and other users' monitors", async () => {
         const { incidents } = await getIncidentFeed({ userId: "user-a" });
 
         assert.ok(!incidents.some((i) => i.monitorId === foreign));
-        assert.ok(!incidents.some((i) => i.cause === "too old"));
         assert.strictEqual(incidents.filter((i) => i.monitorId === payments).length, 2);
     });
 
@@ -113,7 +115,7 @@ describe("getIncidentFeed()", () => {
         const resolved = await getIncidentFeed({ userId: "user-a", state: "resolved" });
 
         assert.strictEqual(open.incidents.length, 1);
-        assert.strictEqual(resolved.incidents.length, 2);
+        assert.strictEqual(resolved.incidents.length, 3);
     });
 
     test("includes who acknowledged an outage", async () => {
@@ -131,7 +133,7 @@ describe("getIncidentFeed()", () => {
         assert.ok(first.nextBefore);
 
         const second = await getIncidentFeed({ userId: "user-a", limit: 2, before: first.nextBefore });
-        assert.strictEqual(second.incidents.length, 1);
+        assert.strictEqual(second.incidents.length, 2);
         assert.strictEqual(second.incidents[0].monitorName, "Storefront");
         assert.strictEqual(second.nextBefore, null);
     });

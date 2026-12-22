@@ -83,7 +83,7 @@
                     <template #header>
                         <div class="ui-home__block-head">
                             <h2 class="ui-home__block-title">{{ $t("Recent events") }}</h2>
-                            <AppDropdownMenu align="end">
+                            <AppDropdownMenu v-if="$root.canEdit" align="end">
                                 <template #trigger>
                                     <span>
                                         <AppButton variant="ghost" size="sm" :aria-label="$t('More actions')">
@@ -313,7 +313,7 @@ export default {
                     label: this.$t("stepStatusPage"),
                     done: this.$root.statusPageList.length > 0,
                 },
-            ];
+            ].filter(({ to }) => this.$root.canOpen(to));
         },
 
         showGetStarted() {

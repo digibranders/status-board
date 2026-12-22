@@ -1,5 +1,6 @@
 <template>
-    <div v-if="loadedTheme" class="ui-statuspage__container">
+    <StatusPageUnlock v-if="locked" :slug="slug" />
+    <div v-else-if="loadedTheme" class="ui-statuspage__container">
         <!-- Sidebar for edit mode -->
         <div v-if="enableEditMode" class="sidebar" data-testid="edit-sidebar">
             <div class="sidebar-body">
@@ -87,6 +88,10 @@
                     </AppSwitch>
                 </div>
 
+                <div class="my-3">
+                    <AppSwitch v-model="config.showDailyBars">{{ $t("showDailyBars") }}</AppSwitch>
+                </div>
+
                 <!-- Show only last heartbeat -->
                 <div class="my-3">
                     <AppSwitch v-model="config.showOnlyLastHeartbeat">
@@ -94,6 +99,25 @@
                     </AppSwitch>
                 </div>
 
+                </section>
+
+                <section class="ui-sb-group">
+                    <h2 class="ui-sb-group__title">{{ $t("pageAccess") }}</h2>
+                    <div class="my-3">
+                        <AppSwitch v-model="config.hasPassword">{{ $t("pageNeedsPassword") }}</AppSwitch>
+                    </div>
+                    <div v-if="config.hasPassword" class="my-3">
+                        <AppInput
+                            v-model="config.password"
+                            type="password"
+                            autocomplete="new-password"
+                            :label="$t('Password')"
+                            :help="$t('pagePasswordHelp')"
+                        />
+                    </div>
+                    <div class="my-3">
+                        <AppSwitch v-model="config.allowSubscribe">{{ $t("pageAllowSubscribe") }}</AppSwitch>
+                    </div>
                 </section>
 
                 <details class="ui-sb-group ui-sb-details">
@@ -178,6 +202,16 @@
                         :label="$t('RSS Title')"
                         :help="$t('Leave blank to use status page title')"
                         data-testid="rss-title-input"
+                    />
+                </div>
+
+                <div class="my-3">
+                    <AppTextarea
+                        :model-value="embedCode"
+                        :label="$t('pageEmbed')"
+                        :help="$t('pageEmbedHelp')"
+                        :rows="3"
+                        readonly
                     />
                 </div>
 
@@ -333,6 +367,7 @@
                         v-html="getIncidentHTML(activeIncident.content)"
                     ></div>
                     <!-- eslint-enable vue/no-v-html -->
+                    <StatusUpdates :updates="activeIncident.updates" />
 
                     <!-- Incident Date -->
                     <div class="date mt-3">
@@ -353,7 +388,20 @@
                         </span>
                     </div>
 
-                    <div v-if="editMode" class="mt-3 ui-status-page__incident-actions">
+                    <StatusUpdateForm
+                        v-if="editMode && updatingId === activeIncident.id"
+                        :current="activeIncident.state"
+                        :saving="updateSaving"
+                        @post="postUpdate(activeIncident, $event)"
+                        @cancel="updatingId = null"
+                    />
+                    <div v-else-if="editMode" class="mt-3 ui-status-page__incident-actions">
+                        <AppButton variant="primary" size="sm" @click="updatingId = activeIncident.id">
+                            <template #icon>
+                                <font-awesome-icon icon="bullhorn" />
+                            </template>
+                            {{ $t("Post update") }}
+                        </AppButton>
                         <AppButton variant="secondary" size="sm" @click="resolveIncident(activeIncident)">
                             <template #icon>
                                 <font-awesome-icon icon="check" />
@@ -487,8 +535,11 @@
                     :show-tags="config.showTags"
                     :show-certificate-expiry="config.showCertificateExpiry"
                     :show-only-last-heartbeat="config.showOnlyLastHeartbeat"
+                    :daily="config.showDailyBars ? dailyList : null"
                 />
             </div>
+
+            <StatusPageSubscribe v-if="config.allowSubscribe && !enableEditMode" :slug="slug" />
 
             <!-- Past Incidents -->
             <div v-if="pastIncidentCount > 0" class="past-incidents-section mb-4">
@@ -610,6 +661,10 @@ import MaintenanceTime from "../components/MaintenanceTime.vue";
 import IncidentHistory from "../components/IncidentHistory.vue";
 import IncidentManageModal from "../components/IncidentManageModal.vue";
 import IncidentEditForm from "../components/IncidentEditForm.vue";
+import StatusPageSubscribe from "../components/StatusPageSubscribe.vue";
+import StatusPageUnlock from "../components/StatusPageUnlock.vue";
+import StatusUpdateForm from "../components/StatusUpdateForm.vue";
+import StatusUpdates from "../components/StatusUpdates.vue";
 import { getResBaseURL } from "../util-frontend";
 import { authClient } from "../auth-client";
 import {
@@ -645,6 +700,10 @@ export default {
         IncidentHistory,
         IncidentManageModal,
         IncidentEditForm,
+        StatusPageSubscribe,
+        StatusPageUnlock,
+        StatusUpdateForm,
+        StatusUpdates,
     },
 
     // Leave Page for vue route change
@@ -696,6 +755,10 @@ export default {
             incidentHistoryLoading: false,
             incidentHistoryNextCursor: null,
             incidentHistoryHasMore: false,
+            locked: false,
+            dailyList: null,
+            updatingId: null,
+            updateSaving: false,
         };
     },
     computed: {
@@ -717,6 +780,12 @@ export default {
                 return "down";
             }
             return this.isMaintenance ? "maintenance" : "unknown";
+        },
+
+        embedCode() {
+            const base = this.$root.info.primaryBaseURL || window.location.origin;
+            // Split so the HTML parser does not end this script block
+            return `<script src="${new URL("/status-embed.js", base)}" data-page="${this.config.slug}" defer></` + "script>";
         },
 
         logoURL() {
@@ -922,6 +991,9 @@ export default {
                         this.$root.toastError(res.msg);
                     }
                 });
+                if (this.$route.query.draft) {
+                    this.draftFrom(this.$route.query.draft);
+                }
             }
         },
 
@@ -1039,8 +1111,11 @@ export default {
 
                 this.updateUpdateTimer();
             })
-            .catch(function (error) {
-                if (error.response.status === 404) {
+            .catch((error) => {
+                if (error.response?.data?.locked) {
+                    this.locked = true;
+                }
+                if (error.response?.status === 404) {
                     location.href = "/page-not-found";
                 }
                 console.log(error);
@@ -1102,7 +1177,15 @@ export default {
         updateHeartbeatList() {
             // If editMode, it will use the data from websocket.
             if (!this.editMode) {
-                axios.get("/api/status-page/heartbeat/" + this.slug).then((res) => {
+                axios.get("/api/status-page/heartbeat/" + this.slug).catch((error) => {
+                    if (!error.response?.data?.locked) {
+                        console.error(error);
+                    }
+                }).then((res) => {
+                    if (!res) {
+                        return;
+                    }
+                    this.dailyList = res.data.dailyList;
                     const { heartbeatList, uptimeList } = res.data;
 
                     this.$root.heartbeatList = heartbeatList;
@@ -1328,7 +1411,50 @@ export default {
                 title: "",
                 content: "",
                 style: "primary",
+                state: "investigating",
             };
+        },
+
+        /**
+         * Start a post from an incident. Nothing technical goes in, and a person still has to publish it.
+         * @param {string} outageId Incident
+         * @returns {void}
+         */
+        draftFrom(outageId) {
+            this.$root.getSocket().emit("getOutage", outageId, (res) => {
+                if (!res.ok) {
+                    this.$root.toastError(res.msg);
+                    return;
+                }
+                const { monitorName, kind, severity, startedAt } = res.incident;
+                const slow = kind === "slow";
+                this.createIncident();
+                this.incident.title = this.$t(slow ? "draftTitleSlow" : "draftTitle", { name: monitorName });
+                this.incident.content = this.$t(slow ? "draftTextSlow" : "draftText", {
+                    name: monitorName,
+                    time: this.$root.datetime(startedAt),
+                });
+                this.incident.style = severity === "critical" ? "danger" : "warning";
+            });
+        },
+
+        /**
+         * Add an update to the thread of an incident
+         * @param {object} incident Incident
+         * @param {{state: string, body: string}} update Update
+         * @returns {void}
+         */
+        postUpdate(incident, update) {
+            this.updateSaving = true;
+            this.$root.getSocket().emit("postIncidentUpdate", this.slug, incident.id, update, (res) => {
+                this.updateSaving = false;
+                if (res.ok) {
+                    this.updatingId = null;
+                    this.loadIncidentHistory();
+                } else {
+                    this.$root.toastError(res.msg);
+                }
+            });
         },
 
         /**

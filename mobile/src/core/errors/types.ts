@@ -1,6 +1,32 @@
 export type IssueStatus = "unresolved" | "resolved" | "ignored";
 export type IssueAction = IssueStatus | "delete";
 export type IssueSort = "lastSeen" | "firstSeen" | "events" | "users";
+export type Priority = "high" | "medium" | "low";
+export type Stage = "triage" | "fixing" | "pr" | "watching" | "done" | "ignored";
+/** When an ignored issue comes back. Without one it stays ignored until someone reopens it. */
+export interface IgnoreUntil {
+    hours?: number;
+    events?: number;
+    escalating?: boolean;
+}
+export interface Person {
+    id: string;
+    name: string;
+}
+export interface SavedView {
+    id: number;
+    name: string;
+    /** Address parameters of the web page, without the defaults */
+    query: Record<string, string>;
+}
+/** What a user wrote in the feedback form of the app that failed */
+export interface Feedback {
+    id: number;
+    name: string;
+    email: string;
+    message: string;
+    time: string;
+}
 export interface IssueFilter {
     status: IssueStatus | "all";
     projectId?: number;
@@ -8,6 +34,10 @@ export interface IssueFilter {
     environment?: string;
     search?: string;
     hours?: number;
+    priority?: Priority;
+    escalating?: boolean;
+    assigneeId?: string;
+    release?: string;
     sort: IssueSort;
     trend: "24h" | "14d";
 }
@@ -32,6 +62,16 @@ export interface Issue {
     lastSeen: string;
     firstRelease: string;
     lastRelease: string;
+    /** The fields down to `prUrl` are missing on servers without triage */
+    priority?: Priority;
+    escalating?: boolean;
+    assigneeId?: string | null;
+    ignoreUntil?: string | null;
+    ignoreAtCount?: number | null;
+    ignoreUntilEscalating?: boolean;
+    resolvedInNext?: boolean;
+    stage?: Stage;
+    prUrl?: string;
     trend: number[];
 }
 export interface Frame {
@@ -93,7 +133,7 @@ export interface TagSummary {
 }
 export interface Activity {
     id: number;
-    kind: "first_seen" | "regressed" | "resolved" | "unresolved" | "ignored" | "note" | "autofix" | "autofix_pr" | "autofix_none" | "autofix_failed";
+    kind: "first_seen" | "regressed" | "resolved" | "unresolved" | "ignored" | "note" | "autofix" | "autofix_pr" | "autofix_none" | "autofix_failed" | "escalating" | "woken" | "priority" | "assigned" | "merged" | "split";
     note: string;
     time: string;
 }
@@ -108,6 +148,7 @@ export interface IssueDetail {
     daily: number[];
     tags: TagSummary[];
     activity: Activity[];
+    feedback?: Feedback[];
 }
 export interface ErrorProject {
     id: number;

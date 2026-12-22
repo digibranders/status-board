@@ -9,15 +9,14 @@ const {
 const { R } = require("redbean-node");
 const apicache = require("../modules/apicache");
 const Monitor = require("../model/monitor");
-const dayjs = require("dayjs");
-const { UP, MAINTENANCE, DOWN, PENDING, flipStatus, log, badgeConstants } = require("../../src/util");
+const { UP, MAINTENANCE, DOWN, PENDING, badgeConstants } = require("../../src/util");
 const StatusPage = require("../model/status_page");
 const { StatusboardServer } = require("../statusboard-server");
 const { makeBadge } = require("badge-maker");
-const { Prometheus } = require("../prometheus");
 const Database = require("../database");
 const { UptimeCalculator } = require("../uptime-calculator");
 const { Settings } = require("../settings");
+const { recordReport } = require("../heartbeats/record");
 
 let router = express.Router();
 
@@ -50,12 +49,6 @@ router.all("/api/push/:pushToken", async (request, response) => {
         let msg = request.query.msg || "OK";
         let ping = parseFloat(request.query.ping) || null;
         let statusString = request.query.status || "up";
-        const statusFromParam = statusString === "up" ? UP : DOWN;
-
-        // Check if status=down was explicitly provided (not defaulting to "up")
-        // When explicitly pushing down, bypass retry logic and go directly to DOWN
-        const isExplicitDown = request.query.status === "down";
-
         // Validate ping value - max 100 billion ms (~3.17 years)
         // Fits safely in both BIGINT and FLOAT(20,2)
         const MAX_PING_MS = 100000000000;
@@ -69,81 +62,8 @@ router.all("/api/push/:pushToken", async (request, response) => {
             throw new Error("Monitor not found or not active.");
         }
 
-        const previousHeartbeat = await Monitor.getPreviousHeartbeat(monitor.id);
-
-        let isFirstBeat = true;
-
-        let bean = R.dispense("heartbeat");
-        bean.time = R.isoDateTimeMillis(dayjs.utc());
-        bean.monitor_id = monitor.id;
-        bean.ping = ping;
-        bean.msg = msg;
-        bean.downCount = previousHeartbeat?.downCount || 0;
-
-        if (previousHeartbeat) {
-            isFirstBeat = false;
-            bean.duration = dayjs(bean.time).diff(dayjs(previousHeartbeat.time), "second");
-        }
-
-        if (await Monitor.isUnderMaintenance(monitor.id)) {
-            msg = "Monitor under maintenance";
-            bean.status = MAINTENANCE;
-        } else {
-            determineStatus(
-                statusFromParam,
-                previousHeartbeat,
-                monitor.maxretries,
-                monitor.isUpsideDown(),
-                bean,
-                isExplicitDown
-            );
-        }
-
-        // Calculate uptime
-        let uptimeCalculator = await UptimeCalculator.getUptimeCalculator(monitor.id);
-        let endTimeDayjs = await uptimeCalculator.update(bean.status, parseFloat(bean.ping));
-        bean.end_time = R.isoDateTimeMillis(endTimeDayjs);
-
-        log.debug("router", `/api/push/ called at ${dayjs().format("YYYY-MM-DD HH:mm:ss.SSS")}`);
-        log.debug("router", "PreviousStatus: " + previousHeartbeat?.status);
-        log.debug("router", "Current Status: " + bean.status);
-
-        bean.important = Monitor.isImportantBeat(isFirstBeat, previousHeartbeat?.status, bean.status);
-
-        if (Monitor.isImportantForNotification(isFirstBeat, previousHeartbeat?.status, bean.status)) {
-            // Reset down count
-            bean.downCount = 0;
-
-            log.debug("monitor", `[${monitor.name}] sendNotification`);
-            await Monitor.sendNotification(isFirstBeat, monitor, bean);
-        } else {
-            if (bean.status === DOWN && monitor.resendInterval > 0) {
-                ++bean.downCount;
-                if (bean.downCount >= monitor.resendInterval) {
-                    // Send notification again, because we are still DOWN
-                    log.debug(
-                        "monitor",
-                        `[${monitor.name}] sendNotification again: Down Count: ${bean.downCount} | Resend Interval: ${monitor.resendInterval}`
-                    );
-                    await Monitor.sendNotification(isFirstBeat, monitor, bean);
-
-                    // Reset down count
-                    bean.downCount = 0;
-                }
-            }
-        }
-
-        await R.store(bean);
-
-        io.to(monitor.user_id).emit("heartbeat", bean.toJSON());
-
-        Monitor.sendStats(io, monitor.id, monitor.user_id);
-
-        try {
-            new Prometheus(monitor, await monitor.getTags()).update(bean, undefined);
-        } catch (e) {
-            log.error("prometheus", "Please submit an issue to our GitHub repo. Prometheus update error: ", e.message);
-        }
+        const state = { start: "start", up: "up", down: "down" }[statusString] ?? "other";
+        await recordReport(monitor, { state, msg, ping }, io);
 
         response.json({
             ok: true,
@@ -573,68 +493,6 @@ router.get("/api/badge/:id/response", cache("5 minutes"), async (request, respon
 });
 
 /**
- * Determines the status of the next beat in the push route handling.
- * @param {string} status - The reported new status.
- * @param {object} previousHeartbeat - The previous heartbeat object.
- * @param {number} maxretries - The maximum number of retries allowed.
- * @param {boolean} isUpsideDown - Indicates if the monitor is upside down.
- * @param {object} bean - The new heartbeat object.
- * @param {boolean} isExplicitDown - If status=down was explicitly pushed, bypass retries.
- * @returns {void}
- */
-function determineStatus(status, previousHeartbeat, maxretries, isUpsideDown, bean, isExplicitDown) {
-    if (isUpsideDown) {
-        status = flipStatus(status);
-    }
-
-    // If status=down was explicitly pushed, bypass retry logic and go directly to DOWN
-    if (isExplicitDown && status === DOWN) {
-        bean.retries = 0;
-        bean.status = DOWN;
-        return;
-    }
-
-    if (previousHeartbeat) {
-        if (previousHeartbeat.status === UP && status === DOWN) {
-            // Going Down
-            if (maxretries > 0 && previousHeartbeat.retries < maxretries) {
-                // Retries available
-                bean.retries = previousHeartbeat.retries + 1;
-                bean.status = PENDING;
-            } else {
-                // No more retries
-                bean.retries = 0;
-                bean.status = DOWN;
-            }
-        } else if (previousHeartbeat.status === PENDING && status === DOWN && previousHeartbeat.retries < maxretries) {
-            // Retries available
-            bean.retries = previousHeartbeat.retries + 1;
-            bean.status = PENDING;
-        } else {
-            // No more retries or not pending
-            if (status === DOWN) {
-                bean.retries = previousHeartbeat.retries + 1;
-                bean.status = status;
-            } else {
-                bean.retries = 0;
-                bean.status = status;
-            }
-        }
-    } else {
-        // First beat?
-        if (status === DOWN && maxretries > 0) {
-            // Retries available
-            bean.retries = 1;
-            bean.status = PENDING;
-        } else {
-            // Retires not enabled
-            bean.retries = 0;
-            bean.status = status;
-        }
-    }
-}
-
-/**
  * Check whether a monitor is publc
  * @param {number} monitorID - Monitor id
  * @returns {Promise<boolean>} true if the monitor is public, otherwise false
@@ -642,8 +500,10 @@ function determineStatus(status, previousHeartbeat, maxretries, isUpsideDown, be
 async function isMonitorPublic(monitorID) {
     let publicMonitor = await R.getRow(
         `
-            SELECT monitor_group.monitor_id FROM monitor_group, \`group\`
+            SELECT monitor_group.monitor_id FROM monitor_group, \`group\`, status_page
             WHERE monitor_group.group_id = \`group\`.id
+            AND status_page.id = \`group\`.status_page_id
+            AND status_page.password IS NULL
             AND monitor_group.monitor_id = ?
             AND public = 1
         `,

@@ -61,6 +61,7 @@
                     </div>
                     <!-- eslint-disable-next-line vue/no-v-html-->
                     <div class="ui-incident-history__content" v-html="getIncidentHTML(incident.content)"></div>
+                    <StatusUpdates :updates="incident.updates" />
                     <div class="ui-incident-history__meta">
                         <div>{{ $t("createdAt", { date: datetime(incident.createdDate) }) }}</div>
                         <div v-if="incident.lastUpdatedDate">
@@ -77,9 +78,11 @@
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import datetimeMixin from "../mixins/datetime";
+import StatusUpdates from "./StatusUpdates.vue";
 
 export default {
     name: "IncidentHistory",
+    components: { StatusUpdates },
     mixins: [datetimeMixin],
     props: {
         incidents: {

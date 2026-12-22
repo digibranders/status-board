@@ -1,6 +1,8 @@
 /*
  * For Client Socket
  */
+const { httpConditionVariables } = require("./monitors/http-conditions");
+const { HTTP_TYPES } = require("./monitors/options");
 const { TimeLogger } = require("../src/util");
 const { R } = require("redbean-node");
 const { StatusboardServer } = require("./statusboard-server");
@@ -212,7 +214,12 @@ async function sendRemoteBrowserList(socket) {
  * @returns {Promise<void>}
  */
 async function sendMonitorTypeList(socket) {
-    const result = Object.entries(StatusboardServer.monitorTypeList).map(([key, type]) => {
+    const httpType = { supportsConditions: true, conditionVariables: httpConditionVariables };
+    const types = {
+        ...StatusboardServer.monitorTypeList,
+        ...Object.fromEntries(HTTP_TYPES.map((type) => [type, httpType])),
+    };
+    const result = Object.entries(types).map(([key, type]) => {
         return [
             key,
             {
@@ -220,6 +227,7 @@ async function sendMonitorTypeList(socket) {
                 conditionVariables: type.conditionVariables.map((v) => {
                     return {
                         id: v.id,
+                        argument: v.argument,
                         operators: v.operators.map((o) => {
                             return {
                                 id: o.id,

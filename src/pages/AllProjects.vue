@@ -3,7 +3,7 @@
         <div class="ui-brands">
             <PageHeader :title="$t('Projects')" :subtitle="$t('brandsSubtitle')">
                 <template #actions>
-                    <AppDropdownMenu align="end">
+                    <AppDropdownMenu v-if="$root.isAdmin" align="end">
                         <template #trigger>
                             <span>
                                 <AppButton variant="primary">

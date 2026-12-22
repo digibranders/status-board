@@ -1,6 +1,8 @@
 const { McpServer } = require("@modelcontextprotocol/sdk/server/mcp.js");
 const { z } = require("zod");
 const service = require("./service");
+const manage = require("../monitors/manage");
+const { MAX_SUMMARY } = require("../outages/summary");
 const { DASHBOARD_APP_URI, renderDashboardAppHtml } = require("./ui-app");
 const packageJson = require("../../package.json");
 
@@ -344,6 +346,42 @@ function createStatusboardMcpServer(authContext) {
     // Action / Remediation Tools
     // -------------------------------------------------------------------------
     server.registerTool(
+        "save_monitor",
+        {
+            title: "Create or Change a Monitor",
+            description:
+                "Create a monitor, or change one when monitorId is given. Fields: name, type, url, hostname, port, interval, retryInterval, retries, timeout, method, statusCodes, keyword, invertKeyword, jsonPath, jsonPathOperator, expectedValue, conditions, options, domainExpiry, severity, group, channels, recoveryChecks, slowMs, runbook, description, active. Fields left out keep their value.",
+            inputSchema: {
+                monitorId: z.number().int().positive().optional(),
+                fields: z.record(z.string(), z.unknown()),
+            },
+            annotations: { destructiveHint: false },
+        },
+        async ({ monitorId, fields }) => {
+            assertScope(authContext, "mcp:manage");
+            const result = monitorId
+                ? await manage.updateMonitor(userId, monitorId, fields)
+                : await manage.createMonitor(userId, fields);
+            return okToolResult(`Saved monitor "${result.monitor.name}".`, result);
+        }
+    );
+
+    server.registerTool(
+        "delete_monitor",
+        {
+            title: "Delete a Monitor",
+            description: "Delete a monitor with its history. This cannot be undone.",
+            inputSchema: { monitorId: z.number().int().positive() },
+            annotations: { destructiveHint: true },
+        },
+        async ({ monitorId }) => {
+            assertScope(authContext, "mcp:manage");
+            const result = await manage.deleteMonitor(userId, monitorId);
+            return okToolResult(`Deleted monitor "${result.name}".`, result);
+        }
+    );
+
+    server.registerTool(
         "update_error_issues",
         {
             title: "Update Error Issues",
@@ -395,6 +433,24 @@ function createStatusboardMcpServer(authContext) {
             assertScope(authContext, "mcp:write");
             const result = await service.reportAutofixResult(userId, issueId, { outcome, prUrl, summary });
             return okToolResult(`Recorded the auto-fix result for issue #${issueId}.`, result);
+        }
+    );
+
+    server.registerTool(
+        "add_incident_summary",
+        {
+            title: "Add Incident Summary",
+            description:
+                "Call this once, when a Statusboard request asked you to summarize an incident. The text is plain text for the owner: the likely cause, the evidence for it, and what to check first. Only one answer is accepted per request.",
+            inputSchema: {
+                incidentKey: z.string().min(3),
+                summary: z.string().min(1).max(MAX_SUMMARY),
+            },
+        },
+        async ({ incidentKey, summary }) => {
+            assertScope(authContext, "mcp:write");
+            const result = await service.addIncidentSummary(userId, incidentKey, summary);
+            return okToolResult(`Added the summary to incident ${incidentKey}.`, result);
         }
     );
 

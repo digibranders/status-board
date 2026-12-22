@@ -571,8 +571,8 @@ const styles = StyleSheet.create({
     rulesHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
     ruleCard: { gap: space.sm },
     ruleTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
-    ruleTypeBtn: { minHeight: 34, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, justifyContent: "center" },
-    removeBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+    ruleTypeBtn: { minHeight: 44, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, justifyContent: "center" },
+    removeBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
     previewCard: { gap: space.sm },
     warnRow: { flexDirection: "row", alignItems: "center", gap: 6 },
     warnText: { flex: 1 },
@@ -581,5 +581,5 @@ const styles = StyleSheet.create({
     prioRow: { flexDirection: "row", alignItems: "center", minHeight: 48, gap: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
     prioIdx: { width: 20 },
     prioName: { flex: 1 },
-    prioBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+    prioBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
 });

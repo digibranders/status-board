@@ -29,6 +29,9 @@
                     </AppCheckbox>
                 </div>
             </div>
+
+            <AppCheckbox v-model="key.canManage" class="ui-apikey__manage">{{ $t("apiKeyManage") }}</AppCheckbox>
+            <p class="ui-apikey__help">{{ $t("apiKeyManageHelp") }}</p>
         </form>
 
         <template #footer>
@@ -90,6 +93,7 @@ export default {
                 name: "",
                 expires: this.minDate,
                 active: 1,
+                canManage: false,
             };
 
             this.isAddOpen = true;
@@ -128,6 +132,7 @@ export default {
                 name: "",
                 expires: this.minDate,
                 active: 1,
+                canManage: false,
             };
             this.noExpire = false;
         },
@@ -142,6 +147,16 @@ export default {
     font-size: 0.875rem;
     font-weight: 500;
     color: var(--text-primary);
+}
+
+.ui-apikey__manage {
+    margin-top: 1rem;
+}
+
+.ui-apikey__help {
+    margin: 0.25rem 0 0;
+    font-size: var(--text-size-caption);
+    color: var(--text-secondary);
 }
 
 .ui-apikey__expiry {

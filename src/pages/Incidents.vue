@@ -7,6 +7,7 @@
                 </template>
                 <template #meta>
                     {{ summary }}
+                    <template v-if="onCall">{{ $t("onCallNow", { name: onCall }) }}</template>
                 </template>
             </PageHeader>
 
@@ -27,14 +28,14 @@
                 </div>
 
                 <EmptyState
-                    v-else-if="incidents.length === 0"
+                    v-else-if="incidents.length === 0 && !search && filter === 'all'"
                     icon="check"
                     :title="$t('No incidents yet')"
                     :description="$t('noIncidentsText')"
                 />
 
                 <EmptyState
-                    v-else-if="visible.length === 0"
+                    v-else-if="incidents.length === 0"
                     icon="search"
                     :title="$t('Nothing matches')"
                     :description="$t('noIncidentMatchText')"
@@ -52,10 +53,10 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="incident in visible" :key="incident.id">
+                            <tr v-for="incident in incidents" :key="incident.id">
                                 <td class="ui-incidents__monitor">
-                                    <router-link :to="`/dashboard/${incident.monitorID}`">
-                                        {{ monitorName(incident.monitorID) }}
+                                    <router-link :to="`/incidents/${incident.id}`">
+                                        {{ incident.monitorName }}
                                     </router-link>
                                 </td>
                                 <td class="ui-incidents__cause">{{ incident.cause || "-" }}</td>
@@ -66,20 +67,20 @@
                                         {{ incident.resolvedAt ? $t("Resolved") : $t("Ongoing") }}
                                     </AppBadge>
                                     <AppButton
-                                        v-if="!incident.resolvedAt && unacknowledged(incident)"
+                                        v-if="$root.canRespond && !incident.resolvedAt && !incident.ackedAt"
                                         size="sm"
                                         variant="secondary"
                                         data-testid="acknowledge-incident"
-                                        @click="acknowledge(incident.id)"
+                                        @click="acknowledge(incident.incidentKey)"
                                     >
                                         {{ $t("Acknowledge") }}
                                     </AppButton>
                                     <AppButton
-                                        v-if="!incident.resolvedAt && unacknowledged(incident) && !isSnoozed(unacknowledged(incident))"
+                                        v-if="$root.canRespond && !incident.resolvedAt && !incident.ackedAt && !isSnoozed(incident)"
                                         size="sm"
                                         variant="secondary"
                                         data-testid="snooze-incident"
-                                        @click="snooze(incident.id)"
+                                        @click="snooze(incident.incidentKey)"
                                     >
                                         {{ $t("Snooze 1 h") }}
                                     </AppButton>
@@ -89,9 +90,16 @@
                     </table>
                 </div>
 
-                <p v-if="!loading && incidents.length > 0" class="ui-incidents__note">
-                    {{ $t("incidentsNote", { count: eventCount }) }}
-                </p>
+                <AppButton
+                    v-if="nextBefore"
+                    class="ui-incidents__more"
+                    variant="secondary"
+                    size="sm"
+                    :loading="loadingMore"
+                    @click="load(true)"
+                >
+                    {{ $t("Load more") }}
+                </AppButton>
             </AppCard>
         </div>
     </transition>
@@ -99,129 +107,111 @@
 
 <script>
 import dayjs from "dayjs";
-import { deriveIncidents } from "../util-incidents";
+import { onCallAt } from "../util-oncall";
 
-const PAGE_SIZE = 100;
-const MAX_EVENTS = 1000;
+const PAGE_SIZE = 50;
 
 export default {
     data() {
         return {
-            events: [],
+            incidents: [],
+            nextBefore: null,
+            open: 0,
+            total: 0,
             loading: true,
+            loadingMore: false,
             search: "",
             filter: "all",
             now: dayjs(),
             nowTimer: null,
-            unmounted: false,
+            searchTimer: null,
+            request: 0,
+            rota: null,
         };
     },
     computed: {
         filterOptions() {
             return [
-                { value: "all",
-                    label: this.$t("All") },
-                { value: "ongoing",
-                    label: this.$t("Ongoing") },
-                { value: "resolved",
-                    label: this.$t("Resolved") },
+                { value: "all", label: this.$t("All") },
+                { value: "open", label: this.$t("Ongoing") },
+                { value: "resolved", label: this.$t("Resolved") },
             ];
         },
 
-        eventCount() {
-            return this.events.length;
-        },
-
-        incidents() {
-            return deriveIncidents(this.events).filter((incident) => this.$root.monitorList[incident.monitorID]);
-        },
-
-        ongoingCount() {
-            return this.incidents.filter((incident) => !incident.resolvedAt).length;
+        /** @returns {string} Name of who has the turn, empty when nobody has */
+        onCall() {
+            const id = this.rota && onCallAt(this.rota.rota, this.now.valueOf());
+            return this.rota?.people.find((person) => person.id === id)?.name ?? "";
         },
 
         summary() {
-            if (this.loading) {
-                return "";
-            }
-            return this.$t("incidentsSummary", { ongoing: this.ongoingCount, total: this.incidents.length });
+            return this.loading ? "" : this.$t("incidentsSummary", { ongoing: this.open, total: this.total });
         },
-
-        visible() {
-            const needle = this.search.trim().toLowerCase();
-            return this.incidents.filter((incident) => {
-                if (this.filter === "ongoing" && incident.resolvedAt) {
-                    return false;
-                }
-                if (this.filter === "resolved" && !incident.resolvedAt) {
-                    return false;
-                }
-                if (!needle) {
-                    return true;
-                }
-                return `${this.monitorName(incident.monitorID)} ${incident.cause}`.toLowerCase().includes(needle);
-            });
+    },
+    watch: {
+        filter() {
+            this.load();
+        },
+        search() {
+            clearTimeout(this.searchTimer);
+            this.searchTimer = setTimeout(() => this.load(), 250);
         },
     },
     mounted() {
         this.nowTimer = setInterval(() => {
             this.now = dayjs();
         }, 30000);
-        this.$root.emitter.on("newImportantHeartbeat", this.onNewImportantHeartbeat);
-        this.loadEvents();
+        this.$root.getSocket().on("outagesChanged", this.refresh);
+        this.load();
+        // Not shown to people limited to brands, whom the server refuses
+        this.$root.getSocket().emit("getOnCall", (res) => {
+            this.rota = res.ok ? res : null;
+        });
     },
     beforeUnmount() {
-        this.unmounted = true;
         clearInterval(this.nowTimer);
-        this.$root.emitter.off("newImportantHeartbeat", this.onNewImportantHeartbeat);
+        clearTimeout(this.searchTimer);
+        this.$root.getSocket().off("outagesChanged", this.refresh);
     },
     methods: {
         /**
-         * Load important heartbeat events page by page, newest first, up to MAX_EVENTS.
+         * @param {boolean} more Add the next page instead of starting over
          * @returns {void}
          */
-        loadEvents() {
-            const collected = [];
-            const next = (offset) => {
-                this.$root.getSocket().emit("monitorImportantHeartbeatListPaged", null, offset, PAGE_SIZE, (res) => {
-                    if (this.unmounted) {
-                        return;
-                    }
-                    if (!res || !res.ok) {
-                        this.loading = false;
-                        return;
-                    }
-                    collected.push(...res.data);
-                    if (res.data.length === PAGE_SIZE && collected.length < MAX_EVENTS) {
-                        next(offset + PAGE_SIZE);
-                    } else {
-                        this.events = collected;
-                        this.loading = false;
-                    }
-                });
+        load(more = false) {
+            const request = ++this.request;
+            this.loadingMore = more;
+            const query = {
+                state: this.filter,
+                search: this.search,
+                before: more ? this.nextBefore : null,
+                // A refresh keeps the rows that were already loaded
+                limit: more ? PAGE_SIZE : Math.max(PAGE_SIZE, Math.min(this.incidents.length, 100)),
             };
-            next(0);
+            this.$root.getSocket().emit("getOutages", query, (res) => {
+                // Only the newest answer counts, an older search can arrive later
+                if (request !== this.request) {
+                    return;
+                }
+                this.loading = false;
+                this.loadingMore = false;
+                if (!res.ok) {
+                    this.$root.toastError(res.msg);
+                    return;
+                }
+                this.incidents = more ? [...this.incidents, ...res.incidents] : res.incidents;
+                this.nextBefore = res.nextBefore;
+                this.open = res.open;
+                this.total = res.total;
+            });
+        },
+
+        refresh() {
+            this.load();
         },
 
         /**
-         * Keep the list live: add events that arrive while the page is open.
-         * @param {object} heartbeat Important heartbeat
-         * @returns {void}
-         */
-        onNewImportantHeartbeat(heartbeat) {
-            this.events = [ heartbeat, ...this.events ];
-        },
-
-        /**
-         * @param {object} incident Incident row
-         * @returns {?object} The alarmState entry when the incident is open and nobody acknowledged it, otherwise null
-         */
-        unacknowledged(incident) {
-            return this.$root.alarmState.incidents.find((entry) => entry.incidentKey === incident.id && !entry.ackedAt) ?? null;
-        },
-
-        /**
-         * @param {object} entry Entry of the alarmState incidents
+         * @param {object} entry Incident
          * @returns {boolean} True while the incident is snoozed
          */
         isSnoozed(entry) {
@@ -236,6 +226,7 @@ export default {
             this.$root.getSocket().emit("snoozeIncident", incidentKey, 60, (res) => {
                 if (res.ok) {
                     this.$root.toastSuccess(this.$t("Incident snoozed for 1 hour"));
+                    this.refresh();
                 } else {
                     this.$root.toastError(res.msg);
                 }
@@ -250,14 +241,11 @@ export default {
             this.$root.getSocket().emit("acknowledgeIncident", incidentKey, (res) => {
                 if (res.ok) {
                     this.$root.toastSuccess(this.$t("Incident acknowledged"));
+                    this.refresh();
                 } else {
                     this.$root.toastError(res.msg);
                 }
             });
-        },
-
-        monitorName(monitorID) {
-            return this.$root.monitorList[monitorID]?.name ?? "";
         },
 
         startedText(incident) {
@@ -266,7 +254,7 @@ export default {
 
         /**
          * How long the incident lasted, or has lasted so far when it is ongoing.
-         * @param {import("../util-incidents").Incident} incident Incident
+         * @param {object} incident Incident
          * @returns {string} Human readable duration
          */
         lengthText(incident) {
@@ -348,9 +336,7 @@ export default {
     color: var(--text-secondary);
 }
 
-.ui-incidents__note {
-    margin: var(--space-4) 0 0;
-    font-size: var(--text-size-caption);
-    color: var(--text-tertiary);
+.ui-incidents__more {
+    margin-top: var(--space-4);
 }
 </style>

@@ -17,7 +17,10 @@ Statusboard must be reachable over HTTPS from the browsers of the people using y
 ## Work with issues
 
 - The list filters by project, environment and time, searches titles and locations, and sorts by last seen, first seen, events or users. Select rows to resolve, ignore, reopen or delete several at once.
-- An issue shows a 30 day chart, the stored events one by one, the stack trace with source and local variables, breadcrumbs, request, tags, and what happened to it. Add notes there.
+- An issue shows a 30 day chart, the stored events one by one, the stack trace with source and local variables, breadcrumbs, request, tags, and what happened to it. Add notes there, assign it to someone, set its priority, or ignore it until a time, a number of events or a jump in its rate.
+- **Releases** lists each version with the issues it brought. An issue can be resolved "in the next release", so events from older versions do not reopen it.
+- **Likely cause** links the changes of the release an issue first appeared in. This needs a GitHub repository on the project, and releases that carry a commit (sent with the release, or used as its name). Set `STATUSBOARD_GITHUB_TOKEN` on the server, with read access to the contents of those repositories, to also see which commits changed a file in the stack trace. Without source maps, a minified stack names no source files, so no commit is found.
+- What a user writes in the feedback form of the SDK is shown on the issue for 90 days.
 - **Copy fix prompt** puts the error and an instruction to fix it on the clipboard, for a coding agent. **Copy as Markdown** copies the report alone.
 
 ### Next.js `tunnelRoute`
@@ -48,7 +51,22 @@ With `@sentry/nextjs`, pass `sentryUrl: process.env.SENTRY_URL`, `org`, `project
 
 Phone push and chat channels get a short message: project, error, location, environment and link. **Email** also gets the error, stack, release, time, page, user, browser, system, device, recent breadcrumbs and IDs. A **webhook** gets the same under an `error` field beside `msg`; a custom webhook body can use `{{ error.url }}` and the like. These leave Statusboard and can include a user's email address and the page address. Local variables, cookies and headers are never included.
 
-An alert goes out when an issue is new, or when a resolved issue happens again. Ignored issues never alert. Events whose environment name contains `preview`, `dev`, `test` or `local` never alert. After 10 alerts from one project within an hour, one notice follows and the rest are held. The next alert says how many were held.
+An alert goes out when an issue is new, when a resolved issue happens again, or when an issue escalates (it happens far more often than usual). Rules in the project settings can ignore matching errors or send them to other channels. Ignored issues never alert. Events whose environment name contains `preview`, `dev`, `test` or `local` never alert. After 10 alerts from one project within an hour, one notice follows and the rest are held. The next alert says how many were held.
+
+## Page speed
+
+**Errors, Page speed** shows how fast pages are for real visitors: largest content shown (LCP), reaction to clicks (INP) and layout movement (CLS), per page. Add the script shown there to the site:
+
+```html
+<script
+  src="https://statusboard.example/web-vitals.js"
+  data-project="1"
+  data-key="<public key>"
+  defer
+></script>
+```
+
+It sets no cookie and sends only the path and three numbers. Numbers and IDs in paths are grouped, up to 200 paths per project per day, and kept for 90 days. An app that changes pages without loading them counts only its first page.
 
 ## Limits
 
@@ -65,6 +83,6 @@ Counts stay correct after old events are removed.
 
 ## Not supported
 
-Performance tracing, session replay, profiling, logs, cron check-ins, user feedback, attachments, custom dashboards, assigning issues, and native crash symbolication. SDKs are told to stop sending these.
+Performance tracing, session replay, profiling, logs, attachments, custom dashboards, and native crash symbolication. SDKs are told to stop sending these. Cron check-ins count only when their name is set on a scheduled job monitor.
 
 If Statusboard is down, errors raised during that time are mostly lost.

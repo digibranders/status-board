@@ -62,11 +62,12 @@ function findRow(incidentKey) {
 /**
  * Acknowledge an outage. Calling it again keeps the first acknowledgement.
  * @param {object} input Input
- * @param {string} input.userId Who acknowledges
+ * @param {string} input.userId Owner of the monitor
+ * @param {string} input.actorId Who acknowledges, the owner by default
  * @param {string} input.incidentKey Incident to acknowledge
  * @returns {Promise<object>} State of the incident
  */
-async function acknowledge({ userId, incidentKey }) {
+async function acknowledge({ userId, actorId = userId, incidentKey }) {
     const monitorId = await assertOwnMonitor(userId, incidentKey);
     const existing = await findRow(incidentKey);
 
@@ -76,12 +77,12 @@ async function acknowledge({ userId, incidentKey }) {
 
     const ackedAt = toSqlDateTime(new Date());
     if (existing) {
-        await R.knex("incident_ack").where({ id: existing.id }).update({ acked_at: ackedAt, user_id: userId });
+        await R.knex("incident_ack").where({ id: existing.id }).update({ acked_at: ackedAt, user_id: actorId });
     } else {
         await R.knex("incident_ack").insert({
             monitor_id: monitorId,
             incident_key: incidentKey,
-            user_id: userId,
+            user_id: actorId,
             acked_at: ackedAt,
         });
     }
@@ -91,12 +92,13 @@ async function acknowledge({ userId, incidentKey }) {
 /**
  * Silence repeat alerts for an outage for a while without acknowledging it.
  * @param {object} input Input
- * @param {string} input.userId Who snoozes
+ * @param {string} input.userId Owner of the monitor
+ * @param {string} input.actorId Who snoozes, the owner by default
  * @param {string} input.incidentKey Incident to snooze
  * @param {number} input.minutes Length, from one minute to one day
  * @returns {Promise<object>} State of the incident
  */
-async function snooze({ userId, incidentKey, minutes }) {
+async function snooze({ userId, actorId = userId, incidentKey, minutes }) {
     if (!Number.isInteger(minutes) || minutes < MIN_SNOOZE_MINUTES || minutes > MAX_SNOOZE_MINUTES) {
         throw new Error(`minutes must be a whole number from ${MIN_SNOOZE_MINUTES} to ${MAX_SNOOZE_MINUTES}`);
     }
@@ -111,7 +113,7 @@ async function snooze({ userId, incidentKey, minutes }) {
         await R.knex("incident_ack").insert({
             monitor_id: monitorId,
             incident_key: incidentKey,
-            user_id: userId,
+            user_id: actorId,
             snoozed_until: snoozedUntil,
         });
     }

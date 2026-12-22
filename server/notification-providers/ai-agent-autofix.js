@@ -10,6 +10,8 @@ const MAX_FIRE_TEXT_CHARS = 65536;
 const MAX_FIRES_PER_PROJECT_PER_HOUR = 5;
 // Manual dispatch can be triggered by a prompt-injected session, so it is bounded too
 const MAX_MANUAL_FIRES_PER_PROJECT_PER_HOUR = 10;
+const SUMMARY_KIND = "incident_summary";
+const MAX_SUMMARY_REQUEST_CHARS = 40000;
 const HOUR_MS = 60 * 60 * 1000;
 const ROUTINE_HEADERS = {
     "anthropic-version": "2023-06-01",
@@ -171,6 +173,34 @@ class AIAgentAutofix extends NotificationProvider {
     }
 
     /**
+     * Ask the agent what probably caused an incident. It answers later with the add_incident_summary tool.
+     * @param {object} notification Notification config
+     * @param {object} request What to send
+     * @param {string} request.incidentKey Incident to answer for
+     * @param {string} request.title Name of the monitor
+     * @param {string} request.statusboardUrl Base URL of Statusboard
+     * @param {string} request.report The incident as text, with everything untrusted in a fence at its end
+     * @returns {Promise<{message: string, sessionUrl?: string}>} Result
+     */
+    async askForSummary(notification, { incidentKey, title, statusboardUrl, report }) {
+        const text = [
+            "Statusboard request (incident_summary). Change no code and open no pull request.",
+            `Answer once with the Statusboard tool add_incident_summary, incidentKey "${incidentKey}", in at most 4000 characters of plain text.`,
+            report,
+        ].join("\n\n");
+        const payload = {
+            source: "statusboard",
+            kind: SUMMARY_KIND,
+            title,
+            incidentKey,
+            statusboardUrl,
+            // GitHub takes at most 64 KB in all
+            text: text.slice(0, MAX_SUMMARY_REQUEST_CHARS),
+        };
+        return this.dispatch(notification, notification.autofixMode || "github_dispatch", payload);
+    }
+
+    /**
      * Check and update cooldown state for deduplicating repeated alerts for the same issue or monitor.
      * @param {object} notification Notification config
      * @param {object} payload Built payload
@@ -288,6 +318,7 @@ class AIAgentAutofix extends NotificationProvider {
      * @returns {Promise<{message: string, sessionUrl?: string}>} Result text and the cloud session url, when there is one
      */
     async dispatch(notification, mode, payload, meta = null) {
+        const isSummary = payload.kind === SUMMARY_KIND;
         try {
             if (mode === "github_dispatch") {
                 const repo = repoFor(notification, meta);
@@ -299,7 +330,10 @@ class AIAgentAutofix extends NotificationProvider {
                     throw new Error("GitHub token is required for repository_dispatch.");
                 }
                 const apiBase = String(notification.autofixGithubApiBase || "https://api.github.com").replace(/\/+$/, "");
-                const eventType = String(notification.autofixEventType || "statusboard-alert").trim() || "statusboard-alert";
+                // Its own event, so that workflows that fix alerts do not start
+                const eventType = isSummary
+                    ? "statusboard-incident-summary"
+                    : String(notification.autofixEventType || "statusboard-alert").trim() || "statusboard-alert";
 
                 const config = this.getAxiosConfigWithProxy({
                     headers: {
@@ -322,7 +356,7 @@ class AIAgentAutofix extends NotificationProvider {
 
             if (mode === "claude_routine") {
                 // The routine prompt only handles error issues; the test ping still goes through
-                if (payload.kind !== "error" && payload.kind !== "test") {
+                if (payload.kind !== "error" && payload.kind !== "test" && !isSummary) {
                     return { message: "Skipped: the Claude routine mode handles error tracking alerts only." };
                 }
                 const triggerUrl = String(notification.autofixEndpointUrl || "").trim();
@@ -334,7 +368,7 @@ class AIAgentAutofix extends NotificationProvider {
                     throw new Error("Bearer token is required for the Claude routine mode.");
                 }
                 const repo = repoFor(notification, meta);
-                if (!repo) {
+                if (!repo && !isSummary) {
                     throw new Error("Repository must be in 'owner/repo' format.");
                 }
                 const headers = {
@@ -344,7 +378,7 @@ class AIAgentAutofix extends NotificationProvider {
                     ...ROUTINE_HEADERS,
                 };
                 const config = this.getAxiosConfigWithProxy({ headers });
-                const response = await axios.post(triggerUrl, { text: this.buildFireText(payload, repo) }, config);
+                const response = await axios.post(triggerUrl, { text: isSummary ? payload.text : this.buildFireText(payload, repo) }, config);
                 const sessionUrl = response.data?.claude_code_session_url;
                 return { message: `Fired Claude session ${sessionUrl ?? "(no session url returned)"}`, sessionUrl };
             }
@@ -355,8 +389,8 @@ class AIAgentAutofix extends NotificationProvider {
                 throw new Error("Auto-Fix webhook URL is required.");
             }
             const body = JSON.stringify({
-                event: "statusboard_alert",
-                prompt: this.buildAgentPrompt(payload),
+                event: isSummary ? "statusboard_incident_summary" : "statusboard_alert",
+                prompt: isSummary ? payload.text : this.buildAgentPrompt(payload),
                 ...payload,
             });
             const headers = {

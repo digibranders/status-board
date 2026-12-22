@@ -1,6 +1,7 @@
 const express = require("express");
 const { requireMcpAuth } = require("../mcp/auth");
 const service = require("../mcp/service");
+const manage = require("../monitors/manage");
 
 /**
  * Format an error cleanly into a JSON HTTP response.
@@ -10,7 +11,7 @@ const service = require("../mcp/service");
  */
 function handleApiError(res, error) {
     const msg = error instanceof Error ? error.message : String(error);
-    const status = /not found/i.test(msg) ? 404 : /invalid|required|must be/i.test(msg) ? 400 : 500;
+    const status = /not found/i.test(msg) ? 404 : /invalid|required|must be|cannot be less|limited to/i.test(msg) ? 400 : 500;
     res.status(status).json({ ok: false, msg });
 }
 
@@ -124,6 +125,14 @@ function createV1ApiRouter() {
         }
     });
 
+    router.post("/api/v1/incidents/summary", requireMcpAuth({ requiredScope: "mcp:write" }), async (req, res) => {
+        try {
+            res.json(await service.addIncidentSummary(req.mcpAuth.userId, req.body?.incidentKey, req.body?.summary));
+        } catch (error) {
+            handleApiError(res, error);
+        }
+    });
+
     router.post("/api/v1/incidents/snooze", requireMcpAuth({ requiredScope: "mcp:write" }), async (req, res) => {
         try {
             const state = await service.snoozeIncident(req.mcpAuth.userId, req.body?.incidentKey, req.body?.minutes);
@@ -220,6 +229,46 @@ function createV1ApiRouter() {
         try {
             const result = await service.triggerAutofixDispatch(req.mcpAuth.userId, req.body ?? {});
             res.json(result);
+        } catch (error) {
+            handleApiError(res, error);
+        }
+    });
+
+    router.post("/api/v1/monitors", requireMcpAuth({ requiredScope: "mcp:manage" }), async (req, res) => {
+        try {
+            res.json({ ok: true, ...(await manage.createMonitor(req.mcpAuth.userId, req.body)) });
+        } catch (error) {
+            handleApiError(res, error);
+        }
+    });
+
+    router.patch("/api/v1/monitors/:id", requireMcpAuth({ requiredScope: "mcp:manage" }), async (req, res) => {
+        try {
+            res.json({ ok: true, ...(await manage.updateMonitor(req.mcpAuth.userId, req.params.id, req.body)) });
+        } catch (error) {
+            handleApiError(res, error);
+        }
+    });
+
+    router.delete("/api/v1/monitors/:id", requireMcpAuth({ requiredScope: "mcp:manage" }), async (req, res) => {
+        try {
+            res.json({ ok: true, ...(await manage.deleteMonitor(req.mcpAuth.userId, req.params.id)) });
+        } catch (error) {
+            handleApiError(res, error);
+        }
+    });
+
+    router.get("/api/v1/config", requireMcpAuth({ requiredScope: "mcp:manage" }), async (req, res) => {
+        try {
+            res.type("text/yaml").send(await manage.exportConfig(req.mcpAuth.userId));
+        } catch (error) {
+            handleApiError(res, error);
+        }
+    });
+
+    router.post("/api/v1/config", requireMcpAuth({ requiredScope: "mcp:manage" }), express.text({ type: ["text/*", "application/yaml"], limit: "1mb" }), async (req, res) => {
+        try {
+            res.json({ ok: true, ...(await manage.applyConfig(req.mcpAuth.userId, req.body, { dryRun: req.query.dryRun === "true" })) });
         } catch (error) {
             handleApiError(res, error);
         }

@@ -4,6 +4,7 @@ const { toSqlDateTime } = require("../mobile/time");
 const { assignApps, workloadKey } = require("./matching");
 const { deriveProjectStatus, combineProjectWithAppsStatus } = require("./status");
 const { appScope } = require("./scope");
+const { syncFindings } = require("./posture");
 
 const MAX_QUEUED = 200;
 const MAX_QUEUED_PER_SERVER = 100;
@@ -82,6 +83,41 @@ function sumDisks(disks) {
         total += d.total || 0;
     }
     return { used, total };
+}
+
+// Clocks are corrected by a few seconds now and then, which moves the computed start
+const BOOT_TOLERANCE_SEC = 120;
+
+/**
+ * What changed on a server between two reports, for the timeline and the charts.
+ * @param {?object} before Facts and software of the last report
+ * @param {object} after Facts and software of this one
+ * @param {number} ts Time of this report, seconds
+ * @returns {{ts: number, kind: string, detail: string}[]} Reboots and upgrades
+ */
+function changesBetween(before, after, ts) {
+    const changes = [];
+    const booted = after.facts?.booted_at;
+    if (booted && before.facts?.booted_at && booted - before.facts.booted_at > BOOT_TOLERANCE_SEC) {
+        changes.push({ ts: booted, kind: "reboot", detail: "The server restarted" });
+    }
+    const versions = [];
+    for (const [name, field] of [["Linux", "kernel"], ["", "os"]]) {
+        const [old, now] = [before.facts?.[field], after.facts?.[field]];
+        if (old && now && old !== now) {
+            versions.push(`${name} ${old} to ${now}`.trim());
+        }
+    }
+    const old = new Map((before.software ?? []).filter((s) => s.source === "binary").map((s) => [s.name, s.version]));
+    for (const { name, version, source } of after.software ?? []) {
+        if (source === "binary" && old.get(name) && old.get(name) !== version) {
+            versions.push(`${name} ${old.get(name)} to ${version}`);
+        }
+    }
+    if (versions.length > 0) {
+        changes.push({ ts, kind: "upgrade", detail: versions.join(", ").slice(0, 300) });
+    }
+    return changes;
 }
 
 /**
@@ -177,6 +213,7 @@ function createServerIngest({ onChange = () => undefined } = {}) {
         let currentLastSeq = Number(server.last_seq ?? 0);
         let newestDate = server.last_seen;
         let newestWorkloads = null;
+        let newestDisks = [];
         let acceptedAnySample = false;
 
         // Deduplicate workloads across accepted samples in this payload so outage replay executes a few batched upserts
@@ -307,6 +344,22 @@ function createServerIngest({ onChange = () => undefined } = {}) {
                         }
                     }
                     prevMap.set(key, w);
+                }
+
+                // A unit that failed has no cgroup left, so it is not among the workloads
+                const failedUnits = sample.logs.map(({ unit }) => ({ kind: "systemd", name: unit }));
+                const failedIn = assignApps(failedUnits, projects);
+                for (const { unit, text } of sample.logs) {
+                    const owner = failedIn.get(workloadKey({ kind: "systemd", name: unit }));
+                    eventsToInsert.push({
+                        server_id: serverId,
+                        project_id: owner?.projectId ?? null,
+                        app_id: owner?.appId ?? null,
+                        ts: sample.ts,
+                        kind: "failed",
+                        detail: `${unit} failed`.slice(0, 300),
+                        log: text,
+                    });
                 }
 
                 const disk = sumDisks(sample.host.disk);
@@ -493,6 +546,7 @@ function createServerIngest({ onChange = () => undefined } = {}) {
             currentLastSeq = sample.ts;
             newestDate = toSqlDateTime(new Date(sample.ts * 1000));
             newestWorkloads = sample.workloads;
+            newestDisks = sample.host.disk;
         }
 
         const updates = {};
@@ -500,6 +554,7 @@ function createServerIngest({ onChange = () => undefined } = {}) {
             updates.last_seen = newestDate;
             updates.last_seq = currentLastSeq;
             updates.snapshot = JSON.stringify(newestWorkloads);
+            updates.disks = JSON.stringify(newestDisks);
         }
         if (parsed.agent_version) {
             updates.agent_version = parsed.agent_version;
@@ -513,6 +568,18 @@ function createServerIngest({ onChange = () => undefined } = {}) {
 
         if (Object.keys(updates).length > 0) {
             await R.knex("server").where({ id: serverId }).update(updates);
+            if (parsed.facts) {
+                const software = parsed.software ?? parseJson(server.software, []);
+                const changes = changesBetween(
+                    { facts: prevFacts, software: parseJson(server.software, []) },
+                    { facts: parsed.facts, software },
+                    parsed.sent_at
+                );
+                if (changes.length > 0) {
+                    await R.knex("server_event").insert(changes.map((change) => ({ ...change, server_id: serverId })));
+                }
+                await syncFindings(serverId, parsed.facts, software, { baseline: !Array.isArray(prevFacts?.open_ports) });
+            }
             onChange(server.user_id, serverId);
         }
     }

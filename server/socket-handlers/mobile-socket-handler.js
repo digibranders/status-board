@@ -21,7 +21,7 @@ function publicDevice(device) {
  * @throws {Error} When the user is not an admin, because the Firebase credential is shared by the whole server
  */
 function checkAdmin(socket) {
-    if (socket.session?.user?.role !== "admin") {
+    if ((socket.access?.role ?? socket.session?.user?.role) !== "admin") {
         throw new Error("Permission denied.");
     }
 }
@@ -36,6 +36,8 @@ function checkAdmin(socket) {
  * @returns {void}
  */
 function mobileSocketHandler(socket, { engine = () => require("../mobile/alarm").getAlarmEngine() } = {}) {
+    const accountId = () => socket.access?.accountId ?? socket.userID;
+
     /**
      * @param {string} event Event name
      * @param {(...args: any[]) => Promise<object>} work Does the work and returns the fields to send back
@@ -57,7 +59,7 @@ function mobileSocketHandler(socket, { engine = () => require("../mobile/alarm")
     handle("getMobilePushStatus", async () => ({
         status: await pushSettings.getStatus(),
         apns: await pushSettings.getApnsStatus(),
-        devices: (await listDevices(socket.userID)).map(publicDevice),
+        devices: (await listDevices(accountId())).map(publicDevice),
     }));
 
     handle("saveMobilePushServiceAccount", async (accountJson) => {
@@ -85,19 +87,19 @@ function mobileSocketHandler(socket, { engine = () => require("../mobile/alarm")
     });
 
     handle("acknowledgeIncident", async (incidentKey) => {
-        const state = await acknowledge({ userId: socket.userID, incidentKey });
+        const state = await acknowledge({ userId: socket.userID, actorId: accountId(), incidentKey });
         await engine().onSilenced(socket.userID);
         return { state };
     });
 
     handle("snoozeIncident", async (incidentKey, minutes) => {
-        const state = await snooze({ userId: socket.userID, incidentKey, minutes });
+        const state = await snooze({ userId: socket.userID, actorId: accountId(), incidentKey, minutes });
         await engine().onSilenced(socket.userID);
         return { state };
     });
 
     handle("removeMobileDevice", async (deviceId) => {
-        if (!(await removeDevice(socket.userID, Number(deviceId)))) {
+        if (!(await removeDevice(accountId(), Number(deviceId)))) {
             throw new Error("Device not found");
         }
         return {};

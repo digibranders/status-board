@@ -1,5 +1,6 @@
 const { R } = require("redbean-node");
 const { toSqlDateTime } = require("./time");
+const { accessOf } = require("../team/access");
 
 const PLATFORMS = ["ios", "android"];
 const CAPABILITY_KEYS = ["criticalAlerts", "dndBypass", "fullScreenIntent", "batteryExempt", "timeSensitive"];
@@ -77,7 +78,8 @@ async function ensureMobilePushChannel(userId) {
  * Register a phone, or refresh it when the same push token registers again.
  * A token that moves to another user is reassigned, because it belongs to whoever signed in on the phone last.
  * @param {object} input Device details sent by the app
- * @param {string} input.userId Signed in user
+ * @param {string} input.userId Owner of the monitors the phone is alerted about
+ * @param {string} input.accountId Whose phone it is, the owner by default
  * @param {string} input.platform ios or android
  * @param {string} input.pushToken FCM registration token
  * @param {string} input.deviceName Name shown in the device list
@@ -87,7 +89,7 @@ async function ensureMobilePushChannel(userId) {
  * @returns {Promise<object>} The stored device
  * @throws {Error} When the platform or token is invalid
  */
-async function registerDevice({ userId, platform, pushToken, deviceName, appVersion, osVersion, capabilities }) {
+async function registerDevice({ userId, accountId = userId, platform, pushToken, deviceName, appVersion, osVersion, capabilities }) {
     if (!PLATFORMS.includes(platform)) {
         throw new Error(`Unknown platform, expected one of ${PLATFORMS.join(", ")}`);
     }
@@ -98,6 +100,7 @@ async function registerDevice({ userId, platform, pushToken, deviceName, appVers
 
     const fields = {
         user_id: userId,
+        account_id: accountId,
         platform,
         device_name: String(deviceName || "Phone").slice(0, MAX_NAME_LENGTH),
         app_version: appVersion ? String(appVersion).slice(0, 50) : null,
@@ -121,15 +124,15 @@ async function registerDevice({ userId, platform, pushToken, deviceName, appVers
 }
 
 /**
- * @param {string} userId Owner
+ * @param {string} accountId Whose phones
  * @returns {Promise<object[]>} All devices of the user, newest first, each with last_emergency_received_at: the latest
  * time the phone confirmed an emergency ring (UTC text), or null
  */
-async function listDevices(userId) {
-    const rows = await R.getAll("SELECT * FROM mobile_device WHERE user_id = ? ORDER BY id DESC", [userId]);
+async function listDevices(accountId) {
+    const rows = await R.getAll("SELECT * FROM mobile_device WHERE account_id = ? ORDER BY id DESC", [accountId]);
     const receipts = await R.knex("alarm_ring as r")
         .join("mobile_device as d", "d.id", "r.device_id")
-        .where("d.user_id", userId)
+        .where("d.account_id", accountId)
         .whereNotNull("r.received_at")
         .groupBy("r.device_id")
         .select("r.device_id")
@@ -140,15 +143,21 @@ async function listDevices(userId) {
 
 /**
  * @param {string} userId Owner
- * @returns {Promise<object[]>} Devices that should receive alerts
+ * @returns {Promise<object[]>} Phones of the owner and the team that should receive alerts, each with the scope of the
+ * person it belongs to
  */
 async function getEnabledDevices(userId) {
     const rows = await R.getAll("SELECT * FROM mobile_device WHERE user_id = ? AND enabled = ?", [userId, true]);
-    return rows.map(decode);
+    const devices = await Promise.all(
+        rows.map(async (row) => ({ row, access: await accessOf(row.account_id ?? row.user_id) }))
+    );
+    return devices
+        .filter(({ access }) => access?.ownerId === userId)
+        .map(({ row, access }) => ({ ...decode(row), scope: access.scope }));
 }
 
 /**
- * @returns {Promise<string[]>} Ids of the accounts that have at least one enabled phone
+ * @returns {Promise<string[]>} Ids of the owners that have at least one enabled phone
  */
 async function getUserIdsWithPhones() {
     const rows = await R.getAll("SELECT DISTINCT user_id FROM mobile_device WHERE enabled = ?", [true]);
@@ -156,12 +165,12 @@ async function getUserIdsWithPhones() {
 }
 
 /**
- * @param {string} userId Caller, who may only remove their own devices
+ * @param {string} accountId Caller, who may only remove their own devices
  * @param {number} id Device id
  * @returns {Promise<boolean>} True when a device was deleted
  */
-async function removeDevice(userId, id) {
-    const deleted = await R.knex("mobile_device").where({ id, user_id: userId }).del();
+async function removeDevice(accountId, id) {
+    const deleted = await R.knex("mobile_device").where({ id, account_id: accountId }).del();
     return deleted > 0;
 }
 

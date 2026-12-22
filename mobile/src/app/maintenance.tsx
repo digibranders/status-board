@@ -2,14 +2,17 @@ import { useFocusEffect } from "expo-router";
 import { Clock, Pause, PencilSimple, Play, Plus, Trash, Wrench } from "phosphor-react-native";
 import { useCallback, useMemo, useState } from "react";
 import { Alert, FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useApp } from "@/core/app/useApp";
+import { useApp, usePermissions } from "@/core/app/useApp";
 import { messageOf } from "@/core/errors";
 import {
     deleteMaintenance,
     fetchMaintenanceMonitorIds,
+    fetchMaintenancePageIds,
     pauseMaintenance,
+    phoneClock,
     refreshMaintenanceList,
     resumeMaintenance,
+    wallClock,
 } from "@/core/maintenance/api";
 import type { MaintenanceStatus, MaintenanceSummary } from "@/core/maintenance/types";
 import { ConnectionBanner } from "@/features/ConnectionBanner";
@@ -17,6 +20,7 @@ import { MaintenanceFormModal } from "@/features/maintenance/MaintenanceFormModa
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { EmptyState } from "@/ui/EmptyState";
+import { FilterChip } from "@/ui/FilterChip";
 import { Header } from "@/ui/Header";
 import { Screen } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
@@ -29,7 +33,7 @@ const FILTERS: { value: Filter; label: string }[] = [
     { value: "all", label: "All" },
     { value: "active", label: "Active" },
     { value: "scheduled", label: "Scheduled" },
-    { value: "paused", label: "Paused / Ended" },
+    { value: "paused", label: "Paused or ended" },
 ];
 
 const STRATEGY_LABEL: Record<string, string> = {
@@ -58,14 +62,16 @@ function statusLabel(status: MaintenanceStatus): string {
 
 function formatScheduleDetail(item: MaintenanceSummary): string {
     if (item.strategy === "cron" && item.cron) {
-        return `${item.cron} · ${item.durationMinutes} min`;
+        return `${item.cron}, ${item.durationMinutes} min`;
     }
+    // A single window stores wall-clock text, a repeating one computes real moments
+    const slotTime = (value: string) => (item.strategy === "single" ? wallClock(value) : phoneClock(Date.parse(value)));
     const slot = item.timeslotList?.[0];
     if (slot) {
-        return `${slot.startDate} → ${slot.endDate}`;
+        return `${slotTime(slot.startDate)} to ${slotTime(slot.endDate)}`;
     }
     if (Array.isArray(item.dateRange) && item.dateRange[0] && item.dateRange[1]) {
-        return `${item.dateRange[0]} → ${item.dateRange[1]}`;
+        return `${wallClock(item.dateRange[0])} to ${wallClock(item.dateRange[1])}`;
     }
     return item.timezone || "Server timezone";
 }
@@ -82,6 +88,7 @@ export default function MaintenanceScreen() {
     const [modalOpen, setModalOpen] = useState(false);
     const [editing, setEditing] = useState<MaintenanceSummary | null>(null);
     const [editingMonitors, setEditingMonitors] = useState<number[]>([]);
+    const [editingPages, setEditingPages] = useState<number[]>([]);
 
     const load = useCallback(async () => {
         try {
@@ -125,9 +132,12 @@ export default function MaintenanceScreen() {
         setRefreshing(false);
     }
 
+    const { canEdit } = usePermissions();
+
     function openCreate() {
         setEditing(null);
         setEditingMonitors([]);
+        setEditingPages([]);
         setModalOpen(true);
     }
 
@@ -135,9 +145,13 @@ export default function MaintenanceScreen() {
         setBusyId(item.id);
         setError(null);
         try {
-            const ids = await fetchMaintenanceMonitorIds(request, item.id);
+            const [monitorIds, pageIds] = await Promise.all([
+                fetchMaintenanceMonitorIds(request, item.id),
+                fetchMaintenancePageIds(request, item.id),
+            ]);
             setEditing(item);
-            setEditingMonitors(ids);
+            setEditingMonitors(monitorIds);
+            setEditingPages(pageIds);
             setModalOpen(true);
         } catch (e) {
             setError(messageOf(e));
@@ -183,7 +197,7 @@ export default function MaintenanceScreen() {
             <Header
                 title="Maintenance"
                 left="menu"
-                right={
+                right={canEdit ? (
                     <Pressable
                         accessibilityRole="button"
                         accessibilityLabel="Create maintenance window"
@@ -193,7 +207,7 @@ export default function MaintenanceScreen() {
                     >
                         <Plus size={19} color={t.text} weight="bold" />
                     </Pressable>
-                }
+                ) : undefined}
             />
 
             <FlatList
@@ -235,28 +249,9 @@ export default function MaintenanceScreen() {
                         ) : null}
 
                         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                            {FILTERS.map((f) => {
-                                const selected = filter === f.value;
-                                return (
-                                    <Pressable
-                                        key={f.value}
-                                        accessibilityRole="button"
-                                        accessibilityState={{ selected }}
-                                        onPress={() => setFilter(f.value)}
-                                        style={[
-                                            styles.chip,
-                                            {
-                                                borderColor: selected ? t.primaryFill : t.line,
-                                                backgroundColor: selected ? t.primaryFill : "transparent",
-                                            },
-                                        ]}
-                                    >
-                                        <Text variant="caption" weight={selected ? "medium" : "regular"} tone={selected ? "onPrimary" : "secondary"}>
-                                            {f.label}
-                                        </Text>
-                                    </Pressable>
-                                );
-                            })}
+                            {FILTERS.map((f) => (
+                                <FilterChip key={f.value} label={f.label} active={filter === f.value} onPress={() => setFilter(f.value)} />
+                            ))}
                         </ScrollView>
 
                         {error ? (
@@ -313,41 +308,43 @@ export default function MaintenanceScreen() {
                                     </Text>
                                 </View>
 
-                                <View style={[styles.actions, { borderTopColor: t.line }]}>
-                                    <Pressable
-                                        accessibilityRole="button"
-                                        disabled={isBusy}
-                                        onPress={() => void togglePause(item)}
-                                        style={styles.actionBtn}
-                                    >
-                                        {item.active ? <Pause size={16} color={t.warnText} /> : <Play size={16} color={t.upText} />}
-                                        <Text variant="caption" weight="medium" style={{ color: item.active ? t.warnText : t.upText }}>
-                                            {item.active ? "Pause" : "Resume"}
-                                        </Text>
-                                    </Pressable>
-                                    <Pressable
-                                        accessibilityRole="button"
-                                        disabled={isBusy}
-                                        onPress={() => void openEdit(item)}
-                                        style={styles.actionBtn}
-                                    >
-                                        <PencilSimple size={16} color={t.textSecondary} />
-                                        <Text variant="caption" weight="medium" tone="secondary">
-                                            Edit
-                                        </Text>
-                                    </Pressable>
-                                    <Pressable
-                                        accessibilityRole="button"
-                                        disabled={isBusy}
-                                        onPress={() => confirmDelete(item)}
-                                        style={styles.actionBtn}
-                                    >
-                                        <Trash size={16} color={t.downText} />
-                                        <Text variant="caption" weight="medium" style={{ color: t.downText }}>
-                                            Delete
-                                        </Text>
-                                    </Pressable>
-                                </View>
+                                {canEdit ? (
+                                    <View style={[styles.actions, { borderTopColor: t.line }]}>
+                                        <Pressable
+                                            accessibilityRole="button"
+                                            disabled={isBusy}
+                                            onPress={() => void togglePause(item)}
+                                            style={styles.actionBtn}
+                                        >
+                                            {item.active ? <Pause size={16} color={t.warnText} /> : <Play size={16} color={t.upText} />}
+                                            <Text variant="caption" weight="medium" style={{ color: item.active ? t.warnText : t.upText }}>
+                                                {item.active ? "Pause" : "Resume"}
+                                            </Text>
+                                        </Pressable>
+                                        <Pressable
+                                            accessibilityRole="button"
+                                            disabled={isBusy}
+                                            onPress={() => void openEdit(item)}
+                                            style={styles.actionBtn}
+                                        >
+                                            <PencilSimple size={16} color={t.textSecondary} />
+                                            <Text variant="caption" weight="medium" tone="secondary">
+                                                Edit
+                                            </Text>
+                                        </Pressable>
+                                        <Pressable
+                                            accessibilityRole="button"
+                                            disabled={isBusy}
+                                            onPress={() => confirmDelete(item)}
+                                            style={styles.actionBtn}
+                                        >
+                                            <Trash size={16} color={t.downText} />
+                                            <Text variant="caption" weight="medium" style={{ color: t.downText }}>
+                                                Delete
+                                            </Text>
+                                        </Pressable>
+                                    </View>
+                                ) : null}
                             </Card>
                         </View>
                     );
@@ -359,7 +356,7 @@ export default function MaintenanceScreen() {
                             title="No maintenance windows"
                             description="Schedule planned downtime so alerts and status pages stay accurate while you upgrade."
                         >
-                            <Button label="Schedule maintenance" onPress={openCreate} />
+                            {canEdit ? <Button label="Schedule maintenance" onPress={openCreate} /> : null}
                         </EmptyState>
                     ) : (
                         <EmptyState icon={Wrench} title="Nothing in this filter" description="Switch filter tabs above to view other windows." />
@@ -371,6 +368,7 @@ export default function MaintenanceScreen() {
                 visible={modalOpen}
                 editing={editing}
                 initialMonitorIds={editingMonitors}
+                initialPageIds={editingPages}
                 onClose={() => setModalOpen(false)}
                 onSaved={() => {
                     setModalOpen(false);
@@ -383,8 +381,8 @@ export default function MaintenanceScreen() {
 
 const styles = StyleSheet.create({
     addBtn: {
-        width: 36,
-        height: 36,
+        width: 44,
+        height: 44,
         borderRadius: radius.control,
         borderWidth: StyleSheet.hairlineWidth,
         alignItems: "center",
@@ -395,7 +393,6 @@ const styles = StyleSheet.create({
     tiles: { flexDirection: "row", gap: space.sm },
     tile: { flex: 1, padding: space.md, gap: 2 },
     chips: { gap: space.sm },
-    chip: { minHeight: 32, paddingHorizontal: space.md, borderWidth: 1, borderRadius: radius.pill, justifyContent: "center" },
     cardWrap: { paddingHorizontal: space.lg, marginBottom: space.md },
     card: { gap: space.sm },
     cardHead: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: space.sm },
@@ -417,6 +414,6 @@ const styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "center",
         gap: 6,
-        minHeight: 34,
+        minHeight: 48,
     },
 });

@@ -416,6 +416,18 @@ describe("AIAgentAutofix cloud PR notification provider", () => {
         assert.strictEqual(received.length, before + 5);
     });
 
+    test("a request for an incident summary needs no repository, and starts no fix workflow", async () => {
+        const request = { incidentKey: "7@2026-12-22 10:00:00", title: "Shop", statusboardUrl: "", report: "x".repeat(50000) };
+        const provider = new AIAgentAutofix();
+        const routine = { autofixMode: "claude_routine", autofixEndpointUrl: `${base}/claude-routine`, autofixBearerToken: "t" };
+        const { sessionUrl } = await provider.askForSummary(routine, request);
+        assert.strictEqual(sessionUrl, "https://claude.ai/code/session_x");
+        assert.match(received.at(-1).body.text, /^Statusboard request \(incident_summary\)[^]*7@2026-12-22 10:00:00/);
+        assert.strictEqual(received.at(-1).body.text.length, 40000);
+        await provider.askForSummary({ autofixGithubRepo: "acme/shop", autofixGithubToken: "t", autofixGithubApiBase: base }, request);
+        assert.strictEqual(received.at(-1).body.event_type, "statusboard-incident-summary");
+    });
+
     test("buildFireText never exceeds 65536 characters", () => {
         const provider = new AIAgentAutofix();
         const payload = provider.buildPayload({}, "m", null, null, {

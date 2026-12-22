@@ -114,8 +114,10 @@ function describeAlert({ msg, monitorJSON, heartbeatJSON, meta = null }) {
     let type;
     if (kind === "test") {
         type = "test";
-    } else if (kind === "cert" || kind === "domain" || kind === "error") {
+    } else if (kind === "cert" || kind === "domain" || kind === "error" || kind === "slow") {
         type = "notice";
+    } else if (kind === "group") {
+        type = "alert";
     } else if (kind === "down") {
         type = severity === "critical" ? "emergency" : severity === "normal" ? "alert" : "notice";
     } else {
@@ -169,7 +171,17 @@ function buildAlertSpec(desc, options = {}) {
         ring = true;
         payload = { v: PAYLOAD_VERSION, type, ring };
     } else {
-        if (type === "alert") {
+        if (kind === "group") {
+            // Several monitors at once: the caller already wrote "5 monitors are down" and the list
+            title = monitorName;
+            message = cause;
+            ring = true;
+            tag = "outage-group";
+        } else if (kind === "slow") {
+            title = `Slow: ${monitorName}`;
+            message = cause;
+            tag = `notice-slow-${monitorId}`;
+        } else if (type === "alert") {
             title = `${monitorName} is down`;
             message = cause || "Not responding";
             ring = true;
@@ -414,6 +426,7 @@ module.exports = {
     describeAlert,
     formatDuration,
     incidentKeyOf,
+    parseStoredTime,
     presentationFor,
     resolveKind,
 };

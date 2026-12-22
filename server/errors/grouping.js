@@ -34,6 +34,16 @@ function frameKey(frame) {
 }
 
 /**
+ * Minifiers name functions a, b, c. The same code gets other names in each build and on each code path.
+ * @param {object} frame Stack frame
+ * @returns {boolean} True when the frame says nothing stable about where the error happened
+ */
+function isMinified(frame) {
+    const file = String(frame.filename || frame.abs_path || "");
+    return !frame.symbolicated && /\/(_next|\.next|assets)\//.test(file) && !/[\w$]{3,}/.test(frame.function || "");
+}
+
+/**
  * @param {object} event Normalised event
  * @returns {string[]} What makes this error the same as another one, following Sentry's order: stack, type, message
  */
@@ -42,13 +52,17 @@ function defaultParts(event) {
     if (withStack.length > 0) {
         return withStack.flatMap((entry) => {
             const own = entry.frames.filter((frame) => frame.in_app !== false);
-            return [entry.type, ...(own.length > 0 ? own : entry.frames).map(frameKey)];
+            const frames = own.length > 0 ? own : entry.frames;
+            if (frames.every(isMinified)) {
+                return [entry.type, parameterize(entry.value) || event.transaction];
+            }
+            return [entry.type, ...frames.map(frameKey)];
         });
     }
     if (event.exceptions.length > 0) {
         return event.exceptions.flatMap((entry) => [entry.type, parameterize(entry.value)]);
     }
-    return [event.messageTemplate || parameterize(event.message)];
+    return [parameterize(event.messageTemplate || event.message)];
 }
 
 /**

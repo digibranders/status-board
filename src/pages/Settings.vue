@@ -1,11 +1,15 @@
 <template>
     <div class="ui-settings">
         <AppCard v-if="$root.isMobile" class="ui-settings__mobile-links">
-            <router-link to="/manage-status-page" class="ui-settings__mobile-link">
+            <router-link v-if="$root.canOpen('/manage-status-page')" to="/manage-status-page" class="ui-settings__mobile-link">
                 <font-awesome-icon icon="stream" />
                 {{ $t("Status Pages") }}
             </router-link>
-            <router-link to="/maintenance" class="ui-settings__mobile-link">
+            <router-link v-if="$root.canOpen('/reports')" to="/reports" class="ui-settings__mobile-link">
+                <font-awesome-icon icon="file" />
+                {{ $t("Reports") }}
+            </router-link>
+            <router-link v-if="$root.canOpen('/maintenance')" to="/maintenance" class="ui-settings__mobile-link">
                 <font-awesome-icon icon="wrench" />
                 {{ $t("Maintenance") }}
             </router-link>
@@ -111,14 +115,17 @@ export default {
          * @returns {Array<{title: string, keys: string[]}>} Groups in display order
          */
         menuGroups() {
-            return [
+            const groups = [
                 { title: this.$t("Account"),
-                    keys: [ "general", "appearance", "security", "api-keys" ] },
+                    keys: [ "general", "appearance", "security", "team", "api-keys" ] },
                 { title: this.$t("Monitoring"),
-                    keys: [ "notifications", "mobile-app", "monitor-history", "tags", "proxies", "docker-hosts", "remote-browsers" ] },
+                    keys: [ "notifications", "alert-rules", "mobile-app", "monitor-history", "tags", "proxies", "docker-hosts", "remote-browsers" ] },
                 { title: this.$t("System"),
                     keys: [ "reverse-proxy", "about" ] },
             ];
+            return groups
+                .map((group) => ({ ...group, keys: group.keys.filter((key) => this.$root.canOpen(`/settings/${key}`)) }))
+                .filter(({ keys }) => keys.length > 0);
         },
 
         subMenus() {
@@ -131,6 +138,9 @@ export default {
                 },
                 notifications: {
                     title: this.$t("Notifications"),
+                },
+                "alert-rules": {
+                    title: this.$t("Alert rules"),
                 },
                 "mobile-app": {
                     title: this.$t("Mobile app"),
@@ -152,6 +162,9 @@ export default {
                 },
                 security: {
                     title: this.$t("Security"),
+                },
+                team: {
+                    title: this.$t("Team"),
                 },
                 "api-keys": {
                     title: this.$t("API Keys"),
@@ -185,7 +198,7 @@ export default {
          */
         loadGeneralPage() {
             if (!this.currentPage && !this.$root.isMobile) {
-                this.$router.push("/settings/general");
+                this.$router.push(this.$root.isAdmin ? "/settings/general" : "/settings/appearance");
             }
         },
 

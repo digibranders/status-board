@@ -27,6 +27,7 @@ function processMonitorConditions(conditions, parentGroup) {
             parentGroup.children.push(group);
         } else if (condition.type === "expression") {
             const expression = new ConditionExpression(condition.variable, condition.operator, condition.value, andOr);
+            expression.argument = condition.argument;
             parentGroup.children.push(expression);
         }
     });
@@ -89,6 +90,11 @@ class ConditionExpression {
      * @type {LOGICAL} Connects expression result with previous group/expression results
      */
     andOr;
+
+    /**
+     * @type {string|undefined} Which one to test, for a variable with many values such as a header
+     */
+    argument;
 
     /**
      * @param {string} variable ID of variable to test against

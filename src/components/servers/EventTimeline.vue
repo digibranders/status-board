@@ -80,6 +80,21 @@ const KIND_META = {
         labelKey: "Out of memory kill",
         tone: "down",
     },
+    reboot: {
+        icon: "redo",
+        labelKey: "Rebooted",
+        tone: "warn",
+    },
+    upgrade: {
+        icon: "arrow-alt-circle-up",
+        labelKey: "Software updated",
+        tone: "neutral",
+    },
+    failed: {
+        icon: "exclamation-triangle",
+        labelKey: "Service failed",
+        tone: "down",
+    },
     status: {
         icon: "exchange-alt",
         labelKey: "Status changed",

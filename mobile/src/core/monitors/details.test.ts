@@ -49,7 +49,17 @@ describe("monitorDetails()", () => {
     });
 
     it("falls back to the raw type for a type the app does not name", () => {
-        expect(monitorDetails(monitor({ type: "dns" }), channels)[0]).toEqual({ label: "Type", value: "dns" });
+        expect(monitorDetails(monitor({ type: "gamedig" }), channels)[0]).toEqual({ label: "Type", value: "gamedig" });
+    });
+
+    it("shows when the certificate and the domain run out", () => {
+        const rows = monitorDetails(monitor({}), channels, {
+            certificate: { valid: false, daysRemaining: 1, validTo: "2026-12-23T12:00:00.000Z" },
+            domain: { daysRemaining: 200, expiresOn: "2027-07-10T12:00:00.000Z" },
+        });
+        expect(rows[4]?.label).toBe("Certificate");
+        expect(rows[4]?.value).toMatch(/^Not valid, 1 day left \(.*2026\)$/);
+        expect(rows[5]?.value).toMatch(/^200 days left \(.*2027\)$/);
     });
 
     it("words each severity", () => {

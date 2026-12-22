@@ -1,5 +1,6 @@
 const { checkLogin } = require("../util-server");
 const { Settings } = require("../settings");
+const { forgetScopes } = require("../team/access");
 const { normalizeBrandConfig } = require("../../src/util-brands");
 
 const SETTING_KEY = "projectBrands";
@@ -27,7 +28,11 @@ function projectBrandsSocketHandler(socket, store = settingStore) {
         }
         try {
             checkLogin(socket);
-            callback({ ok: true, config: normalizeBrandConfig(await store.get()) });
+            // Someone limited to brands gets the brand of each item they see, and no other names
+            const config = socket.access?.scope
+                ? { assignments: socket.access.scope.assignments }
+                : await store.get();
+            callback({ ok: true, config: normalizeBrandConfig(config) });
         } catch (e) {
             callback({ ok: false, msg: e.message });
         }
@@ -44,6 +49,7 @@ function projectBrandsSocketHandler(socket, store = settingStore) {
                 throw new Error("Brand settings are too large");
             }
             await store.set(clean);
+            forgetScopes();
             callback({ ok: true, config: clean });
         } catch (e) {
             callback({ ok: false, msg: e.message });

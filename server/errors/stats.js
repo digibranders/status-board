@@ -13,14 +13,15 @@ function hourOf(date) {
 /**
  * @param {object} trx Transaction
  * @param {number} issueId Issue
- * @param {Date} now Time of the event
+ * @param {Date|number} when Time of the event, or its hour since 1970
+ * @param {number} events How many
  * @returns {Promise<void>}
  */
-async function countEvent(trx, issueId, now) {
+async function countEvent(trx, issueId, when, events = 1) {
     await trx("error_stat")
-        .insert({ issue_id: issueId, hour: hourOf(now), events: 1 })
+        .insert({ issue_id: issueId, hour: typeof when === "number" ? when : hourOf(when), events })
         .onConflict(["issue_id", "hour"])
-        .merge({ events: R.knex.raw("error_stat.events + 1") });
+        .merge({ events: R.knex.raw("error_stat.events + ?", [events]) });
 }
 
 /**
@@ -65,6 +66,7 @@ async function clearOldStats(keepDays, now = new Date()) {
 }
 
 module.exports = {
+    hourOf,
     countEvent,
     series,
     clearOldStats,

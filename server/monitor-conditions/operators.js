@@ -180,7 +180,7 @@ class NumberEqualsOperator extends ConditionOperator {
      * @inheritdoc
      */
     test(variable, value) {
-        return variable === Number(value);
+        return Number(variable) === Number(value);
     }
 }
 
@@ -195,7 +195,7 @@ class NumberNotEqualsOperator extends ConditionOperator {
      * @inheritdoc
      */
     test(variable, value) {
-        return variable !== Number(value);
+        return Number(variable) !== Number(value);
     }
 }
 

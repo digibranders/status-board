@@ -36,6 +36,7 @@
                 :key="themeKey"
                 :data="chartData"
                 :options="chartOptions"
+                :plugins="chartPlugins"
                 :aria-label="ariaSummary"
             />
         </div>
@@ -71,6 +72,7 @@ import {
 } from "chart.js";
 import "chartjs-adapter-dayjs-4";
 import { Line } from "vue-chartjs";
+import { markerOptions, markersPlugin } from "../../util-chart-markers";
 import {
     formatBytes,
     formatPercent,
@@ -156,10 +158,18 @@ function formatLocalTime(ms) {
     }
 }
 
+// One array for good, a new one would build the chart again
+const MARKER_PLUGINS = [markersPlugin];
+
 export default {
     name: "UsageChart",
     components: { Line },
     props: {
+        /** What changed, from getMarkers */
+        markers: {
+            type: Array,
+            default: () => [],
+        },
         title: {
             type: String,
             required: true,
@@ -425,6 +435,7 @@ export default {
                     y: yScale,
                 },
                 plugins: {
+                    markers: markerOptions(this.markers, this.$t),
                     legend: {
                         display: false,
                     },
@@ -457,6 +468,9 @@ export default {
                 },
             };
         },
+    },
+    created() {
+        this.chartPlugins = MARKER_PLUGINS;
     },
     mounted() {
         if (typeof window !== "undefined" && window.matchMedia) {

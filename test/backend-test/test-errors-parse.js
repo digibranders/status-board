@@ -109,6 +109,43 @@ describe("grouping", () => {
         assert.strictEqual(c.fingerprint, d.fingerprint);
     });
 
+    test("a memory address in the message template does not split an issue", () => {
+        const unclosed = (address) =>
+            describeIssue(event({ logentry: { message: `Unclosed session <ClientSession object at ${address}>` } }));
+        assert.strictEqual(unclosed("0x7f1a2b3c4d50").fingerprint, unclosed("0x7f9988776650").fingerprint);
+    });
+
+    test("minified bundle stacks group by type and message", () => {
+        const chunk = (file, names) =>
+            names.map((name) => ({ filename: `/app/.next/server/chunks/${file}`, function: name, lineno: 69 }));
+        const failed = (file, names, value) => describeIssue(event(thrown("Error", value, chunk(file, names))));
+        const one = failed("_16hmq6onuyp25._.js", ["i", "C", "y"], "email failed: 401");
+        assert.strictEqual(
+            one.fingerprint,
+            failed("_0abx7k2mnpq41._.js", ["i", "O", "P", "y"], "email failed: 401").fingerprint
+        );
+        assert.notStrictEqual(one.fingerprint, failed("_16hmq6onuyp25._.js", ["i", "C", "y"], "disk full").fingerprint);
+    });
+
+    test("minified stacks without a message stay apart per route", () => {
+        const failed = (transaction) =>
+            describeIssue(
+                event({
+                    transaction,
+                    ...thrown("Error", "", [{ filename: "/app/.next/server/chunks/a.js", function: "y", lineno: 1 }]),
+                })
+            );
+        assert.notStrictEqual(failed("GET /a").fingerprint, failed("GET /b").fingerprint);
+    });
+
+    test("a bundle frame with a real function name still groups by stack", () => {
+        const failed = (name) =>
+            describeIssue(
+                event(thrown("Error", "x", [{ filename: "/app/.next/server/chunks/a.js", function: name, lineno: 1 }]))
+            );
+        assert.notStrictEqual(failed("sendInvoice").fingerprint, failed("sendReminder").fingerprint);
+    });
+
     test("an SDK fingerprint wins, and {{ default }} extends it", () => {
         const a = describeIssue(event({ message: "one", fingerprint: ["payments"] }));
         const b = describeIssue(event({ message: "two", fingerprint: ["payments"] }));

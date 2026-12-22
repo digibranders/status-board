@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, ScrollView, StyleSheet, View } from "react-native";
 import { ListBullets } from "phosphor-react-native";
 import { formatBytes, formatCores, formatPct } from "@/core/servers/format";
 import type { ServerWorkload } from "@/core/servers/types";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { EmptyState } from "@/ui/EmptyState";
+import { FilterChip } from "@/ui/FilterChip";
 import { Skeleton } from "@/ui/Skeleton";
 import { Text } from "@/ui/Text";
 import { useTheme } from "@/ui/theme";
@@ -23,7 +24,7 @@ export function WorkloadList({
     workloads: ServerWorkload[];
     loading?: boolean;
     error?: string;
-    onRetire: (key: string) => void;
+    onRetire?: (key: string) => void;
     onRetry?: () => void;
 }) {
     const { t } = useTheme();
@@ -77,7 +78,7 @@ export function WorkloadList({
             `${row.name}\n\nRetiring stops it from turning the project red when it stops.`,
             [
                 { text: "Cancel", style: "cancel" },
-                { text: "Retire", style: "destructive", onPress: () => onRetire(row.key) },
+                { text: "Retire", style: "destructive", onPress: () => onRetire?.(row.key) },
             ]
         );
     }
@@ -92,22 +93,9 @@ export function WorkloadList({
     return (
         <View style={styles.wrap}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.sorts}>
-                {sorts.map((s) => {
-                    const active = sortKey === s.key;
-                    return (
-                        <Pressable
-                            key={s.key}
-                            accessibilityRole="button"
-                            accessibilityState={{ selected: active }}
-                            onPress={() => setSortKey(s.key)}
-                            style={[styles.sortChip, { borderColor: active ? t.primaryFill : t.line, backgroundColor: active ? t.primaryFill : "transparent" }]}
-                        >
-                            <Text variant="caption" weight={active ? "medium" : "regular"} tone={active ? "onPrimary" : "secondary"}>
-                                Sort: {s.label}
-                            </Text>
-                        </Pressable>
-                    );
-                })}
+                {sorts.map((s) => (
+                    <FilterChip key={s.key} label={`Sort: ${s.label}`} active={s.key === sortKey} onPress={() => setSortKey(s.key)} />
+                ))}
             </ScrollView>
 
             <View style={styles.list}>
@@ -154,7 +142,7 @@ export function WorkloadList({
                                 </View>
                             </View>
                             <View style={styles.footer}>
-                                {row.required ? (
+                                {row.required ? onRetire && (
                                     <Button variant="ghost" label="Stop requiring this" onPress={() => confirmRetire(row)} />
                                 ) : (
                                     <Text variant="caption" tone="tertiary">
@@ -175,7 +163,6 @@ const styles = StyleSheet.create({
     error: { gap: space.sm },
     wrap: { gap: space.sm },
     sorts: { gap: space.xs },
-    sortChip: { minHeight: 30, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, justifyContent: "center" },
     list: { gap: space.sm },
     row: { gap: space.xs },
     rowTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },

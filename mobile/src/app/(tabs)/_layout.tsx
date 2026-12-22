@@ -2,7 +2,7 @@ import { Tabs } from "expo-router";
 import { Bug, GearSix, HardDrives, Pulse, Warning, type Icon } from "phosphor-react-native";
 import type { ColorValue } from "react-native";
 import { View } from "react-native";
-import { useApp } from "@/core/app/useApp";
+import { useApp, usePermissions } from "@/core/app/useApp";
 import { summarize } from "@/core/store/monitorState";
 import { AlarmHeader, useAlarmVisible } from "@/features/alarm/AlarmHeader";
 import { TopCoveredContext } from "@/ui/Screen";
@@ -16,6 +16,7 @@ const tabIcon = (IconComponent: Icon) =>
 /** Five tabs: Monitors, Servers, Incidents, Errors and Settings. */
 export default function TabsLayout() {
     const { t } = useTheme();
+    const { seesErrors, seesAll } = usePermissions();
     const alarmVisible = useAlarmVisible();
     const down = useApp((s) => summarize(s.monitorState).down);
     return (
@@ -34,7 +35,7 @@ export default function TabsLayout() {
                     }}
                 >
                     <Tabs.Screen name="index" options={{ title: "Monitors", tabBarIcon: tabIcon(Pulse) }} />
-                    <Tabs.Screen name="servers" options={{ title: "Servers", tabBarIcon: tabIcon(HardDrives) }} />
+                    <Tabs.Screen name="servers" options={{ href: seesAll ? undefined : null, title: "Servers", tabBarIcon: tabIcon(HardDrives) }} />
                     <Tabs.Screen
                         name="incidents"
                         options={{
@@ -44,7 +45,7 @@ export default function TabsLayout() {
                             tabBarBadgeStyle: { backgroundColor: t.down, color: t.bg },
                         }}
                     />
-                    <Tabs.Screen name="errors" options={{ title: "Errors", tabBarIcon: tabIcon(Bug) }} />
+                    <Tabs.Screen name="errors" options={{ href: seesErrors ? undefined : null, title: "Errors", tabBarIcon: tabIcon(Bug) }} />
                     <Tabs.Screen name="settings" options={{ title: "Settings", tabBarIcon: tabIcon(GearSix) }} />
                 </Tabs>
             </TopCoveredContext.Provider>

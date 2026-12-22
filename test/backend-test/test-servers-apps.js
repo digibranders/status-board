@@ -51,6 +51,7 @@ describe("apps inside server projects", () => {
                         net_tx_bps: 40,
                     },
                     workloads,
+                    logs: [],
                 },
             ],
             software: [],

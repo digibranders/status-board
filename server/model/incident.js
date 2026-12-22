@@ -10,6 +10,7 @@ class Incident extends BeanModel {
     async resolve() {
         this.active = false;
         this.pin = false;
+        this.state = "resolved";
         this.last_updated_date = R.isoDateTime(dayjs.utc());
         await R.store(this);
     }
@@ -22,6 +23,7 @@ class Incident extends BeanModel {
         return {
             id: this.id,
             style: this.style,
+            state: this.state || "",
             title: this.title,
             content: this.content,
             pin: !!this.pin,

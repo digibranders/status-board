@@ -107,7 +107,7 @@
                             <span>{{ errorProjectLabel }}</span>
                         </router-link>
 
-                        <div class="ui-sproj__banner-actions">
+                        <div v-if="$root.isAdmin" class="ui-sproj__banner-actions">
                             <AppButton size="sm" variant="secondary" @click="editorOpen = true">
                                 <template #icon>
                                     <font-awesome-icon icon="edit" aria-hidden="true" />
@@ -127,6 +127,7 @@
                 <section class="ui-sproj__chart-grid">
                     <div class="ui-sproj__card">
                         <UsageChart
+                            :markers="markers"
                             :title="$t('CPU')"
                             :caption="$t('serverProjectCpuCaption')"
                             :points="cpuPoints"
@@ -138,6 +139,7 @@
                     </div>
                     <div class="ui-sproj__card">
                         <UsageChart
+                            :markers="markers"
                             :title="$t('Memory')"
                             :caption="$t('serverProjectMemoryCaption')"
                             :points="memPoints"
@@ -149,6 +151,7 @@
                     </div>
                     <div class="ui-sproj__card">
                         <UsageChart
+                            :markers="markers"
                             :title="$t('Disk I/O')"
                             :caption="$t('serverProjectDiskIoCaption')"
                             :points="ioPoints"
@@ -160,6 +163,7 @@
                     </div>
                     <div class="ui-sproj__card">
                         <UsageChart
+                            :markers="markers"
                             :title="$t('Network in and out')"
                             :caption="$t('serverProjectNetworkCaption')"
                             :points="netPoints"
@@ -185,11 +189,14 @@
                     @retry="loadProjectEvents()"
                 />
 
+                <MarkerList :markers="markers" />
+
                 <section v-if="hasApps" class="ui-sproj__section">
                     <h2 class="ui-sproj__section-title">{{ $t("Resources by app") }}</h2>
                     <div class="ui-sproj__chart-grid">
                         <div class="ui-sproj__card">
                             <StackedUsageChart
+                                :markers="markers"
                                 :title="$t('CPU')"
                                 :caption="$t('serverStackedAppCpuCaption')"
                                 :series="stackedAppCpu.series"
@@ -204,6 +211,7 @@
                         </div>
                         <div class="ui-sproj__card">
                             <StackedUsageChart
+                                :markers="markers"
                                 :title="$t('Memory')"
                                 :caption="$t('serverStackedAppMemoryCaption')"
                                 :series="stackedAppMem.series"
@@ -304,6 +312,8 @@ import ShareLine from "../components/servers/ShareLine.vue";
 import StackedUsageChart from "../components/servers/StackedUsageChart.vue";
 import StatusPill from "../components/servers/StatusPill.vue";
 import UsageChart from "../components/servers/UsageChart.vue";
+import MarkerList from "../components/MarkerList.vue";
+import { loadMarkers } from "../util-chart-markers";
 import WorkloadTable from "../components/servers/WorkloadTable.vue";
 import servers from "../mixins/servers";
 import {
@@ -391,6 +401,7 @@ export default {
     components: {
         AppsPanel,
         EventTimeline,
+        MarkerList,
         ProjectIcon,
         RangePicker,
         RulesEditor,
@@ -403,6 +414,7 @@ export default {
     mixins: [ servers ],
     data() {
         return {
+            markers: [],
             pageLoading: true,
             pageError: "",
             pageNotFound: false,
@@ -884,6 +896,7 @@ export default {
          * @returns {void}
          */
         loadAllCharts({ silent = false } = {}) {
+            loadMarkers(this, { serverId: this.serverId });
             const ids = {};
             for (const key of CHART_KEYS) {
                 ids[key] = ++this.charts[key].reqId;

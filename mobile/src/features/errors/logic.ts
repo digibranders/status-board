@@ -1,4 +1,4 @@
-import type { Activity, Breadcrumb, ErrorEvent, Frame, IssueFilter, IssueSort, IssueStatus } from "@/core/errors/types";
+import type { Activity, Breadcrumb, ErrorEvent, Frame, IgnoreUntil, Issue, IssueFilter, IssueSort, IssueStatus, Priority, SavedView } from "@/core/errors/types";
 
 export type Tone = "down" | "warn" | "secondary";
 
@@ -169,9 +169,12 @@ export interface ListFilterState {
     hours: number;
     search: string;
     sort: IssueSort;
+    assigneeId: string;
+    release: string;
+    view: IssueView;
 }
 
-export const DEFAULT_FILTER: ListFilterState = { status: "unresolved", projectId: 0, environment: "", hours: 0, search: "", sort: "lastSeen" };
+export const DEFAULT_FILTER: ListFilterState = { status: "unresolved", projectId: 0, environment: "", hours: 0, search: "", sort: "lastSeen", assigneeId: "", release: "", view: "all" };
 
 /** What the server is asked for. Unset fields are left out, as the server treats them as no filter. */
 export function listFilter(state: ListFilterState): IssueFilter {
@@ -185,11 +188,115 @@ export function listFilter(state: ListFilterState): IssueFilter {
     if (state.hours) {
         filter.hours = state.hours;
     }
+    if (state.assigneeId) {
+        filter.assigneeId = state.assigneeId;
+    }
+    if (state.release) {
+        filter.release = state.release;
+    }
+    if (state.view === "high") {
+        filter.priority = "high";
+    }
+    if (state.view === "escalating") {
+        filter.escalating = true;
+    }
     const search = state.search.trim();
     if (search) {
         filter.search = search;
     }
     return filter;
+}
+
+/** The issues of the chosen view. The server filters what it can, the stage is decided here, as on the web. */
+export function issuesOfView(issues: Issue[], view: IssueView): Issue[] {
+    const stage = view === "triage" ? "triage" : view === "ready" ? "pr" : null;
+    return stage ? issues.filter((issue) => issue.stage === stage) : issues;
+}
+
+/** Fields that the web page keeps in its address and saves in a view, with the word it uses for "no filter" */
+const WEB_DEFAULTS = { environment: "all", assigneeId: "anyone" } as const;
+
+/** The filters as the web page saves them: text only, without the defaults. */
+export function viewQuery(state: ListFilterState): SavedView["query"] {
+    return Object.fromEntries(
+        Object.entries(state)
+            .filter(([key, value]) => value !== DEFAULT_FILTER[key as keyof ListFilterState])
+            .map(([key, value]) => [key, String(value)])
+    );
+}
+
+/** The filters of a saved view. Values this app does not know, for example from a newer server, fall back to the default. */
+export function filterOfView(query: SavedView["query"]): ListFilterState {
+    const known = <T extends string>(value: string | undefined, options: { value: T }[], fallback: T): T =>
+        options.find((option) => option.value === value)?.value ?? fallback;
+    const text = (key: "environment" | "assigneeId") => (query[key] === WEB_DEFAULTS[key] ? "" : (query[key] ?? ""));
+    return {
+        status: known(query.status, STATUS_OPTIONS, DEFAULT_FILTER.status),
+        projectId: Number(query.projectId) || 0,
+        environment: text("environment"),
+        hours: Number(query.hours) || 0,
+        search: query.search ?? "",
+        sort: known(query.sort, SORT_OPTIONS, DEFAULT_FILTER.sort),
+        assigneeId: text("assigneeId"),
+        release: query.release ?? "",
+        view: known(query.view, VIEW_OPTIONS, "all"),
+    };
+}
+
+export function sameFilter(a: ListFilterState, b: ListFilterState): boolean {
+    return (Object.keys(DEFAULT_FILTER) as (keyof ListFilterState)[]).every((key) => a[key] === b[key]);
+}
+
+export type IssueView = "all" | "triage" | "high" | "escalating" | "ready";
+
+export const VIEW_OPTIONS: { value: IssueView; label: string }[] = [
+    { value: "all", label: "All" },
+    { value: "triage", label: "Needs triage" },
+    { value: "high", label: "High priority" },
+    { value: "escalating", label: "Escalating" },
+    { value: "ready", label: "Fix ready" },
+];
+
+export const PRIORITY_OPTIONS: { value: Priority; label: string }[] = [
+    { value: "high", label: "High" },
+    { value: "medium", label: "Medium" },
+    { value: "low", label: "Low" },
+];
+
+export type IgnoreChoice = "escalating" | "day" | "week" | "events" | "forever";
+
+export const IGNORE_OPTIONS: { value: IgnoreChoice; label: string }[] = [
+    { value: "escalating", label: "Until it escalates" },
+    { value: "day", label: "For 1 day" },
+    { value: "week", label: "For 1 week" },
+    { value: "events", label: "Until 100 more events" },
+    { value: "forever", label: "Until I reopen it" },
+];
+
+export const IGNORE_UNTIL: Record<IgnoreChoice, IgnoreUntil | undefined> = {
+    escalating: { escalating: true },
+    day: { hours: 24 },
+    week: { hours: 7 * 24 },
+    events: { events: 100 },
+    forever: undefined,
+};
+
+/** When an ignored or resolved issue comes back, or "" when nothing was set. `at` turns a server time into local text. */
+export function returnText(
+    issue: Pick<Issue, "count" | "ignoreUntil" | "ignoreAtCount" | "ignoreUntilEscalating" | "resolvedInNext">,
+    at: (time: string) => string
+): string {
+    if (issue.ignoreUntil) {
+        return `Ignored until ${at(issue.ignoreUntil)}`;
+    }
+    if (issue.ignoreAtCount) {
+        const left = Math.max(1, issue.ignoreAtCount - issue.count);
+        return `Ignored for ${left} more ${left === 1 ? "event" : "events"}`;
+    }
+    if (issue.ignoreUntilEscalating) {
+        return "Ignored until it escalates";
+    }
+    return issue.resolvedInNext ? "Fixed in the next release" : "";
 }
 
 export const STATUS_OPTIONS: { value: ListFilterState["status"]; label: string }[] = [
@@ -241,14 +348,33 @@ const ACTIVITY: Record<Activity["kind"], string> = {
     unresolved: "Reopened",
     ignored: "Ignored",
     note: "Note",
-    autofix: "Auto-fix dispatched",
-    autofix_pr: "Auto-fix PR opened",
-    autofix_none: "Auto-fix found no fix",
+    escalating: "Started escalating",
+    woken: "Came back after being ignored",
+    priority: "Priority changed",
+    assigned: "Assigned",
+    merged: "Merged",
+    split: "Split off",
+    autofix: "Auto-fix started",
+    autofix_pr: "Auto-fix opened a pull request",
+    autofix_none: "Auto-fix found no code fix",
     autofix_failed: "Auto-fix failed",
 };
 
 export function activityLabel(kind: Activity["kind"] | string): string {
     return ACTIVITY[kind as Activity["kind"]] ?? kind;
+}
+
+const WITH_NOTE: string[] = ["note", "merged", "split", "autofix_pr", "autofix_none", "autofix_failed"];
+
+/** What an entry of the history says below its label, or "" */
+export function activityText({ kind, note }: Pick<Activity, "kind" | "note">): string {
+    if (kind === "priority") {
+        return PRIORITY_OPTIONS.find(({ value }) => value === note)?.label ?? note;
+    }
+    if (kind === "assigned") {
+        return note || "Nobody";
+    }
+    return WITH_NOTE.includes(kind) ? note : "";
 }
 
 export const NOTE_MAX = 2000;

@@ -1,9 +1,11 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
+import type { Access } from "../access";
 import { createConnection, type Connection, type ConnectionState, type SocketLike, type StatusPageSummary } from "../api/connection";
 import type { Requester } from "../api/socketClient";
 import type { Session, SessionStorage } from "../auth/sessionStorage";
 import { emptyAlarmState, type AlarmState } from "../alarm/alarmState";
 import { parseChannels, type Channel } from "../store/channels";
+import { parseCertificate, type MonitorInfo } from "../monitors/insight";
 import { parseMaintenanceList } from "../maintenance/api";
 import type { MaintenanceSummary } from "../maintenance/types";
 import {
@@ -28,15 +30,21 @@ export interface AppState {
     /** False until the stored session has been read, so the app can keep the splash screen up */
     sessionLoaded: boolean;
     connectionState: ConnectionState;
+    /** Null until the server has said who is signed in */
+    access: Access | null;
     monitorState: MonitorState;
     channels: Channel[];
     statusPages: StatusPageSummary[];
     maintenances: MaintenanceSummary[];
     /** 24 hour uptime as a fraction from 0 to 1, by monitor id */
     uptime24: Record<number, number>;
+    /** Longer uptime, certificate and domain expiry, by monitor id */
+    monitorInfo: Record<number, MonitorInfo>;
     alarm: AlarmState;
     /** Goes up by one on every `errorsChanged` event. Error screens put it in an effect dependency to reload. */
     errorsVersion: number;
+    /** Goes up by one on every `outagesChanged` event. */
+    outagesVersion: number;
     /** Goes up by one on every `serversChanged` event, with the last server id that changed. */
     serversVersion: number;
     lastChangedServerId: number | string | null;
@@ -56,11 +64,13 @@ export interface AppState {
 }
 
 const emptyData = () => ({
+    access: null as Access | null,
     monitorState: emptyMonitorState(),
     channels: [] as Channel[],
     statusPages: [] as StatusPageSummary[],
     maintenances: [] as MaintenanceSummary[],
     uptime24: {} as Record<number, number>,
+    monitorInfo: {} as Record<number, MonitorInfo>,
     alarm: emptyAlarmState(),
 });
 
@@ -69,6 +79,9 @@ export function createAppStore(deps: AppDeps): StoreApi<AppState> {
     let paused = false;
 
     const store = createStore<AppState>((set, get) => {
+        const addInfo = (id: number, info: MonitorInfo) =>
+            set((s) => ({ monitorInfo: { ...s.monitorInfo, [id]: { ...s.monitorInfo[id], ...info } } }));
+
         const startConnection = (session: Session) => {
             connection?.stop();
             paused = false;
@@ -83,6 +96,7 @@ export function createAppStore(deps: AppDeps): StoreApi<AppState> {
                             void get().signOut();
                         }
                     },
+                    onAccess: (access) => set({ access }),
                     onMonitorList: (list) => set((s) => ({ monitorState: applyMonitorList(s.monitorState, list) })),
                     onMonitorUpdate: (list) => set((s) => ({ monitorState: applyMonitorUpdate(s.monitorState, list) })),
                     onMonitorRemoved: (id) => set((s) => ({ monitorState: removeMonitor(s.monitorState, id) })),
@@ -95,10 +109,22 @@ export function createAppStore(deps: AppDeps): StoreApi<AppState> {
                     onUptime: (id, window, value) => {
                         if (window === 24) {
                             set((s) => ({ uptime24: { ...s.uptime24, [id]: value } }));
+                        } else if (window === 720) {
+                            addInfo(id, { uptime30d: value });
+                        } else if (window === "1y") {
+                            addInfo(id, { uptime1y: value });
                         }
                     },
+                    onCertificate: (id, json) => {
+                        const certificate = parseCertificate(json);
+                        if (certificate) {
+                            addInfo(id, { certificate });
+                        }
+                    },
+                    onDomain: (id, daysRemaining, expiresOn) => addInfo(id, { domain: { daysRemaining, expiresOn } }),
                     onAlarmState: (alarm) => set({ alarm }),
                     onErrorsChanged: () => set((s) => ({ errorsVersion: s.errorsVersion + 1 })),
+                    onOutagesChanged: () => set((s) => ({ outagesVersion: s.outagesVersion + 1 })),
                     onServersChanged: (serverId) => set((s) => ({ serversVersion: s.serversVersion + 1, lastChangedServerId: serverId })),
                 },
             });
@@ -110,6 +136,7 @@ export function createAppStore(deps: AppDeps): StoreApi<AppState> {
             sessionLoaded: false,
             connectionState: "offline",
             errorsVersion: 0,
+            outagesVersion: 0,
             serversVersion: 0,
             lastChangedServerId: null,
             ...emptyData(),

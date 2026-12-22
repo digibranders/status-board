@@ -51,7 +51,7 @@
                         </div>
                     </div>
 
-                    <div class="ui-maintenance__buttons">
+                    <div v-if="$root.canEdit" class="ui-maintenance__buttons">
                         <AppButton
                             v-if="item.active"
                             variant="secondary"

@@ -5,6 +5,8 @@ const servers = require("../servers/servers");
 const projects = require("../servers/projects");
 const apps = require("../servers/apps");
 const metrics = require("../servers/metrics");
+const { listFindings, setFinding } = require("../servers/posture");
+const { listMarkers } = require("../markers");
 
 /**
  * Push a newly created monitor into the connected client's monitor list if the server is running.
@@ -59,6 +61,12 @@ function serverSocketHandler(socket, hooks = {}) {
     handle("getServerProjectEvents", (serverId, projectId) =>
         metrics.getServerProjectEvents(socket.userID, serverId, projectId)
     );
+    handle("getServerFindings", async (serverId) => ({ findings: await listFindings(socket.userID, serverId) }));
+    handle("setServerFinding", async (serverId, findingId, action) => {
+        await setFinding(socket.userID, serverId, findingId, action);
+        return {};
+    });
+    handle("getMarkers", async (what, from) => ({ markers: await listMarkers(socket.userID, what ?? {}, from) }));
     handle("suggestServerProjects", (serverId) => metrics.suggestServerProjects(socket.userID, serverId));
     handle("previewServerRules", (serverId, rules) => metrics.previewServerRules(socket.userID, serverId, rules));
 

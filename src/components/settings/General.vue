@@ -102,6 +102,16 @@
                 </div>
             </div>
 
+            <div class="ui-general__field">
+                <AppSwitch
+                    :model-value="settings.lookUpSoftwareSupport !== false"
+                    @update:model-value="settings.lookUpSoftwareSupport = $event"
+                >
+                    {{ $t("lookUpSoftwareSupport") }}
+                </AppSwitch>
+                <div class="form-text">{{ $t("lookUpSoftwareSupportHelp") }}</div>
+            </div>
+
             <!-- DNS Cache (nscd) -->
             <div v-if="$root.info.isContainer" class="ui-general__field">
                 <label class="ui-general__label">

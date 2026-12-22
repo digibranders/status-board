@@ -149,7 +149,7 @@ export default function NewServerScreen() {
                             <Text weight="medium" style={styles.switchLabel}>
                                 This server runs Docker
                             </Text>
-                            <Switch value={docker} onValueChange={setDocker} trackColor={{ false: t.line, true: t.accent }} thumbColor="#FFFFFF" />
+                            <Switch value={docker} onValueChange={setDocker} trackColor={{ false: t.line, true: t.accent }} />
                         </View>
                         {docker ? (
                             <Text variant="caption" tone="warn">

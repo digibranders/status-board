@@ -1,6 +1,7 @@
 const { createAlarmEngine } = require("./alarm-engine");
 const { getDefaultPushSender } = require("./push-sender");
 const { recordDelivery } = require("./delivery");
+const { phonesOf } = require("../team/oncall");
 
 let engine = null;
 let emitter = () => {};
@@ -11,6 +12,7 @@ let emitter = () => {};
 function getAlarmEngine() {
     engine ??= createAlarmEngine({
         sender: getDefaultPushSender(),
+        phonesOf,
         recordDelivery,
         emitState: (userId, state) => emitter(userId, state),
     });

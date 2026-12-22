@@ -3,6 +3,7 @@ const { log } = require("../../src/util");
 const { buildAlertSpec, buildEmergencySpec } = require("./push-payload");
 const { isSilenced } = require("./ack");
 const { toSqlDateTime } = require("./time");
+const { seesMonitor } = require("../team/access");
 
 /** Wait after ring 1, then after ring 2 */
 const RING_DELAYS_SECONDS = [60, 120];
@@ -22,16 +23,35 @@ function parseStoredTime(text) {
 }
 
 /**
+ * Build a push for someone limited to some brands.
+ * @param {object[]} rows alarm_incident rows
+ * @param {import("../team/access").Scope} scope What the person may see
+ * @param {(own: object[]) => object} build Builds the push from the rows that are left
+ * @returns {?object} Push, or null when none of the rows is theirs
+ */
+function scoped(rows, scope, build) {
+    const own = rows.filter((row) => seesMonitor(scope, row.monitor_id));
+    return own.length > 0 ? build(own) : null;
+}
+
+/**
  * The alarm engine owns alarm sessions in the database. It is driven by `open`, `resolve` and `onSilenced`, plus a
  * regular `tick` that walks the ring ladder, resends unconfirmed rings and restarts alarms after a snooze.
  * @param {object} deps Dependencies
  * @param {{send: Function}} deps.sender Push sender
+ * @param {(userId: string, startedAt: number, now: number) => Promise<?string>} deps.phonesOf Whose phones ring, null for all
  * @param {() => number} deps.now Clock in milliseconds
  * @param {(userId: string, state: object) => void} deps.emitState Called when the alarm state of a user changes
  * @param {(row: object) => Promise<void>} deps.recordDelivery Stores a delivery log row
  * @returns {object} Engine
  */
-function createAlarmEngine({ sender, now = Date.now, emitState = () => {}, recordDelivery = async () => {} }) {
+function createAlarmEngine({
+    sender,
+    phonesOf = async () => null,
+    now = Date.now,
+    emitState = () => {},
+    recordDelivery = async () => {},
+}) {
     /** @type {Map<string, Promise<unknown>>} Tail of the work queued for each user */
     const locks = new Map();
     let ticking = false;
@@ -186,7 +206,10 @@ function createAlarmEngine({ sender, now = Date.now, emitState = () => {}, recor
     async function ring(session, members, stage) {
         let delivery;
         try {
-            delivery = await sender.send(session.user_id, ringSpec(session, members, stage));
+            delivery = await sender.send(session.user_id, ringSpec(session, members, stage), {
+                onlyAccount: await phonesOf(session.user_id, parseStoredTime(session.started_at), now()),
+                forScope: (scope) => scoped(members, scope, (own) => ringSpec(session, own, stage)),
+            });
         } catch (e) {
             delivery = { total: 0, delivered: 0, firstError: e.message, results: [] };
         }
@@ -221,16 +244,20 @@ function createAlarmEngine({ sender, now = Date.now, emitState = () => {}, recor
             if (incidents.length === 0) {
                 return;
             }
-            const spec = buildEmergencySpec({
-                sessionId: session.id,
-                stage: session.stage,
-                state,
-                ring: false,
-                incidents: toSpecIncidents(incidents),
-                startedAt: parseStoredTime(session.started_at),
-                now: now(),
+            const build = (shown) =>
+                buildEmergencySpec({
+                    sessionId: session.id,
+                    stage: session.stage,
+                    state,
+                    ring: false,
+                    incidents: toSpecIncidents(shown),
+                    startedAt: parseStoredTime(session.started_at),
+                    now: now(),
+                });
+            await sender.send(session.user_id, build(incidents), {
+                onlyAccount: await phonesOf(session.user_id, parseStoredTime(session.started_at), now()),
+                forScope: (scope) => scoped(incidents, scope, build),
             });
-            await sender.send(session.user_id, spec);
         } catch (e) {
             log.error("alarm", `Cannot update the alarm notification: ${e.message}`);
         }
@@ -437,22 +464,22 @@ function createAlarmEngine({ sender, now = Date.now, emitState = () => {}, recor
                     for (const row of rows) {
                         try {
                             const downSeconds = Math.floor((now() - parseStoredTime(row.opened_at)) / 1000);
-                            await sender.send(
-                                userId,
-                                buildAlertSpec(
-                                    {
-                                        type: "recovery",
-                                        kind: "up",
-                                        severity: "critical",
-                                        monitorId: row.monitor_id,
-                                        monitorName: row.monitor_name,
-                                        incidentKey: row.incident_key,
-                                        cause: "",
-                                        downSeconds,
-                                    },
-                                    replaceTag ? { tag: replaceTag } : {}
-                                )
+                            const spec = buildAlertSpec(
+                                {
+                                    type: "recovery",
+                                    kind: "up",
+                                    severity: "critical",
+                                    monitorId: row.monitor_id,
+                                    monitorName: row.monitor_name,
+                                    incidentKey: row.incident_key,
+                                    cause: "",
+                                    downSeconds,
+                                },
+                                replaceTag ? { tag: replaceTag } : {}
                             );
+                            await sender.send(userId, spec, {
+                                forScope: (scope) => scoped([row], scope, () => spec),
+                            });
                         } catch (e) {
                             log.error("alarm", `Cannot send the recovery: ${e.message}`);
                         }
@@ -543,6 +570,8 @@ function createAlarmEngine({ sender, now = Date.now, emitState = () => {}, recor
                         try {
                             await sender.send(userId, ringSpec(session, members, session.stage), {
                                 androidForm: "system",
+                                forScope: (scope) =>
+                                    scoped(members, scope, (own) => ringSpec(session, own, session.stage)),
                                 deviceIds: [row.device_id],
                             });
                         } catch (e) {

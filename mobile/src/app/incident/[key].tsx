@@ -1,11 +1,14 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
-import { StyleSheet, View } from "react-native";
-import { useApp, useRest } from "@/core/app/useApp";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { useApp, usePermissions, useRest } from "@/core/app/useApp";
 import type { Delivery, IncidentItem } from "@/core/api/mobileRest";
 import { messageOf } from "@/core/errors";
+import { getIncidentDetail, incidentHeadline, type IncidentDetail } from "@/core/incidents";
 import { SNOOZE_MINUTES } from "@/core/push/actions";
 import { latestState } from "@/core/store/monitorState";
+import { IncidentDetails } from "@/features/incidents/IncidentDetails";
+import { IncidentNote } from "@/features/incidents/IncidentNote";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { formatDuration, parseServerTime, timeAgo } from "@/ui/format";
@@ -34,11 +37,16 @@ export default function IncidentScreen() {
     const router = useRouter();
     const rest = useRest();
     const { t } = useTheme();
+    const { canRespond } = usePermissions();
+    const request = useApp((s) => s.request);
+    const outagesVersion = useApp((s) => s.outagesVersion);
+    const live = useApp((s) => s.connectionState === "live");
     const now = useNow(1000);
     const monitorState = useApp((s) => s.monitorState);
     const alarmIncident = useApp((s) => s.alarm.incidents.find((i) => i.incidentKey === key));
 
-    const [incident, setIncident] = useState<IncidentItem | null>(null);
+    const [listed, setListed] = useState<IncidentItem | null>(null);
+    const [detail, setDetail] = useState<IncidentDetail | null>(null);
     const [deliveries, setDeliveries] = useState<Delivery[]>([]);
     const [loaded, setLoaded] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -55,7 +63,7 @@ export default function IncidentScreen() {
         try {
             setError(null);
             const [page, sent] = await Promise.all([rest.listIncidents({ limit: 100 }), rest.deliveries(key)]);
-            setIncident(page.incidents.find((i) => i.incidentKey === key) ?? null);
+            setListed(page.incidents.find((i) => i.incidentKey === key) ?? null);
             setDeliveries(sent);
             setLoaded(true);
         } catch (e) {
@@ -69,6 +77,29 @@ export default function IncidentScreen() {
         }, [load])
     );
 
+    // The basics work over REST, so an old server or a lost socket only leaves the details out
+    const loadDetail = useCallback(
+        () =>
+            getIncidentDetail(request, key)
+                .then(setDetail)
+                // Keep what is on screen
+                .catch(() => undefined),
+        [request, key]
+    );
+    useEffect(() => {
+        if (live) {
+            void loadDetail();
+        }
+    }, [live, loadDetail, outagesVersion]);
+
+    const loadedVersion = useRef(outagesVersion);
+    useEffect(() => {
+        if (loadedVersion.current !== outagesVersion) {
+            loadedVersion.current = outagesVersion;
+            void load();
+        }
+    }, [outagesVersion, load]);
+
     async function press(which: "acknowledge" | "snooze") {
         if (!rest) {
             return;
@@ -81,7 +112,7 @@ export default function IncidentScreen() {
             } else {
                 await rest.snooze(key, SNOOZE_MINUTES);
             }
-            await load();
+            await Promise.all([load(), loadDetail()]);
         } catch (e) {
             setActionError(messageOf(e));
         } finally {
@@ -89,9 +120,12 @@ export default function IncidentScreen() {
         }
     }
 
-    // Without the incident in the list, the key still names the monitor and the start time
+    // The list has only the newest incidents. Without this one, the detail or the key still names it.
+    const incident = detail?.incident ?? listed;
     const startedAt = incident?.startedAt ?? startedFromKey(key);
     const open = incident ? incident.resolvedAt === null : monitor ? latestState(monitorState, monitorId) === "down" : false;
+    const slow = incident?.kind === "slow";
+    const timeline = detail?.timeline ?? [];
     const start = parseServerTime(startedAt);
     const end = parseServerTime(incident?.resolvedAt) ?? now;
     const duration = start === null ? "" : formatDuration((end - start) / 1000);
@@ -116,11 +150,11 @@ export default function IncidentScreen() {
                 </View>
             ) : (
                 <>
-                    <Card tint={open ? "down" : undefined}>
+                    <Card tint={!open ? undefined : slow ? "warn" : "down"}>
                         <View style={styles.state}>
-                            <StatusDot state={open ? "down" : "up"} />
-                            <Text variant="title" weight="medium" tone={open ? "down" : "primary"} numberOfLines={2} style={styles.stateText}>
-                                {open ? `Down for ${duration}` : `Resolved, down for ${duration}`}
+                            <StatusDot state={!open ? "up" : slow ? "pending" : "down"} />
+                            <Text variant="title" weight="medium" tone={!open ? "primary" : slow ? "warn" : "down"} numberOfLines={2} style={styles.stateText}>
+                                {incidentHeadline({ kind: incident?.kind, resolvedAt: open ? null : (incident?.resolvedAt ?? "") }, duration)}
                             </Text>
                         </View>
                         {cause ? (
@@ -131,9 +165,14 @@ export default function IncidentScreen() {
                         <Text variant="caption" tone="tertiary" style={styles.cause}>
                             Started {timeAgo(startedAt, now)}
                         </Text>
+                        {incident?.confirmState === "local" || incident?.confirmState === "confirmed" ? (
+                            <Text variant="caption" tone="secondary" style={styles.cause}>
+                                {incident.confirmState === "local" ? "Only failing from our server" : "Confirmed from other places"}
+                            </Text>
+                        ) : null}
                     </Card>
 
-                    {open && !ackedAt ? (
+                    {open && !ackedAt && canRespond ? (
                         <View style={styles.buttons}>
                             <Button
                                 label="Acknowledge"
@@ -163,11 +202,45 @@ export default function IncidentScreen() {
                         </Text>
                     ) : null}
 
-                    <Text variant="caption" tone="secondary" style={styles.section}>
+                    {detail ? <IncidentDetails detail={detail} /> : null}
+
+                    {timeline.length > 0 ? (
+                        <>
+                            <Text variant="headline" weight="medium" accessibilityRole="header" style={styles.section}>
+                                Timeline
+                            </Text>
+                            {timeline.map((row) => (
+                                <View key={row.id} style={[styles.delivery, { borderBottomColor: t.line }]}>
+                                    <View style={styles.deliveryTop}>
+                                        <Text weight="medium" style={styles.deliveryName}>
+                                            {row.label}
+                                        </Text>
+                                        <Text variant="caption" mono tone="tertiary">
+                                            {timeAgo(row.at, now)}
+                                        </Text>
+                                    </View>
+                                    {row.detail && row.mono ? (
+                                        <ScrollView horizontal>
+                                            <Text variant="caption" mono tone="secondary" selectable>
+                                                {row.detail}
+                                            </Text>
+                                        </ScrollView>
+                                    ) : row.detail ? (
+                                        <Text variant="caption" tone="secondary" selectable>
+                                            {row.detail}
+                                        </Text>
+                                    ) : null}
+                                </View>
+                            ))}
+                        </>
+                    ) : null}
+                    {detail && canRespond ? <IncidentNote incidentId={detail.incident.id} onSaved={() => void loadDetail()} /> : null}
+
+                    <Text variant="headline" weight="medium" accessibilityRole="header" style={styles.section}>
                         Alerts sent
                     </Text>
                     {deliveries.length === 0 ? (
-                        <Text tone="tertiary">No alerts were sent for this outage.</Text>
+                        <Text tone="tertiary">No alerts were sent for this incident.</Text>
                     ) : (
                         deliveries.map((delivery) => {
                             const label = DELIVERY_LABEL[delivery.status];

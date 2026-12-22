@@ -4,6 +4,12 @@ const { Settings } = require("../settings");
 const { alertDetails } = require("./alert-details");
 const { classifyForAutofix } = require("./autofix-gate");
 
+const HEADLINES = {
+    new: "New error",
+    regressed: "Error is back",
+    escalating: "Error is escalating",
+    woken: "Ignored error is back",
+};
 const WINDOW_MS = 60 * 60 * 1000;
 const MAX_ALERTS_PER_WINDOW = 10;
 // Whole words only, so that "latest" or "devops" still alert
@@ -29,7 +35,7 @@ async function sendToChannels(row, message, meta) {
 }
 
 /**
- * Send alerts for new and returning errors through the project's notification channels.
+ * Send alerts for new, returning and escalating errors through the project's channels, or those its rules name.
  * @param {object} options Options
  * @param {(channels: object[], message: string, meta: object) => Promise<void>} options.send Delivery, replaceable in tests
  * @param {() => number} options.now Clock
@@ -44,7 +50,7 @@ function createAlerter({ send = sendToChannels, now = Date.now } = {}) {
             if (!issue.change || project.alert_mode === "off" || QUIET_ENVIRONMENT.test(event.environment)) {
                 return;
             }
-            const ids = JSON.parse(project.notification_ids || "[]");
+            const ids = issue.channels ?? JSON.parse(project.notification_ids || "[]");
             if (ids.length === 0) {
                 return;
             }
@@ -70,7 +76,7 @@ function createAlerter({ send = sendToChannels, now = Date.now } = {}) {
                 recent.length > MAX_ALERTS_PER_WINDOW
                     ? [`[${project.name}] Many new errors. Further alerts are paused for up to an hour.`]
                     : [
-                          `[${project.name}] ${issue.change === "new" ? "New error" : "Error is back"}: ${defuse(issue.title)}`,
+                          `[${project.name}] ${HEADLINES[issue.change]}: ${defuse(issue.title)}`,
                           defuse(issue.culprit),
                           event.environment ? `Environment: ${defuse(event.environment)}` : "",
                           held.has(project.id) ? `Alerts held back earlier: ${held.get(project.id)}` : "",

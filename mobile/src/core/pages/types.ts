@@ -17,8 +17,19 @@ export interface PublicGroup {
     weight?: number;
     monitorList: PublicMonitor[];
 }
+export type UpdateState = "investigating" | "identified" | "monitoring" | "resolved";
+/** One entry in the thread below an update */
+export interface FollowUp {
+    id: number;
+    state: UpdateState;
+    body: string;
+    createdDate: string;
+}
 export interface PageUpdate {
     id: number;
+    /** Missing on servers without follow-ups, empty when none was chosen */
+    state?: UpdateState | "";
+    updates?: FollowUp[];
     style: string;
     title: string;
     content: string;

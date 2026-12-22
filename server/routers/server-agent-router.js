@@ -123,6 +123,9 @@ umask 077
     if [ -n "\${SB_DOCKER_SOCKET:-}" ]; then
         printf 'SB_DOCKER_SOCKET=%s\\n' "$SB_DOCKER_SOCKET"
     fi
+    if [ "\${SB_LOG_TAIL:-on}" = "off" ]; then
+        printf 'SB_LOG_TAIL=off\\n'
+    fi
 } > /etc/statusboard-agent.env
 chmod 600 /etc/statusboard-agent.env
 
@@ -156,6 +159,10 @@ Group=statusboard-agent
 EOF
     if [ -n "$DOCKER_GROUP_LINE" ]; then
         printf '%s\\n' "$DOCKER_GROUP_LINE"
+    fi
+    # Lets the agent read the last log lines of a unit that fails
+    if [ "\${SB_LOG_TAIL:-on}" != "off" ] && getent group systemd-journal >/dev/null 2>&1; then
+        echo "SupplementaryGroups=systemd-journal"
     fi
     cat <<'EOF'
 EnvironmentFile=/etc/statusboard-agent.env

@@ -1,6 +1,6 @@
 <template>
     <div class="ui-mobileapp">
-        <section class="ui-mobileapp__section">
+        <section v-if="$root.isAdmin" class="ui-mobileapp__section">
             <div class="ui-mobileapp__head">
                 <div class="ui-mobileapp__head-text">
                     <h3 class="ui-mobileapp__title">{{ $t("mobileAppPushTitle") }}</h3>
@@ -48,7 +48,7 @@
             </AppCard>
         </section>
 
-        <section class="ui-mobileapp__section">
+        <section v-if="$root.isAdmin" class="ui-mobileapp__section">
             <div class="ui-mobileapp__head">
                 <div class="ui-mobileapp__head-text">
                     <h3 class="ui-mobileapp__title">{{ $t("mobileAppApnsTitle") }}</h3>

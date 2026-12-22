@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Alert, FlatList, StyleSheet, Switch, View } from "react-native";
-import { useApp } from "@/core/app/useApp";
+import { useApp, usePermissions } from "@/core/app/useApp";
 import { deleteChannel, testChannel } from "@/core/channels/api";
 import { channelTypeLabel, isEditableChannelType } from "@/core/channels/forms";
 import { monitorsUsingChannel } from "@/core/channels/usage";
@@ -16,6 +16,7 @@ import { useTheme } from "@/ui/theme";
 import { space } from "@/ui/tokens";
 
 export default function ChannelScreen() {
+    const { isAdmin } = usePermissions();
     const { id } = useLocalSearchParams<{ id: string }>();
     const channelId = Number(id);
     const router = useRouter();
@@ -113,18 +114,20 @@ export default function ChannelScreen() {
                     </Text>
                 ) : null}
             </Card>
-            <View style={styles.buttons}>
-                {testResult ? (
-                    <Text variant="caption" tone="up">
-                        {testResult}
-                    </Text>
-                ) : null}
-                <Button variant="secondary" label="Send test" onPress={() => void sendTest()} loading={testing} />
-                {isEditableChannelType(channel.type) ? (
-                    <Button variant="secondary" label="Edit" onPress={() => router.push({ pathname: "/channel/edit", params: { id: String(channel.id) } })} />
-                ) : null}
-                {phone ? null : <Button variant="danger" label="Delete channel" onPress={confirmDelete} />}
-            </View>
+            {isAdmin ? (
+                <View style={styles.buttons}>
+                    {testResult ? (
+                        <Text variant="caption" tone="up">
+                            {testResult}
+                        </Text>
+                    ) : null}
+                    <Button variant="secondary" label="Send test" onPress={() => void sendTest()} loading={testing} />
+                    {isEditableChannelType(channel.type) ? (
+                        <Button variant="secondary" label="Edit" onPress={() => router.push({ pathname: "/channel/edit", params: { id: String(channel.id) } })} />
+                    ) : null}
+                    {phone ? null : <Button variant="danger" label="Delete channel" onPress={confirmDelete} />}
+                </View>
+            ) : null}
             {error ? (
                 <Text variant="caption" tone="down">
                     {error}

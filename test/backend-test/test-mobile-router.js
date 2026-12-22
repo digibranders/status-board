@@ -8,6 +8,7 @@ const TestDB = require("../mock-testdb");
 const { createMobileRouter } = require("../../server/routers/mobile-router");
 const { getSessionFromBearer } = require("../../server/mobile/session");
 const { createAlarmEngine } = require("../../server/mobile/alarm-engine");
+const { mayView } = require("../../server/status-pages/access");
 const { registerDevice } = require("../../server/mobile/devices");
 
 const testDb = new TestDB("./data/test-mobile-router");
@@ -67,6 +68,7 @@ describe("mobile REST routes", () => {
         [monitorId] = await R.knex("monitor").insert({ name: "Payments API", user_id: alice.id, type: "http", url: "https://example.com" });
         [otherMonitorId] = await R.knex("monitor").insert({ name: "Bob's", user_id: bob.id, type: "http", url: "https://example.com" });
         await R.knex("heartbeat").insert({ monitor_id: monitorId, status: 0, time: new Date().toISOString().slice(0, 10) + " 00:01:00.000", msg: "Timeout", important: true, ping: 1 });
+        await require("../../db/knex_migrations/2026-12-25-0000-outages").backfill(R.knex);
 
         [alarmMonitorId] = await R.knex("monitor").insert({ name: "Checkout", user_id: carol.id, type: "http", url: "https://example.com", severity: "critical" });
         carolDeviceId = (await registerDevice({ userId: carol.id, platform: "android", pushToken: "carol-alarm-phone", deviceName: "Pixel", capabilities: {} })).id;
@@ -99,6 +101,13 @@ describe("mobile REST routes", () => {
         assert.ok(alice.token, "set-auth-token header missing, is the bearer plugin enabled?");
         const session = await getSessionFromBearer(`Bearer ${alice.token}`);
         assert.strictEqual(session.user.id, alice.id);
+    });
+
+    test("the token of someone on the team opens a status page behind a password", async () => {
+        const page = { id: 1, password: "hash" };
+        assert.strictEqual(await mayView(page, undefined, `Bearer ${alice.token}`), true);
+        assert.strictEqual(await mayView(page, undefined, "Bearer not-a-real-token"), false);
+        assert.strictEqual(await mayView(page, undefined, undefined), false);
     });
 
     test("getSessionFromBearer() returns null for a missing, malformed or wrong token", async () => {

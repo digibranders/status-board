@@ -88,6 +88,12 @@ export function describeSummary(summary: Summary): { headline: string; detail: s
     }
 }
 
+/** A day such as `31 Jan 2027`, from a server time or any other date text. "-" when it is not a date. */
+export function formatDay(value: string): string {
+    const date = new Date(parseServerTime(value) ?? value);
+    return Number.isNaN(date.getTime()) ? "-" : date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+
 /** Local time as 24 hour `HH:mm` with a leading zero. */
 export function formatClock(ms: number): string {
     const date = new Date(ms);

@@ -1,5 +1,7 @@
 const NotificationProvider = require("./notification-provider");
-const { buildAlertSpec, describeAlert } = require("../mobile/push-payload");
+const { buildAlertSpec, describeAlert, parseStoredTime } = require("../mobile/push-payload");
+const { seesMonitor } = require("../team/access");
+const { phonesOf } = require("../team/oncall");
 
 /**
  * Pushes alerts to the phones registered by the app. The channel belongs to a user and reaches every enabled device
@@ -16,20 +18,22 @@ class MobilePush extends NotificationProvider {
      * @param {{send: Function}} deps.sender Push sender, defaults to the shared one
      * @param {object} deps.engine Alarm engine, defaults to the process-wide one
      * @param {(incidentKey: string) => Promise<boolean>} deps.isSilenced Says whether an outage is acknowledged or snoozed, defaults to the stored state
+     * @param {typeof phonesOf} deps.phonesOf Whose phones an alert goes to, defaults to the on-call rota
      */
-    constructor({ sender, engine, isSilenced } = {}) {
+    constructor({ sender, engine, isSilenced, phonesOf } = {}) {
         super();
-        this.deps = { sender, engine, isSilenced };
+        this.deps = { sender, engine, isSilenced, phonesOf };
     }
 
     /**
-     * @returns {{sender: {send: Function}, engine: object, isSilenced: (incidentKey: string) => Promise<boolean>}} The dependencies, with defaults filled in
+     * @returns {{sender: {send: Function}, engine: object, isSilenced: (incidentKey: string) => Promise<boolean>, phonesOf: Function}} The dependencies, with defaults filled in
      */
     resolveDeps() {
         return {
             sender: this.deps.sender ?? require("../mobile/push-sender").getDefaultPushSender(),
             engine: this.deps.engine ?? require("../mobile/alarm").getAlarmEngine(),
             isSilenced: this.deps.isSilenced ?? require("../mobile/ack").isSilenced,
+            phonesOf: this.deps.phonesOf ?? phonesOf,
         };
     }
 
@@ -47,7 +51,7 @@ class MobilePush extends NotificationProvider {
             throw new Error("This Phone push channel has no owner. Delete it and register the phone again.");
         }
 
-        const { sender, engine, isSilenced } = this.resolveDeps();
+        const { sender, engine, isSilenced, phonesOf: accountFor } = this.resolveDeps();
         const desc = describeAlert({ msg, monitorJSON, heartbeatJSON, meta });
         let delivery;
 
@@ -82,7 +86,13 @@ class MobilePush extends NotificationProvider {
                     options.tag = replaceTag;
                 }
             }
-            delivery = await sender.send(notification.userId, buildAlertSpec(desc, options));
+            const spec = buildAlertSpec(desc, options);
+            // A repeat that comes late, and the recovery after it, reach everyone
+            const startedAt = parseStoredTime(heartbeatJSON?.downSince ?? heartbeatJSON?.lastDownTime);
+            delivery = await sender.send(notification.userId, spec, {
+                onlyAccount: desc.kind === "test" ? null : await accountFor(notification.userId, startedAt || Date.now()),
+                forScope: (scope) => (desc.monitorId && seesMonitor(scope, desc.monitorId) ? spec : null),
+            });
         }
 
         const noun = delivery.total === 1 ? "device" : "devices";

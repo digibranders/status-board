@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useStore } from "zustand";
+import { permissionsOf, type Permissions } from "../access";
 import { createMobileRest, type MobileRest } from "../api/mobileRest";
 import { createSocket } from "../api/socketFactory";
 import { secureStore } from "../auth/secureStore";
@@ -17,6 +18,11 @@ export const appStore = createAppStore({
 
 export function useApp<T>(selector: (state: AppState) => T): T {
     return useStore(appStore, selector);
+}
+
+/** What the signed-in person may do, to hide buttons the server would refuse. */
+export function usePermissions(): Permissions {
+    return permissionsOf(useApp((s) => s.access));
 }
 
 /** REST client for the signed in user, or null when signed out. */

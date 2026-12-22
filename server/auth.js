@@ -6,6 +6,7 @@ const { loginRateLimiter, apiRateLimiter } = require("./rate-limiter");
 const { Settings } = require("./settings");
 const dayjs = require("dayjs");
 const { checkPassword } = require("./better-auth");
+const { adminOwnerOf } = require("./team/access");
 
 /**
  * @deprecated DO NOT CALL IT. Use Better Auth instead.
@@ -110,6 +111,11 @@ function userAuthorizer(username, password, callback) {
     loginRateLimiter.pass(null, 0).then((pass) => {
         if (pass) {
             checkPassword(username, password)
+                .then(async (valid) => {
+                    // These pages show every monitor, so only admins may open them
+                    const user = valid && (await R.knex("better_auth_user").where({ username }).first("id"));
+                    return Boolean(user && (await adminOwnerOf(user.id)));
+                })
                 .then((valid) => {
                     callback(null, valid);
 

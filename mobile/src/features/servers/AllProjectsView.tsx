@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { ArrowCounterClockwise, FolderSimple, GearSix, MagnifyingGlass, PencilSimple, WarningCircle } from "phosphor-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useApp } from "@/core/app/useApp";
+import { useApp, usePermissions } from "@/core/app/useApp";
 import { messageOf } from "@/core/errors";
 import { listProjects } from "@/core/errors/api";
 import type { ErrorProject } from "@/core/errors/types";
@@ -11,7 +11,7 @@ import { buildBrands, emptyBrandConfig, type BrandConfig, type BrandGroup } from
 import { formatBytes, formatCores, shareOfHost } from "@/core/servers/format";
 import { buildAllProjects, filterAllProjects, sortAllProjects, type UnifiedProject, type UnifiedProjectKind } from "@/core/servers/projects";
 import type { FleetServer, ServerProjectsReply } from "@/core/servers/types";
-import { FilterChip } from "@/features/errors/FilterChip";
+import { FilterChip } from "@/ui/FilterChip";
 import { PlatformChip } from "@/features/errors/PlatformChip";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
@@ -59,6 +59,7 @@ export function AllProjectsView({ ListTopComponent }: { ListTopComponent?: React
     const { t } = useTheme();
     const router = useRouter();
     const request = useApp((s) => s.request);
+    const { canEdit, isAdmin } = usePermissions();
     const monitorState = useApp((s) => s.monitorState);
     const uptime24 = useApp((s) => s.uptime24);
     const statusPages = useApp((s) => s.statusPages);
@@ -253,28 +254,9 @@ export function AllProjectsView({ ListTopComponent }: { ListTopComponent?: React
             ) : (
                 <>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                        {KIND_FILTERS.map((opt) => {
-                            const selected = kind === opt.value;
-                            return (
-                                <Pressable
-                                    key={opt.value}
-                                    accessibilityRole="button"
-                                    accessibilityState={{ selected }}
-                                    onPress={() => setKind(opt.value)}
-                                    style={[
-                                        styles.kindPill,
-                                        {
-                                            borderColor: selected ? t.primaryFill : t.line,
-                                            backgroundColor: selected ? t.primaryFill : "transparent",
-                                        },
-                                    ]}
-                                >
-                                    <Text variant="caption" weight={selected ? "medium" : "regular"} tone={selected ? "onPrimary" : "secondary"}>
-                                        {opt.label}
-                                    </Text>
-                                </Pressable>
-                            );
-                        })}
+                        {KIND_FILTERS.map((opt) => (
+                            <FilterChip key={opt.value} label={opt.label} active={kind === opt.value} onPress={() => setKind(opt.value)} />
+                        ))}
                     </ScrollView>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
                         <FilterChip group="Status" label={statusName} active={statusFilter !== "all"} onPress={() => setSheet("status")} />
@@ -367,22 +349,24 @@ export function AllProjectsView({ ListTopComponent }: { ListTopComponent?: React
                                     </View>
                                 </View>
                                 <StatusPill status={item.status} />
-                                <Pressable
-                                    accessibilityRole="button"
-                                    accessibilityLabel={`Configure ${item.name}`}
-                                    hitSlop={8}
-                                    onPress={(e) => {
-                                        e.stopPropagation();
-                                        openSettings(item);
-                                    }}
-                                    style={[styles.cardAction, { borderColor: t.line, backgroundColor: t.surfaceHigh }]}
-                                >
-                                    {item.kind === "errors" ? (
-                                        <GearSix size={15} color={t.textSecondary} />
-                                    ) : (
-                                        <PencilSimple size={15} color={t.textSecondary} />
-                                    )}
-                                </Pressable>
+                                {(item.kind === "uptime" ? canEdit : isAdmin) ? (
+                                    <Pressable
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`Configure ${item.name}`}
+                                        hitSlop={8}
+                                        onPress={(e) => {
+                                            e.stopPropagation();
+                                            openSettings(item);
+                                        }}
+                                        style={[styles.cardAction, { borderColor: t.line, backgroundColor: t.surfaceHigh }]}
+                                    >
+                                        {item.kind === "errors" ? (
+                                            <GearSix size={15} color={t.textSecondary} />
+                                        ) : (
+                                            <PencilSimple size={15} color={t.textSecondary} />
+                                        )}
+                                    </Pressable>
+                                ) : null}
                             </View>
 
                             {item.reason && item.status !== "up" ? (
@@ -424,7 +408,7 @@ export function AllProjectsView({ ListTopComponent }: { ListTopComponent?: React
                                 <View style={styles.errorMeta}>
                                     {(item.spark?.length ?? 0) > 0 ? <CountBars values={item.spark!} height={18} /> : null}
                                     <Text variant="caption" mono tone="secondary">
-                                        {item.unresolved ?? 0} unresolved · {item.events ?? 0} events
+                                        {item.unresolved ?? 0} unresolved, {item.events ?? 0} events
                                     </Text>
                                 </View>
                             ) : item.kind === "uptime" ? (
@@ -453,7 +437,7 @@ export function AllProjectsView({ ListTopComponent }: { ListTopComponent?: React
                         </View>
                     ) : built.projects.length === 0 ? (
                         <EmptyState icon={FolderSimple} title="No projects yet" description="Add a server, error project, monitor, or status page to see it here.">
-                            <Button label="Add server" onPress={() => router.push("/server/new")} />
+                            {isAdmin ? <Button label="Add server" onPress={() => router.push("/server/new")} /> : null}
                         </EmptyState>
                     ) : (
                         <EmptyState icon={MagnifyingGlass} title="Nothing matches" description="No projects match the current search or filters.">
@@ -524,7 +508,6 @@ function Metric({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
     header: { paddingHorizontal: space.lg, paddingBottom: space.md, gap: space.md },
     chips: { gap: space.xs },
-    kindPill: { minHeight: 32, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, justifyContent: "center" },
     tiles: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     tile: { flexGrow: 1, flexBasis: "46%", padding: space.md, gap: 2 },
     list: { paddingBottom: space.xxl },
@@ -532,7 +515,7 @@ const styles = StyleSheet.create({
     itemWrap: { paddingHorizontal: space.lg, marginBottom: space.md },
     card: { gap: space.sm },
     cardHead: { flexDirection: "row", alignItems: "center", gap: space.sm },
-    cardAction: { width: 30, height: 30, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
+    cardAction: { width: 44, height: 44, borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
     titleCol: { flex: 1, minWidth: 0, gap: 3 },
     subRow: { flexDirection: "row", alignItems: "center", gap: space.xs },
     kindBadge: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },

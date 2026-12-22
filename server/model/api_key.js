@@ -46,6 +46,7 @@ class APIKey extends BeanModel {
             userID: this.user_id,
             createdDate: this.created_date,
             active: this.active,
+            canManage: Boolean(this.can_manage),
             expires: this.expires,
             status: this.getStatus(),
         };
@@ -65,6 +66,7 @@ class APIKey extends BeanModel {
         bean.name = key.name;
         bean.user_id = userID;
         bean.active = key.active;
+        bean.can_manage = Boolean(key.canManage);
         bean.expires = key.expires;
 
         await R.store(bean);

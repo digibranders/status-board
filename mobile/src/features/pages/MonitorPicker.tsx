@@ -6,9 +6,8 @@ import { Text } from "@/ui/Text";
 import { useTheme } from "@/ui/theme";
 import { space } from "@/ui/tokens";
 
-/** One switch per monitor, for choosing what a status page shows. */
+/** One switch per monitor, for choosing what a status page shows or a maintenance window covers. */
 export function MonitorPicker({ selected, onChange }: { selected: number[]; onChange: (ids: number[]) => void }) {
-    const { t } = useTheme();
     const monitors = useApp((s) => s.monitorState.monitors);
     const listed = useMemo(
         () => Object.values(monitors).filter((m) => m.type !== "group").sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })),
@@ -23,17 +22,23 @@ export function MonitorPicker({ selected, onChange }: { selected: number[]; onCh
         );
     }
 
+    return <SwitchList items={listed} selected={selected} onChange={onChange} />;
+}
+
+/** A card with one switch per item. */
+export function SwitchList({ items, selected, onChange }: { items: { id: number; name: string }[]; selected: number[]; onChange: (ids: number[]) => void }) {
+    const { t } = useTheme();
     return (
         <Card style={styles.card}>
-            {listed.map((monitor, index) => (
-                <View key={monitor.id} style={[styles.row, index > 0 ? { borderTopColor: t.line, borderTopWidth: StyleSheet.hairlineWidth } : null]}>
+            {items.map((item, index) => (
+                <View key={item.id} style={[styles.row, index > 0 ? { borderTopColor: t.line, borderTopWidth: StyleSheet.hairlineWidth } : null]}>
                     <Text numberOfLines={1} style={styles.name}>
-                        {monitor.name}
+                        {item.name}
                     </Text>
                     <Switch
-                        accessibilityLabel={`${monitor.name} on the page`}
-                        value={selected.includes(monitor.id)}
-                        onValueChange={(on) => onChange(on ? [...selected, monitor.id] : selected.filter((id) => id !== monitor.id))}
+                        accessibilityLabel={`${item.name} on the page`}
+                        value={selected.includes(item.id)}
+                        onValueChange={(on) => onChange(on ? [...selected, item.id] : selected.filter((id) => id !== item.id))}
                         trackColor={{ true: t.up, false: t.line }}
                     />
                 </View>

@@ -95,6 +95,7 @@
                             <div class="ui-sdetail__chart-grid">
                                 <div class="ui-sdetail__card">
                                     <StackedUsageChart
+                                        :markers="markers"
                                         :title="$t('CPU')"
                                         :caption="$t('serverStackedCpuCaption')"
                                         :series="stackedCpu.series"
@@ -108,6 +109,7 @@
                                 </div>
                                 <div class="ui-sdetail__card">
                                     <StackedUsageChart
+                                        :markers="markers"
                                         :title="$t('Memory')"
                                         :caption="$t('serverStackedMemoryCaption')"
                                         :series="stackedMem.series"
@@ -122,11 +124,14 @@
                             </div>
                         </section>
 
+                        <MarkerList :markers="markers" />
+
                         <section class="ui-sdetail__section">
                             <h2 class="ui-sdetail__section-title">{{ $t("Host resources") }}</h2>
                             <div class="ui-sdetail__host-grid">
                                 <div class="ui-sdetail__card">
                                     <UsageChart
+                                        :markers="markers"
                                         :title="$t('Disk used')"
                                         :caption="$t('serverDiskUsedCaption')"
                                         reserve-caption
@@ -140,6 +145,7 @@
                                 </div>
                                 <div class="ui-sdetail__card">
                                     <UsageChart
+                                        :markers="markers"
                                         :title="$t('Network in and out')"
                                         :caption="$t('serverNetworkCaption')"
                                         reserve-caption
@@ -152,6 +158,7 @@
                                 </div>
                                 <div class="ui-sdetail__card">
                                     <UsageChart
+                                        :markers="markers"
                                         :title="$t('Load')"
                                         :caption="loadCaption"
                                         reserve-caption
@@ -169,7 +176,7 @@
                     <TabsContent value="projects" class="ui-sdetail__panel">
                         <div class="ui-sdetail__projects-head">
                             <h2 class="ui-sdetail__section-title">{{ $t("Projects") }}</h2>
-                            <AppButton size="sm" variant="primary" @click="openCreateProject">
+                            <AppButton v-if="$root.isAdmin" size="sm" variant="primary" @click="openCreateProject">
                                 <template #icon><font-awesome-icon icon="plus" /></template>
                                 {{ $t("Add project") }}
                             </AppButton>
@@ -195,7 +202,7 @@
                             :title="$t('No projects yet. Everything is unassigned.')"
                             :description="$t('noServerProjectsText')"
                         >
-                            <AppButton variant="primary" @click="openCreateProject">
+                            <AppButton v-if="$root.isAdmin" variant="primary" @click="openCreateProject">
                                 <template #icon><font-awesome-icon icon="plus" /></template>
                                 {{ $t("Create a project from these") }}
                             </AppButton>
@@ -251,7 +258,7 @@
                                     </div>
                                 </dl>
 
-                                <div class="ui-sdetail__unassigned-actions">
+                                <div v-if="$root.isAdmin" class="ui-sdetail__unassigned-actions">
                                     <AppButton
                                         size="sm"
                                         variant="secondary"
@@ -263,6 +270,17 @@
                                 </div>
                             </article>
                         </div>
+                    </TabsContent>
+
+                    <TabsContent value="security" class="ui-sdetail__panel">
+                        <div class="ui-sdetail__projects-head">
+                            <h2 class="ui-sdetail__section-title">{{ $t("Security") }}</h2>
+                            <AppButton size="sm" variant="secondary" :to="`/add?type=server-metric&server=${server.id}`">
+                                <template #icon><font-awesome-icon icon="bell" /></template>
+                                {{ $t("serverAddAlert") }}
+                            </AppButton>
+                        </div>
+                        <ServerFindings :key="serverId" :server-id="serverId" />
                     </TabsContent>
 
                     <TabsContent value="software" class="ui-sdetail__panel">
@@ -492,7 +510,10 @@ import Sparkline from "../components/servers/Sparkline.vue";
 import StackedUsageChart from "../components/servers/StackedUsageChart.vue";
 import StatusPill from "../components/servers/StatusPill.vue";
 import UsageChart from "../components/servers/UsageChart.vue";
+import MarkerList from "../components/MarkerList.vue";
+import ServerFindings from "../components/servers/ServerFindings.vue";
 import servers from "../mixins/servers";
+import { loadMarkers } from "../util-chart-markers";
 import {
     formatBytes,
     formatDuration,
@@ -502,7 +523,7 @@ import {
 } from "../util-servers";
 
 const VALID_RANGES = [ "1h", "6h", "24h", "7d", "30d", "1y" ];
-const VALID_TABS = [ "overview", "projects", "software", "settings" ];
+const VALID_TABS = [ "overview", "projects", "security", "software", "settings" ];
 const RELOAD_DEBOUNCE_MS = 500;
 
 /**
@@ -527,9 +548,11 @@ export default {
     name: "ServerDetail",
     components: {
         TabsContent,
+        MarkerList,
         ProjectCard,
         RangePicker,
         RulesEditor,
+        ServerFindings,
         ShareLine,
         Sparkline,
         StackedUsageChart,
@@ -539,6 +562,7 @@ export default {
     mixins: [ servers ],
     data() {
         return {
+            markers: [],
             pageLoading: true,
             pageError: "",
             pageNotFound: false,
@@ -633,8 +657,9 @@ export default {
             return [
                 { value: "overview", label: this.$t("Overview"), icon: "tachometer-alt" },
                 { value: "projects", label: this.$t("Projects"), icon: "folder" },
+                { value: "security", label: this.$t("Security"), icon: "exclamation-triangle" },
                 { value: "software", label: this.$t("Software"), icon: "list" },
-                { value: "settings", label: this.$t("Settings"), icon: "cog" },
+                ...(this.$root.isAdmin ? [{ value: "settings", label: this.$t("Settings"), icon: "cog" }] : []),
             ];
         },
 
@@ -1064,6 +1089,7 @@ export default {
             this.loadStacked("cpu", { silent });
             this.loadStacked("mem", { silent });
             this.loadHostSeries({ silent });
+            loadMarkers(this, { serverId: this.serverId });
         },
 
         /**

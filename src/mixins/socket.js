@@ -1,3 +1,4 @@
+import { canOpen } from "../util-access";
 import { io } from "socket.io-client";
 import { useToast } from "vue-toastification";
 import Favico from "favico.js";
@@ -15,6 +16,7 @@ let disconnectTimeout;
 const noSocketIOPages = [
     /^\/status-page$/, //  /status-page
     /^\/status/, // /status**
+    /^\/report\//, // Report a client opens from a secret link
     /^\/$/, //  /
 ];
 
@@ -36,6 +38,8 @@ export default {
             remember: localStorage.remember !== "0",
             allowLoginDialog: false, // Allowed to show login dialog, but "loggedIn" have to be true too. This exists because prevent the login dialog show 0.1s in first before the socket server auth-ed.
             loggedIn: false,
+            /** What the signed-in person may do, see server/team/access.js */
+            access: { role: "admin", brands: null },
             monitorListLoaded: false,
             monitorList: {},
             serversDown: 0,
@@ -74,6 +78,10 @@ export default {
     },
 
     methods: {
+        canOpen(path) {
+            return canOpen(path, this.access);
+        },
+
         /**
          * Initialize connection to socket server
          * @param {boolean} bypass Should the check for if we
@@ -127,9 +135,10 @@ export default {
                 this.$router.push("/setup");
             });
 
-            socket.on("session", (username) => {
+            socket.on("session", (username, access) => {
                 this.loggedIn = true;
                 this.username = username;
+                this.access = access;
             });
 
             socket.on("loginRequired", () => {
@@ -625,6 +634,17 @@ export default {
     },
 
     computed: {
+        isAdmin() {
+            return this.access.role === "admin";
+        },
+        /** @returns {boolean} May change monitors, maintenance and errors */
+        canEdit() {
+            return this.isAdmin || (this.access.role === "member" && !this.access.brands);
+        },
+        /** @returns {boolean} May acknowledge incidents */
+        canRespond() {
+            return this.access.role !== "viewer";
+        },
         usernameFirstChar() {
             if (typeof this.username == "string" && this.username.length >= 1) {
                 return this.username.charAt(0).toUpperCase();

@@ -98,6 +98,11 @@ function createAuthInstance() {
 
             // Requests per window
             max: 10,
+
+            customRules: {
+                // Every visit to a status page asks who is signed in. With the limit above, an admin loses the edit button
+                "/get-session": { window: 60, max: 300 },
+            },
         },
         plugins: [
             // Enable login by username
@@ -239,7 +244,10 @@ export function createHeaders(cookie: string) {
 export async function getDisableAuthSession(): ReturnType<typeof getSession> {
     log.info("auth", "Logged in with Disable Auth");
 
-    const obj = await R.getRow("SELECT * FROM better_auth_user LIMIT 1");
+    const obj = await R.getRow(
+        // The owner, never someone they added to the team
+        "SELECT * FROM better_auth_user ORDER BY CASE WHEN role = 'user' THEN 1 ELSE 0 END, createdAt LIMIT 1"
+    );
 
     if (!obj) {
         throw new Error("Unexpected Error: No user found in the database.");

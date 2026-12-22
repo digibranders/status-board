@@ -4,14 +4,16 @@ import type { PublicHeartbeats, PublicPage } from "./types";
 const UNREACHABLE = "Can't reach the server. Check the address and your connection.";
 
 /**
- * Client for the two public status page routes. They need no login. The server caches them, so every request asks to
+ * Client for the two public status page routes. They need no login, but the token opens pages behind a password. The server caches them, so every request asks to
  * bypass the cache and the screen always shows the current state.
  */
-export function createPublicPageClient(serverUrl: string, fetchImpl: typeof fetch = fetch) {
+export function createPublicPageClient(serverUrl: string, fetchImpl: typeof fetch = fetch, token?: string) {
+    const headers = { "x-apicache-bypass": "1", ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+
     async function get<T>(path: string): Promise<T> {
         let response: Response;
         try {
-            response = await fetchImpl(`${serverUrl}/api/status-page/${path}`, { headers: { "x-apicache-bypass": "1" } });
+            response = await fetchImpl(`${serverUrl}/api/status-page/${path}`, { headers });
         } catch {
             throw new ApiError(UNREACHABLE, "network");
         }
