@@ -23,6 +23,24 @@ export default {
         },
 
         /**
+         * Call the server over Socket.IO without a toast, for background reloads.
+         * @param {string} event Socket event name
+         * @param {...unknown} args Event arguments
+         * @returns {Promise<object>} Server reply; rejects with the server's message
+         */
+        callServersQuiet(event, ...args) {
+            return new Promise((resolve, reject) => {
+                this.$root.getSocket().emit(event, ...args, (res) => {
+                    if (res?.ok) {
+                        resolve(res);
+                    } else {
+                        reject(new Error(res?.msg));
+                    }
+                });
+            });
+        },
+
+        /**
          * Copy text to the clipboard, showing a toast error when unavailable.
          * @param {string} text Text for the clipboard
          * @returns {Promise<void>} Resolves when copied, rejects after telling the user it failed

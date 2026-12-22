@@ -72,7 +72,7 @@ function publicServer(row) {
 /**
  * Create a new server and return its public representation and one-time raw token.
  * @param {string} userId Owner user ID
- * @param {{name: string}} input Server creation options
+ * @param {{name: string, runner?: boolean}} input Server creation options
  * @param {object} hooks Lifecycle hooks
  * @param {(userId: string, monitorId: number) => Promise<void>} hooks.startMonitor Start hook
  * @returns {Promise<{server: object, token: string}>} Created server and raw token
@@ -97,6 +97,7 @@ async function createServer(userId, input, hooks = {}) {
             name,
             token_hash: hashToken(token),
             monitor_id: bean.id,
+            ...(input?.runner === true ? { runner_name: "", runner_labels: "self-hosted,linux,x64" } : {}),
         });
     } catch (err) {
         await R.knex("monitor").where({ id: bean.id }).del();

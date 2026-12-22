@@ -123,7 +123,7 @@ function changesBetween(before, after, ts) {
 /**
  * Create a single-flight ingest queue for agent metric batches.
  * @param {object} options Ingest options
- * @param {(userId: string, serverId: number) => void} options.onChange Called after storing new data
+ * @param {(userId: string, serverId: number, isRunner: boolean) => void} options.onChange Called after storing new data
  * @returns {{accept: (serverRow: object, parsed: object) => boolean, drain: () => Promise<void>}} Queue handle
  */
 function createServerIngest({ onChange = () => undefined } = {}) {
@@ -580,7 +580,7 @@ function createServerIngest({ onChange = () => undefined } = {}) {
                 }
                 await syncFindings(serverId, parsed.facts, software, { baseline: !Array.isArray(prevFacts?.open_ports) });
             }
-            onChange(server.user_id, serverId);
+            onChange(server.user_id, serverId, server.runner_name != null);
         }
     }
 

@@ -265,6 +265,44 @@ function extractBearerToken(header) {
 }
 
 /**
+ * Per-client-IP window of failed authentications, 60 a minute.
+ * @param {() => number} now Clock returning ms since epoch
+ * @returns {{record: (req: express.Request) => Promise<boolean>}} Limiter with its own window
+ */
+function createFailedAuthLimiter(now) {
+    const windows = new Map();
+
+    return {
+        /**
+         * Count a failed attempt from the request's client.
+         * @param {express.Request} req Express request
+         * @returns {Promise<boolean>} True when the client was already over the cap before this attempt
+         */
+        async record(req) {
+            const rawIp = (req.connection && req.connection.remoteAddress) || (req.socket && req.socket.remoteAddress) || req.ip || "";
+            const target = StatusboardServer.instance || StatusboardServer.prototype;
+            const clientIp = (await target.getClientIPwithProxy(rawIp, req.headers)) || "unknown";
+            const minute = Math.floor(now() / 60000);
+            if (windows.size > 1000) {
+                for (const [k, v] of windows) {
+                    if (v.minute !== minute) {
+                        windows.delete(k);
+                    }
+                }
+            }
+            let entry = windows.get(clientIp);
+            if (!entry || entry.minute !== minute) {
+                entry = { minute, used: 0 };
+                windows.set(clientIp, entry);
+            }
+            const limited = entry.used >= MAX_FAILED_AUTH_PER_MINUTE;
+            entry.used += 1;
+            return limited;
+        },
+    };
+}
+
+/**
  * Create Express router for server agent ingestion.
  * Must be mounted before express.json().
  * @param {object} options Router configuration
@@ -276,7 +314,7 @@ function extractBearerToken(header) {
 function createServerAgentRouter({ ingest, requestsPerMinute = DEFAULT_REQUESTS_PER_MINUTE, now = Date.now }) {
     const router = express.Router();
     const windows = new Map();
-    const failedAuthWindows = new Map();
+    const failedAuth = createFailedAuthLimiter(now);
 
     /**
      * Track per-server request count within the current 1-minute bucket.
@@ -292,51 +330,6 @@ function createServerAgentRouter({ ingest, requestsPerMinute = DEFAULT_REQUESTS_
         }
         entry.used += 1;
         return entry.used <= requestsPerMinute;
-    }
-
-    /**
-     * Resolve client IP via the server's proxy-aware helper.
-     * @param {express.Request} req Express request
-     * @returns {Promise<string>} Resolved client IP string
-     */
-    async function resolveClientIp(req) {
-        const rawIp = (req.connection && req.connection.remoteAddress) || (req.socket && req.socket.remoteAddress) || req.ip || "";
-        const target = StatusboardServer.instance || StatusboardServer.prototype;
-        const resolved = await target.getClientIPwithProxy(rawIp, req.headers);
-        return resolved || "unknown";
-    }
-
-    /**
-     * Return true when clientIp has already reached the failed-token cap this minute.
-     * @param {string} clientIp Resolved client IP string
-     * @returns {boolean} True when requests from this IP should be rejected with 429
-     */
-    function isFailedAuthLimited(clientIp) {
-        const minute = Math.floor(now() / 60000);
-        const entry = failedAuthWindows.get(clientIp);
-        return Boolean(entry && entry.minute === minute && entry.used >= MAX_FAILED_AUTH_PER_MINUTE);
-    }
-
-    /**
-     * Record a failed token lookup for clientIp within the current 1-minute window.
-     * @param {string} clientIp Resolved client IP string
-     * @returns {void}
-     */
-    function recordFailedAuth(clientIp) {
-        const minute = Math.floor(now() / 60000);
-        if (failedAuthWindows.size > 1000) {
-            for (const [k, v] of failedAuthWindows) {
-                if (v.minute !== minute) {
-                    failedAuthWindows.delete(k);
-                }
-            }
-        }
-        let entry = failedAuthWindows.get(clientIp);
-        if (!entry || entry.minute !== minute) {
-            entry = { minute, used: 0 };
-            failedAuthWindows.set(clientIp, entry);
-        }
-        entry.used += 1;
     }
 
     router.get("/agent/install.sh", (req, res) => {
@@ -377,10 +370,7 @@ function createServerAgentRouter({ ingest, requestsPerMinute = DEFAULT_REQUESTS_
             const token = extractBearerToken(req.headers.authorization);
             const serverRow = await findByToken(token);
             if (!serverRow) {
-                const clientIp = await resolveClientIp(req);
-                const limited = isFailedAuthLimited(clientIp);
-                recordFailedAuth(clientIp);
-                if (limited) {
+                if (await failedAuth.record(req)) {
                     res.set("Retry-After", "60");
                     res.status(429).json({ ok: false, msg: "Rate limited" });
                     return;
@@ -432,4 +422,7 @@ function createServerAgentRouter({ ingest, requestsPerMinute = DEFAULT_REQUESTS_
 
 module.exports = {
     createServerAgentRouter,
+    createFailedAuthLimiter,
+    readRawBody,
+    BodyTooLargeError,
 };

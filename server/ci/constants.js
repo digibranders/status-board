@@ -1,0 +1,12 @@
+module.exports = {
+    USUAL_WINDOW: 20,
+    USUAL_MIN: 5,
+    SLOW_FACTOR: 1.5,
+    HEAVY_SHARE: 0.8,
+    WAIT_FLAG_SEC: 120,
+    STALE_SEC: 21600,
+    SAMPLE_CAP: 240,
+    PAGE_SIZE: 50,
+    MAX_WEBHOOK_BYTES: 1048576,
+    LATE_SEC: 7200,
+};

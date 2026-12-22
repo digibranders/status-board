@@ -2,13 +2,15 @@
     <transition name="slide-fade" appear>
         <div class="ui-snew">
             <PageHeader
-                :title="created ? created.name : $t('Add server')"
-                :subtitle="created ? $t('serverAddedSubtitle', { name: created.name }) : $t('serverNewSubtitle')"
+                :title="created ? created.name : runner ? $t('Add runner') : $t('Add server')"
+                :subtitle="created ? $t('serverAddedSubtitle', { name: created.name }) : runner ? $t('runnerNewSubtitle') : $t('serverNewSubtitle')"
             >
                 <template #breadcrumb>
-                    <router-link to="/servers">{{ $t("Servers") }}</router-link>
+                    <router-link :to="runner ? '/runners' : '/servers'">
+                        {{ runner ? $t("Runners") : $t("Servers") }}
+                    </router-link>
                     <span>/</span>
-                    <span>{{ $t("Add server") }}</span>
+                    <span>{{ runner ? $t("Add runner") : $t("Add server") }}</span>
                 </template>
             </PageHeader>
 
@@ -16,7 +18,7 @@
                 <AppInput
                     v-model="name"
                     type="text"
-                    :label="$t('Server name')"
+                    :label="runner ? $t('Runner machine name') : $t('Server name')"
                     :placeholder="$t('serverNamePlaceholder')"
                     :error="nameError"
                     required
@@ -24,11 +26,11 @@
                     @update:model-value="nameError = ''"
                 />
                 <div class="ui-snew__actions">
-                    <AppButton class="ui-snew__btn" variant="secondary" to="/servers">
-                        {{ $t("Back to servers") }}
+                    <AppButton class="ui-snew__btn" variant="secondary" :to="listPath">
+                        {{ runner ? $t("Back to machines") : $t("Back to servers") }}
                     </AppButton>
                     <AppButton class="ui-snew__btn" variant="primary" type="submit" :loading="saving">
-                        {{ $t("Create server") }}
+                        {{ runner ? $t("Create runner") : $t("Create server") }}
                     </AppButton>
                 </div>
             </form>
@@ -59,14 +61,14 @@
                         class="ui-snew__btn"
                         size="sm"
                         variant="primary"
-                        :to="`/servers/${created.id}`"
+                        :to="`${listPath}/${created.id}`"
                     >
-                        {{ $t("Open server") }}
+                        {{ runner ? $t("Open runner machine") : $t("Open server") }}
                     </AppButton>
                 </div>
 
                 <section class="ui-snew__panel ui-snew__install">
-                    <h2>{{ $t("Install the agent on your server") }}</h2>
+                    <h2>{{ runner ? $t("Install the agent on your runner machine") : $t("Install the agent on your server") }}</h2>
 
                     <ol class="ui-snew__steps">
                         <li>{{ $t("Copy the command") }}</li>
@@ -119,10 +121,20 @@
                     </div>
                 </section>
 
+                <GithubConnection v-if="runner && reported" class="ui-snew__github" :server-id="created.id" />
+
                 <div class="ui-snew__footer">
-                    <p class="ui-snew__note">{{ $t("serverLeaveNote") }}</p>
-                    <AppButton class="ui-snew__btn" variant="secondary" to="/servers">
-                        {{ $t("Back to servers") }}
+                    <p v-if="!runner || !reported" class="ui-snew__note">{{ $t("serverLeaveNote") }}</p>
+                    <AppButton
+                        v-if="runner && reported"
+                        class="ui-snew__btn"
+                        variant="primary"
+                        :to="`/runners/machines/${created.id}`"
+                    >
+                        {{ $t("Done") }}
+                    </AppButton>
+                    <AppButton v-else class="ui-snew__btn" variant="secondary" :to="listPath">
+                        {{ runner ? $t("Back to machines") : $t("Back to servers") }}
                     </AppButton>
                 </div>
             </template>
@@ -132,12 +144,20 @@
 
 <script>
 import CodeBlock from "../components/errors/CodeBlock.vue";
+import GithubConnection from "../components/runners/GithubConnection.vue";
 import servers from "../mixins/servers";
 import { installCommand } from "../util-servers";
 
 export default {
-    components: { CodeBlock },
+    components: { CodeBlock, GithubConnection },
     mixins: [ servers ],
+    props: {
+        /** True at /runners/new, where the machine is added as a GitHub Actions runner */
+        runner: {
+            type: Boolean,
+            default: false,
+        },
+    },
     data() {
         return {
             name: "",
@@ -153,6 +173,13 @@ export default {
         };
     },
     computed: {
+        /**
+         * Where the list of machines or servers lives.
+         * @returns {string} List route
+         */
+        listPath() {
+            return this.runner ? "/runners/machines" : "/servers";
+        },
         /**
          * Base URL where the server agent downloads its installer.
          * @returns {string} Primary base URL or current window origin
@@ -197,7 +224,7 @@ export default {
 
             this.nameError = "";
             this.saving = true;
-            this.callServers("addServer", { name: trimmed })
+            this.callServers("addServer", this.runner ? { name: trimmed, runner: true } : { name: trimmed })
                 .then((res) => {
                     this.created = res.server;
                     this.token = res.token;
@@ -438,6 +465,10 @@ export default {
 .ui-snew__command :deep(pre) {
     overflow-x: auto;
     font-variant-numeric: tabular-nums;
+}
+
+.ui-snew__github {
+    margin-top: var(--space-3);
 }
 
 .ui-snew__footer {

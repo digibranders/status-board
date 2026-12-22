@@ -22,6 +22,15 @@ const ErrorProjectNew = () => import("./pages/ErrorProjectNew.vue");
 const ErrorProjectSetup = () => import("./pages/ErrorProjectSetup.vue");
 const ErrorProjectSettings = () => import("./pages/ErrorProjectSettings.vue");
 const Servers = () => import("./pages/Servers.vue");
+const Runners = () => import("./pages/Runners.vue");
+const RunnerMachines = () => import("./pages/RunnerMachines.vue");
+const RunnerRepos = () => import("./pages/RunnerRepos.vue");
+const RunnerWorkflows = () => import("./pages/RunnerWorkflows.vue");
+const RunnerRepo = () => import("./pages/RunnerRepo.vue");
+const RunnerWorkflow = () => import("./pages/RunnerWorkflow.vue");
+const RunnerCapacity = () => import("./pages/RunnerCapacity.vue");
+const RunnerRuns = () => import("./pages/RunnerRuns.vue");
+const RunnerRun = () => import("./pages/RunnerRun.vue");
 const ServerNew = () => import("./pages/ServerNew.vue");
 const ServerDetail = () => import("./pages/ServerDetail.vue");
 const ServerProject = () => import("./pages/ServerProject.vue");
@@ -179,6 +188,52 @@ const routes = [
                     {
                         path: "/servers/:id(\\d+)/projects/:projectId(\\d+)",
                         component: ServerProject,
+                    },
+                    {
+                        path: "/runners",
+                        component: Runners,
+                    },
+                    {
+                        path: "/runners/runs",
+                        component: RunnerRuns,
+                    },
+                    {
+                        path: "/runners/runs/:runId(\\d+)",
+                        component: RunnerRun,
+                    },
+                    {
+                        path: "/runners/repos",
+                        component: RunnerRepos,
+                    },
+                    {
+                        path: "/runners/repos/:owner/:name",
+                        component: RunnerRepo,
+                    },
+                    {
+                        path: "/runners/workflows",
+                        component: RunnerWorkflows,
+                    },
+                    {
+                        path: "/runners/workflows/view",
+                        component: RunnerWorkflow,
+                    },
+                    {
+                        path: "/runners/capacity",
+                        component: RunnerCapacity,
+                    },
+                    {
+                        path: "/runners/machines",
+                        component: RunnerMachines,
+                    },
+                    {
+                        path: "/runners/machines/:id(\\d+)",
+                        component: ServerDetail,
+                        props: { runner: true },
+                    },
+                    {
+                        path: "/runners/new",
+                        component: ServerNew,
+                        props: { runner: true },
                     },
                     {
                         path: "/settings",

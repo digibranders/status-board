@@ -8,6 +8,8 @@ const { clearOldArtifacts } = require("../errors/artifacts");
 const { clearOldOutages } = require("../outages/queries");
 const { clearOldVitals } = require("../errors/web-vitals");
 const { clearOldAudit } = require("../team/audit");
+const { clearOldCiRuns } = require("../ci/queries");
+const { finalizeAllRunners } = require("../ci/totals");
 const { clearUnconfirmed } = require("../status-pages/subscribers");
 
 const DEFAULT_KEEP_PERIOD = 365;
@@ -67,11 +69,13 @@ const clearOldData = async () => {
         await clearOldErrors(parsedPeriod);
         await clearOldArtifacts(parsedPeriod);
         await clearOldOutages(parsedPeriod);
+        await clearOldCiRuns(parsedPeriod);
+        await finalizeAllRunners();
         await clearUnconfirmed();
         await clearOldAudit();
         await clearOldVitals();
     } catch (e) {
-        log.error("clearOldData", `Failed to clear old errors and incidents: ${e.message}`);
+        log.error("clearOldData", `Failed to clear old errors, incidents and CI runs: ${e.message}`);
     }
 
     log.debug("clearOldData", "Data cleared.");

@@ -43,6 +43,7 @@ export default {
             monitorListLoaded: false,
             monitorList: {},
             serversDown: 0,
+            ciRunning: 0,
             alarmState: { session: null, incidents: [] },
             monitorTypeList: {},
             maintenanceList: {},
@@ -151,6 +152,14 @@ export default {
 
             socket.on("errorsChanged", (projectId) => {
                 this.emitter.emit("errorsChanged", projectId);
+            });
+
+            socket.on("serversChanged", (serverId) => {
+                this.emitter.emit("serversChanged", serverId);
+            });
+
+            socket.on("ciRunsChanged", (serverId) => {
+                this.emitter.emit("ciRunsChanged", serverId);
             });
 
             socket.on("monitorList", (data) => {

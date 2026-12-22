@@ -214,9 +214,12 @@ const { createErrorIngestRouter } = require("./routers/error-ingest-router");
 const { createErrorUploadRouter } = require("./routers/error-upload-router");
 const { errorSocketHandler } = require("./socket-handlers/error-socket-handler");
 const { serverSocketHandler } = require("./socket-handlers/server-socket-handler");
+const { ciSocketHandler } = require("./socket-handlers/ci-socket-handler");
 const { projectBrandsSocketHandler } = require("./socket-handlers/project-brands-socket-handler");
 const { createServerIngest } = require("./servers/ingest");
 const { createServerAgentRouter } = require("./routers/server-agent-router");
+const { createGithubWebhookRouter } = require("./routers/github-webhook-router");
+const { finalizeRuns } = require("./ci/totals");
 const { createMcpOAuthRouter } = require("./mcp/oauth");
 const { createMcpRouter } = require("./routers/mcp-router");
 const { createV1ApiRouter } = require("./routers/v1-api-router");
@@ -233,9 +236,27 @@ app.use(
 );
 
 const serverIngest = createServerIngest({
-    onChange: (userId, serverId) => io.to(userId).emit("serversChanged", serverId),
+    onChange: (userId, serverId, isRunner) => {
+        io.to(userId).emit("serversChanged", serverId);
+        // Plain servers have no runs to finalise
+        if (!isRunner) {
+            return;
+        }
+        finalizeRuns(serverId)
+            .then((count) => {
+                if (count > 0) {
+                    io.to(userId).emit("ciRunsChanged", serverId);
+                }
+            })
+            .catch((e) => log.error("ci", e));
+    },
 });
 app.use(createServerAgentRouter({ ingest: serverIngest }));
+app.use(
+    createGithubWebhookRouter({
+        onChange: (userId, serverId) => io.to(userId).emit("ciRunsChanged", serverId),
+    })
+);
 
 app.use(express.json());
 
@@ -1319,6 +1340,7 @@ app.use(function (req, res, next) {
         monitorToolsSocketHandler(socket);
         errorSocketHandler(socket);
         serverSocketHandler(socket, { startMonitor });
+        ciSocketHandler(socket);
         projectBrandsSocketHandler(socket);
         remoteBrowserSocketHandler(socket);
         generalSocketHandler(socket, server);

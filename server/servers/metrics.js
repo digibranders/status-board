@@ -269,10 +269,15 @@ async function loadServerProjectsState(serverRow, nowSec) {
  * Fetch the fleet overview for a user.
  * @param {string} userId Owner user ID
  * @param {number} nowSec Current unix seconds
+ * @param {{kind?: string}} options `kind` is "all", "servers" or "runners"; anything else, including a non-object, is "all"
  * @returns {Promise<{servers: object[], totals: object}>} Fleet overview
  */
-async function getFleet(userId, nowSec = Math.floor(Date.now() / 1000)) {
-    const serverRows = await R.knex("server").where({ user_id: userId }).orderBy("name", "asc");
+async function getFleet(userId, nowSec = Math.floor(Date.now() / 1000), options = {}) {
+    const kind = options?.kind === "servers" || options?.kind === "runners" ? options.kind : "all";
+    const allRows = await R.knex("server").where({ user_id: userId }).orderBy("name", "asc");
+    const serverRows = allRows.filter(
+        (s) => kind === "all" || (kind === "runners") === (s.runner_name !== null && s.runner_name !== undefined)
+    );
     const start24h = nowSec - RANGES["24h"];
 
     const resultServers = [];
@@ -362,6 +367,7 @@ async function getFleet(userId, nowSec = Math.floor(Date.now() / 1000)) {
             cpuSpark,
             memSpark,
             projects: projChips,
+            runner: s.runner_name !== null && s.runner_name !== undefined,
         });
     }
 
@@ -395,6 +401,8 @@ async function getServerDetail(userId, serverId, nowSec = Math.floor(Date.now() 
         monitorId: row.monitor_id ?? null,
         facts: parseJson(row.facts, null),
         software: parseJson(row.software, []),
+        runnerName: row.runner_name ?? null,
+        ciRunCount: Number((await R.knex("ci_run").where({ server_id: row.id }).count({ n: "*" }).first())?.n ?? 0),
     };
 }
 
