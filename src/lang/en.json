@@ -3045,6 +3045,8 @@
     "Error": "Error",
     "Warning": "Warning",
     "Logs need a read-only GitHub token.": "Logs need a read-only GitHub token.",
+    "Live steps and logs need a read-only GitHub token.": "Live steps and logs need a read-only GitHub token.",
+    "Steps show up when the job ends.": "Steps show up when the job ends.",
     "Add it to the machine": "Add it to the machine",
     "Steps update while the job runs. Logs open when it ends.": "Steps update while the job runs. Logs open when it ends.",
     "Steps update while the job runs.": "Steps update while the job runs.",

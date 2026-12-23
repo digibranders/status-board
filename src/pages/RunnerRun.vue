@@ -147,7 +147,7 @@
                         <AppButton size="sm" variant="ghost" @click="loadLive">{{ $t("Try again") }}</AppButton>
                     </p>
                     <RunSteps
-                        v-if="steps.length"
+                        v-if="steps.length || (live?.connected === false && !ended)"
                         :key="run.id"
                         :run-id="run.id"
                         :server-id="run.serverId"
