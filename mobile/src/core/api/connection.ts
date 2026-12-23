@@ -47,6 +47,8 @@ export interface ConnectionSink {
     onOutagesChanged?: () => void;
     /** Server monitoring state or metrics changed for this server */
     onServersChanged?: (serverId: number | string) => void;
+    /** A CI job on a runner machine started or ended, or its resource numbers arrived */
+    onRunsChanged?: () => void;
 }
 
 /**
@@ -119,6 +121,7 @@ export function createConnection({
         target.on("errorsChanged", (projectId: number) => sink.onErrorsChanged(projectId));
         target.on("outagesChanged", () => sink.onOutagesChanged?.());
         target.on("serversChanged", (serverId: number | string) => sink.onServersChanged?.(serverId));
+        target.on("ciRunsChanged", () => sink.onRunsChanged?.());
     };
 
     return {

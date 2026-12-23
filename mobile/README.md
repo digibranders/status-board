@@ -14,6 +14,7 @@ Socket.IO, plus a few REST routes under `/api/mobile`. See `docs/mobile-app-arch
 - Incidents: search, older incidents, acknowledge, notes, what the check saw, the screenshot, results from other places, the runbook, what else happened, and who is on call now.
 - Errors: list, filters and saved views shared with the web app, assign, priority, ignore until, the pull request with a fix, and what users wrote.
 - Servers: fleet, projects, usage charts, software, and security findings with "Accept risk".
+- Runners: machines that run GitHub Actions jobs, with what runs now, every run with its steps and log, usage by repo and job, and the GitHub connection. Only admins can open logs or change the connection.
 - Maintenance windows: create, edit and pause single windows, with the monitors and status pages they affect. Repeating windows keep their schedule. Change it in the web app.
 - Alerts (in the menu): readiness checks, register this phone, send a test alert, and the channels. Email (Brevo or SMTP), Microsoft Teams and Webhook channels can be added, tested and edited. Other types can be viewed, tested and deleted. On Android it shows "Last emergency reached this phone". A test alert leaves no receipt.
 - Status pages: overall state, the pinned update with follow-ups, past updates, groups, uptime and the last 45 checks. Create, edit, share and delete a page. Post, edit, resolve and unpin an update.

@@ -348,7 +348,7 @@ function localDayKey(date: Date): string {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-export function groupEventsByDay(events: ServerEvent[], nowMs: number = Date.now()): { label: string; events: ServerEvent[] }[] {
+export function groupEventsByDay<T extends { ts: number } = ServerEvent>(events: T[], nowMs: number = Date.now()): { label: string; events: T[] }[] {
     if (events.length === 0) {
         return [];
     }
@@ -363,8 +363,8 @@ export function groupEventsByDay(events: ServerEvent[], nowMs: number = Date.now
         .slice()
         .sort((a, b) => toEpochMs(b.ts) - toEpochMs(a.ts));
 
-    const groups: { label: string; events: ServerEvent[] }[] = [];
-    const byKey = new Map<string, { label: string; events: ServerEvent[] }>();
+    const groups: { label: string; events: T[] }[] = [];
+    const byKey = new Map<string, { label: string; events: T[] }>();
 
     for (const event of sorted) {
         const date = new Date(toEpochMs(event.ts));
