@@ -673,10 +673,11 @@ export default {
 
         /**
          * Active tab key persisted in the route query.
-         * @returns {string} One of overview, projects, software, settings
+         * @returns {string} One of overview, projects, security, software, settings
          */
         tab() {
-            return normalizeTab(this.$route.query.tab);
+            const tab = normalizeTab(this.$route.query.tab);
+            return this.runner && tab === "projects" ? "overview" : tab;
         },
 
         /**
@@ -686,7 +687,8 @@ export default {
         tabs() {
             return [
                 { value: "overview", label: this.$t("Overview"), icon: "tachometer-alt" },
-                { value: "projects", label: this.$t("Projects"), icon: "folder" },
+                // A runner machine runs jobs for repos, it hosts no projects to group
+                ...(this.runner ? [] : [{ value: "projects", label: this.$t("Projects"), icon: "folder" }]),
                 { value: "security", label: this.$t("Security"), icon: "exclamation-triangle" },
                 { value: "software", label: this.$t("Software"), icon: "list" },
                 ...(this.$root.isAdmin ? [{ value: "settings", label: this.$t("Settings"), icon: "cog" }] : []),
