@@ -1,45 +1,41 @@
 <template>
     <transition name="slide-fade" appear>
         <div class="ui-run">
-            <PageHeader :title="run ? run.jobName : $t('runTitle', { id: runIdText })">
-                <router-link v-if="run" :to="jobTo" class="ui-run__title-link">{{ run.jobName }}</router-link>
-                <template v-else>{{ $t("runTitle", { id: runIdText }) }}</template>
-
+            <PageHeader :title="title">
                 <template #breadcrumb>
                     <router-link to="/runners">{{ $t("Runners") }}</router-link>
                     <span aria-hidden="true">/</span>
                     <router-link to="/runners/runs">{{ $t("Runs") }}</router-link>
-                    <span aria-hidden="true">/</span>
-                    <span>#{{ runIdText }}</span>
+                    <template v-if="run">
+                        <span aria-hidden="true">/</span>
+                        <router-link :to="repoTo">{{ run.repo }}</router-link>
+                    </template>
                 </template>
 
                 <template v-if="run" #leading>
-                    <span class="ui-run__state" :class="`ui-run__state--${state.tone}`">
-                        <font-awesome-icon :icon="state.icon" aria-hidden="true" />
-                        <span class="ui-run__sr-only">{{ $t(state.label) }}</span>
+                    <span class="ui-run__state" :class="`ui-run__state--${runLook.tone}`">
+                        <font-awesome-icon :icon="runLook.icon" aria-hidden="true" />
+                        <span class="ui-run__sr-only">{{ $t(runLook.label) }}</span>
                     </span>
                 </template>
 
                 <template v-if="run" #meta>
                     <span class="ui-run__meta">
-                        <router-link :to="repoTo" class="ui-run__meta-item ui-run__machine">{{ run.repo }}</router-link>
+                        <span v-if="workflow.title" class="ui-run__meta-item">
+                            {{ workflow.workflowName }}<template v-if="workflow.number"> #{{ workflow.number }}</template>
+                        </span>
+                        <span v-if="startedBy" class="ui-run__meta-item">{{ startedBy }}</span>
+                        <a v-if="workflow.prNumber" :href="`https://github.com/${run.repo}/pull/${workflow.prNumber}`" target="_blank" rel="noopener noreferrer" class="ui-run__meta-item ui-run__meta-link">
+                            {{ $t("Pull request #{number}", { number: workflow.prNumber }) }}
+                        </a>
                         <span v-if="run.branch" class="ui-run__meta-item ui-run__mono">{{ run.branch }}</span>
                         <span v-if="run.sha" class="ui-run__meta-item ui-run__mono">{{ run.sha.slice(0, 7) }}</span>
                         <span v-if="whenText" class="ui-run__meta-item ui-run__mono">{{ whenText }}</span>
-                        <router-link :to="`/runners/machines/${run.serverId}`" class="ui-run__meta-item ui-run__machine">
-                            {{ run.serverName }}
-                        </router-link>
                     </span>
                 </template>
 
-                <template v-if="run" #actions>
-                    <AppBadge :variant="state.tone">
-                        <font-awesome-icon :icon="state.icon" aria-hidden="true" />
-                        {{ $t(state.label) }}
-                    </AppBadge>
-                    <AppBadge v-if="ratio" variant="pending">{{ $t("{ratio} usual", { ratio }) }}</AppBadge>
+                <template v-if="githubUrl" #actions>
                     <AppButton
-                        v-if="githubUrl"
                         variant="secondary"
                         :href="githubUrl"
                         target="_blank"
@@ -79,131 +75,116 @@
                 </AppButton>
             </div>
 
-            <template v-else-if="run">
-                <div class="ui-run__tiles">
-                    <StatTile
-                        :label="$t('Duration')"
-                        :value="seconds(durationNow())"
-                        :hint="Number.isFinite(run.usualSeconds) ? $t('usual {time}', { time: seconds(run.usualSeconds) }) : ''"
-                        :tone="run.slow ? 'pending' : ''"
+            <div v-else-if="run" class="ui-run__layout">
+                <RunJobs
+                    class="ui-run__jobs"
+                    :jobs="shownJobs"
+                    :current-id="run.id"
+                    :server-id="run.serverId"
+                    :server-name="run.serverName"
+                />
+
+                <div class="ui-run__main">
+                    <div class="ui-run__job-head">
+                        <h2 class="ui-run__job-title">
+                            <router-link :to="jobTo" class="ui-run__title-link">{{ run.jobName }}</router-link>
+                        </h2>
+                        <AppBadge :variant="state.tone">
+                            <font-awesome-icon :icon="state.icon" aria-hidden="true" />
+                            {{ $t(state.label) }}
+                        </AppBadge>
+                        <AppBadge v-if="ratio" variant="pending">{{ $t("{ratio} usual", { ratio }) }}</AppBadge>
+                    </div>
+
+                    <div class="ui-run__tiles">
+                        <StatTile
+                            :label="$t('Duration')"
+                            :value="seconds(durationNow())"
+                            :hint="Number.isFinite(run.usualSeconds) ? $t('usual {time}', { time: seconds(run.usualSeconds) }) : ''"
+                            :tone="run.slow ? 'pending' : ''"
+                        />
+                        <StatTile
+                            :label="$t('Waited for runner')"
+                            :value="seconds(run.waitSeconds)"
+                            :tone="run.waited ? 'pending' : ''"
+                        />
+                        <StatTile :label="$t('CPU time')" :value="seconds(run.cpuSeconds)" :hint="coresHint" />
+                        <StatTile
+                            :label="$t('Peak memory')"
+                            :value="Number.isFinite(run.memPeak) ? bytes(run.memPeak) : '-'"
+                            :hint="memoryHint"
+                            :tone="run.heavy ? 'down' : ''"
+                        />
+                    </div>
+
+                    <section class="ui-run__panel" :aria-label="$t('Resource use')">
+                        <template v-if="hasChart">
+                            <RunChart
+                                :samples="run.samples"
+                                :cpu-count="run.cpuCount"
+                                :mem-total="run.memTotal"
+                                :from="windowFrom"
+                                :to="windowTo"
+                                @area="inset = $event"
+                            />
+                            <LaneRow
+                                v-if="laneItems.length"
+                                :label="$t('Steps')"
+                                :items="laneItems"
+                                :from="windowFrom"
+                                :to="windowTo"
+                                :inset="inset"
+                            />
+                        </template>
+                        <div v-if="panelNote" class="ui-run__none">
+                            <p v-if="panelNote.title" class="ui-run__none-title">{{ $t(panelNote.title) }}</p>
+                            <p class="ui-run__note">{{ $t(panelNote.text) }}</p>
+                        </div>
+                    </section>
+
+                    <p v-if="liveError" class="ui-run__note" role="status">
+                        {{ liveError }}
+                        <AppButton size="sm" variant="ghost" @click="loadLive">{{ $t("Try again") }}</AppButton>
+                    </p>
+                    <RunSteps
+                        v-if="steps.length"
+                        :key="run.id"
+                        :run-id="run.id"
+                        :server-id="run.serverId"
+                        :steps="steps"
+                        :connected="live ? live.connected : null"
+                        :ended="ended"
+                        :github-url="githubUrl"
                     />
-                    <StatTile
-                        :label="$t('Waited for runner')"
-                        :value="seconds(run.waitSeconds)"
-                        :tone="run.waited ? 'pending' : ''"
-                    />
-                    <StatTile :label="$t('CPU time')" :value="seconds(run.cpuSeconds)" :hint="coresHint" />
-                    <StatTile
-                        :label="$t('Peak memory')"
-                        :value="Number.isFinite(run.memPeak) ? bytes(run.memPeak) : '-'"
-                        :hint="memoryHint"
-                        :tone="run.heavy ? 'down' : ''"
-                    />
+
+                    <section v-if="run.history.length" class="ui-run__section">
+                        <h2 class="ui-run__heading">
+                            {{ run.history.length === 1 ? $t("Last run of this job") : $t("Last {n} runs of this job", { n: run.history.length }) }}
+                        </h2>
+                        <ul class="ui-run__history">
+                            <li v-for="past in run.history" :key="past.id" class="ui-run__history-item">
+                                <router-link
+                                    :to="`/runners/runs/${past.id}`"
+                                    class="ui-run__history-bar"
+                                    :class="historyClass(past)"
+                                    :style="{ height: `${historyHeight(past)}%` }"
+                                    :title="historyTitle(past)"
+                                    :aria-label="historyTitle(past)"
+                                    :aria-current="past.id === run.id ? 'page' : null"
+                                />
+                                <font-awesome-icon
+                                    v-if="historyMark(past)"
+                                    :icon="historyMark(past).icon"
+                                    class="ui-run__history-mark"
+                                    :class="`ui-run__tone--${historyMark(past).tone}`"
+                                    aria-hidden="true"
+                                />
+                            </li>
+                        </ul>
+                        <p class="ui-run__note">{{ $t("Oldest to newest") }}</p>
+                    </section>
                 </div>
-
-                <section class="ui-run__panel" :aria-label="$t('Resource use')">
-                    <template v-if="hasChart">
-                        <RunChart
-                            :samples="run.samples"
-                            :cpu-count="run.cpuCount"
-                            :mem-total="run.memTotal"
-                            :from="windowFrom"
-                            :to="windowTo"
-                            @area="inset = $event"
-                        />
-                        <LaneRow
-                            v-if="laneItems.length"
-                            :label="$t('Steps')"
-                            :items="laneItems"
-                            :from="windowFrom"
-                            :to="windowTo"
-                            :inset="inset"
-                        />
-                    </template>
-                    <div v-if="panelNote" class="ui-run__none">
-                        <p v-if="panelNote.title" class="ui-run__none-title">{{ $t(panelNote.title) }}</p>
-                        <p class="ui-run__note">{{ $t(panelNote.text) }}</p>
-                    </div>
-                </section>
-
-                <section v-if="run.steps.length" class="ui-run__section">
-                    <h2 class="ui-run__heading">{{ $t("Steps") }}</h2>
-                    <div class="ui-run__scroll">
-                        <table class="ui-run__table">
-                            <thead>
-                                <tr>
-                                    <th scope="col">{{ $t("Step") }}</th>
-                                    <th scope="col" class="ui-run__num">{{ $t("Took") }}</th>
-                                    <th scope="col" class="ui-run__num">{{ $t("Usual") }}</th>
-                                    <th scope="col">{{ $t("Against usual") }}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr v-for="step in run.steps" :key="step.number ?? step.name">
-                                    <td>
-                                        <span class="ui-run__step">
-                                            <font-awesome-icon
-                                                v-if="conclusionIcon(step)"
-                                                :icon="conclusionIcon(step).icon"
-                                                :class="`ui-run__tone--${conclusionIcon(step).tone}`"
-                                                aria-hidden="true"
-                                            />
-                                            <span v-if="conclusionIcon(step)" class="ui-run__sr-only">
-                                                {{ $t(conclusionIcon(step).label) }}
-                                            </span>
-                                            {{ step.name }}
-                                        </span>
-                                    </td>
-                                    <td class="ui-run__num">{{ seconds(step.seconds) }}</td>
-                                    <td class="ui-run__num ui-run__muted">{{ seconds(step.usualSeconds) }}</td>
-                                    <td>
-                                        <span v-if="stepRatio(step) !== null" class="ui-run__versus">
-                                            <span
-                                                class="ui-run__versus-bar"
-                                                :class="{ 'ui-run__versus-bar--slow': step.slow }"
-                                                :style="{ width: `${stepBar(step)}%` }"
-                                                aria-hidden="true"
-                                            />
-                                            <span class="ui-run__num" :class="{ 'ui-run__tone--pending': step.slow }">
-                                                {{ stepRatio(step).toFixed(1) }}x
-                                            </span>
-                                            <span v-if="step.slow" class="ui-run__tone--pending">{{ $t("Slow") }}</span>
-                                        </span>
-                                        <span v-else class="ui-run__muted">-</span>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
-
-                <section v-if="run.history.length" class="ui-run__section">
-                    <h2 class="ui-run__heading">
-                        {{ run.history.length === 1 ? $t("Last run of this job") : $t("Last {n} runs of this job", { n: run.history.length }) }}
-                    </h2>
-                    <ul class="ui-run__history">
-                        <li v-for="past in run.history" :key="past.id" class="ui-run__history-item">
-                            <router-link
-                                :to="`/runners/runs/${past.id}`"
-                                class="ui-run__history-bar"
-                                :class="historyClass(past)"
-                                :style="{ height: `${historyHeight(past)}%` }"
-                                :title="historyTitle(past)"
-                                :aria-label="historyTitle(past)"
-                                :aria-current="past.id === run.id ? 'page' : null"
-                            />
-                            <font-awesome-icon
-                                v-if="historyMark(past)"
-                                :icon="historyMark(past).icon"
-                                class="ui-run__history-mark"
-                                :class="`ui-run__tone--${historyMark(past).tone}`"
-                                aria-hidden="true"
-                            />
-                        </li>
-                    </ul>
-                    <p class="ui-run__note">{{ $t("Oldest to newest") }}</p>
-                </section>
-            </template>
+            </div>
         </div>
     </transition>
 </template>
@@ -211,17 +192,19 @@
 <script>
 import LaneRow from "../components/runners/LaneRow.vue";
 import RunChart from "../components/runners/RunChart.vue";
-import { avgCores, debounce, memShare, repoTo, runDuration, runState, slowRatio, workflowTo } from "../util-runners";
+import RunJobs from "../components/runners/RunJobs.vue";
+import RunSteps from "../components/runners/RunSteps.vue";
+import { avgCores, debounce, eventLabel, memShare, mergeSteps, repoTo, runDuration, runState, slowRatio, workflowTo } from "../util-runners";
 import { formatBytes } from "../util-servers";
 import servers from "../mixins/servers";
 
 const NOT_FOUND = "Run not found";
-// A bar for a step this many times slower than usual (or more) fills the cell
-const BAR_FULL_RATIO = 4;
+const LIVE_POLL_MS = 5000;
+const LIVE_RETRY_SEC = 30;
 
 export default {
     name: "RunnerRun",
-    components: { LaneRow, RunChart },
+    components: { LaneRow, RunChart, RunJobs, RunSteps },
     mixins: [ servers ],
     data() {
         return {
@@ -229,6 +212,13 @@ export default {
             error: "",
             notFound: false,
             run: null,
+            // The workflow run the job belongs to, and its other jobs on our runners
+            workflow: null,
+            jobs: [],
+            // Answer of getCiRunLive, null until GitHub was asked
+            live: null,
+            liveError: "",
+            now: Math.floor(Date.now() / 1000),
             loadedOnce: false,
             requestSeq: 0,
             inset: { left: 40, right: 0 },
@@ -272,6 +262,60 @@ export default {
          */
         state() {
             return runState(this.run);
+        },
+
+        /**
+         * @returns {{tone: string, icon: string, label: string}} Look of the whole workflow run
+         */
+        runLook() {
+            return runState(this.workflow);
+        },
+
+        /**
+         * @returns {string} Title of the run as GitHub shows it, or the workflow for runs that came without one
+         */
+        title() {
+            return this.run ? this.workflow.title || this.workflow.workflowName || this.run.jobName : this.$t("runTitle", { id: this.runIdText });
+        },
+
+        /**
+         * @returns {string} What started the run and who did, as far as GitHub said
+         */
+        startedBy() {
+            const event = this.$t(eventLabel(this.workflow.event));
+            return event && this.workflow.actor ? this.$t("{event} by {actor}", { event, actor: this.workflow.actor }) : event;
+        },
+
+        /**
+         * @returns {object[]} Every job when GitHub can be asked, otherwise the ones that ran here
+         */
+        shownJobs() {
+            return this.live?.jobs.length ? this.live.jobs : this.jobs;
+        },
+
+        /**
+         * @returns {object[]} Steps of the job, live when GitHub can be asked
+         */
+        steps() {
+            return mergeSteps(this.run.steps, this.live?.steps ?? [], this.now);
+        },
+
+        /**
+         * @returns {boolean} Whether the job ended, by GitHub's word when it is known
+         */
+        ended() {
+            const job = this.live?.jobs.find(({ id }) => id === this.run.id) ?? this.run;
+            return job.status === "completed";
+        },
+
+        /**
+         * @returns {boolean} Whether GitHub may still have news about this run
+         */
+        liveGoing() {
+            if (this.run === null) {
+                return false;
+            }
+            return this.live ? this.live.jobs.some((job) => job.status !== "completed") : this.run.status !== "completed";
         },
 
         /**
@@ -421,22 +465,42 @@ export default {
             // The address also changes when leaving for another page, and that must not load.
             if (id !== undefined) {
                 this.scheduleLoad.cancel();
-                this.run = null;
+                // Another job of the same run keeps the page in place, and with it the focus in the list of jobs
+                const sameRun = this.run !== null && this.shownJobs.some((job) => job.id === this.runId);
+                if (!sameRun) {
+                    this.run = null;
+                    this.live = null;
+                }
+                this.liveError = "";
                 this.loadedOnce = false;
-                this.load();
+                this.load({ silent: sameRun });
             }
         },
     },
     created() {
         this.scheduleLoad = debounce(() => this.load({ silent: true }));
+        // Numbers of the last question to GitHub and of the newest answer on screen
+        this.liveAsked = 0;
+        this.liveShown = 0;
+        this.liveErrorAt = 0;
     },
     mounted() {
         this.$root.emitter.on("ciRunsChanged", this.scheduleLoad);
         this.load();
+        this.poll = setInterval(() => {
+            this.now = Math.floor(Date.now() / 1000);
+            const waiting = this.liveError !== "" && this.now < this.liveErrorAt + LIVE_RETRY_SEC;
+            // Nobody looks at a hidden page, and every question counts against GitHub's limit
+            if (this.liveGoing && !waiting && !document.hidden) {
+                this.loadLive();
+            }
+        }, LIVE_POLL_MS);
     },
     beforeUnmount() {
         this.$root.emitter.off("ciRunsChanged", this.scheduleLoad);
         this.scheduleLoad.cancel();
+        clearInterval(this.poll);
+        this.requestSeq++;
     },
     methods: {
         seconds: runDuration,
@@ -466,10 +530,18 @@ export default {
                     if (seq !== this.requestSeq) {
                         return;
                     }
+                    if (this.live && this.run?.id !== reply.run.id) {
+                        // The jobs are the same, the steps belong to the job that was open before
+                        this.live = { ...this.live, steps: [] };
+                    }
                     this.run = reply.run;
+                    this.workflow = reply.workflow;
+                    this.jobs = reply.jobs;
+                    this.now = Math.floor(Date.now() / 1000);
                     this.error = "";
                     this.notFound = false;
                     this.loadedOnce = true;
+                    this.loadLive();
                 })
                 .catch((err) => {
                     if (seq !== this.requestSeq) {
@@ -477,6 +549,7 @@ export default {
                     }
                     if (err?.message === NOT_FOUND) {
                         this.run = null;
+                        this.live = null;
                         this.notFound = true;
                     } else if (!silent || !this.loadedOnce) {
                         this.error = err?.message || this.$t("Failed to load run");
@@ -490,44 +563,44 @@ export default {
         },
 
         /**
+         * Ask GitHub for the jobs and steps of this run. The page works without the answer.
+         * @returns {Promise<void>} Resolves when the request settles
+         */
+        loadLive() {
+            const id = this.run.id;
+            const asked = ++this.liveAsked;
+            // A slow answer must not replace a newer one
+            const current = () => {
+                if (this.run?.id !== id || asked < this.liveShown) {
+                    return false;
+                }
+                this.liveShown = asked;
+                return true;
+            };
+            return this.callServersQuiet("getCiRunLive", id)
+                .then((reply) => {
+                    if (current()) {
+                        this.live = { connected: reply.connected, jobs: reply.jobs, steps: reply.steps };
+                        this.liveError = "";
+                    }
+                })
+                .catch((err) => {
+                    if (current()) {
+                        this.liveError = err?.message || this.$t("GitHub did not answer. Try again.");
+                        this.liveErrorAt = Math.floor(Date.now() / 1000);
+                    }
+                });
+        },
+
+        /**
          * @returns {?number} Length of the run, read at render; the time so far for one in progress, null when unknown
          */
         durationNow() {
             const run = this.run;
             if (run.status === "in_progress" && !run.stale && Number.isFinite(run.startedAt)) {
-                return Math.max(0, Math.floor(Date.now() / 1000) - run.startedAt);
+                return Math.max(0, this.now - run.startedAt);
             }
             return run.durationSeconds;
-        },
-
-        /**
-         * @param {{conclusion: ?string}} step Step from the server
-         * @returns {?{icon: string, tone: string, label: string}} Icon for a passed or failed step
-         */
-        conclusionIcon(step) {
-            if (step.conclusion === "success") {
-                return { icon: "check-circle", tone: "up", label: "Passed" };
-            }
-            if (step.conclusion === "failure") {
-                return { icon: "times-circle", tone: "down", label: "Failed" };
-            }
-            return null;
-        },
-
-        /**
-         * @param {{seconds: ?number, usualSeconds: ?number}} step Step from the server
-         * @returns {?number} Took divided by usual, or null when either is missing
-         */
-        stepRatio(step) {
-            return Number.isFinite(step.seconds) && step.usualSeconds > 0 ? step.seconds / step.usualSeconds : null;
-        },
-
-        /**
-         * @param {object} step Step from the server
-         * @returns {number} Bar width in percent of the cell
-         */
-        stepBar(step) {
-            return Math.max(2, Math.min(1, this.stepRatio(step) / BAR_FULL_RATIO) * 100);
         },
 
         /**
@@ -639,23 +712,22 @@ export default {
     border-radius: var(--radius-control);
 }
 
-.ui-run__machine {
+.ui-run__meta-link {
     color: var(--text-secondary);
 }
 
-.ui-run__machine:hover {
+.ui-run__meta-link:hover {
     color: var(--text-primary);
 }
 
-.ui-run__machine:focus-visible,
+.ui-run__meta-link:focus-visible,
 .ui-run__history-bar:focus-visible {
     outline: 2px solid var(--color-accent-500);
     outline-offset: 2px;
     border-radius: var(--radius-control);
 }
 
-.ui-run__mono,
-.ui-run__num {
+.ui-run__mono {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
 }
@@ -679,6 +751,39 @@ export default {
     align-items: center;
     gap: var(--space-2);
     color: var(--color-down);
+}
+
+.ui-run__layout {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-5);
+}
+
+.ui-run__jobs {
+    position: sticky;
+    top: var(--space-4);
+}
+
+.ui-run__main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.ui-run__job-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+}
+
+.ui-run__job-title {
+    margin: 0;
+    font-size: var(--text-size-section);
+    font-weight: 600;
+    color: var(--text-primary);
 }
 
 .ui-run__tiles {
@@ -720,79 +825,6 @@ export default {
     font-size: var(--text-size-body);
     font-weight: 600;
     color: var(--text-primary);
-}
-
-.ui-run__scroll {
-    overflow-x: auto;
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-panel);
-    background-color: var(--surface-raised);
-}
-
-.ui-run__table {
-    width: 100%;
-    min-width: 34rem;
-    border-collapse: collapse;
-    font-size: var(--text-size-body-sm);
-}
-
-.ui-run__table th {
-    padding: var(--space-2) var(--space-3);
-    border-bottom: 1px solid var(--border-subtle);
-    font-size: var(--text-size-caption);
-    font-weight: 600;
-    text-align: left;
-    white-space: nowrap;
-    color: var(--text-secondary);
-}
-
-.ui-run__table td {
-    padding: var(--space-2) var(--space-3);
-    border-bottom: 1px solid var(--border-subtle);
-}
-
-.ui-run__table tbody tr:last-child td {
-    border-bottom: 0;
-}
-
-.ui-run__table .ui-run__num {
-    text-align: right;
-}
-
-.ui-run__step {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    overflow-wrap: anywhere;
-}
-
-.ui-run__versus {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-}
-
-.ui-run__versus-bar {
-    display: block;
-    flex: none;
-    max-width: 8rem;
-    height: 0.5rem;
-    border-radius: 2px;
-    background-color: var(--text-tertiary);
-    opacity: 0.6;
-}
-
-.ui-run__versus-bar--slow {
-    background-color: var(--color-pending);
-    opacity: 1;
-}
-
-.ui-run__muted {
-    color: var(--text-secondary);
-}
-
-.ui-run__tone--up {
-    color: var(--color-up);
 }
 
 .ui-run__tone--down {
@@ -869,6 +901,16 @@ export default {
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
     border: 0;
+}
+
+@media (max-width: 1100px) {
+    .ui-run__layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ui-run__jobs {
+        position: static;
+    }
 }
 
 @media (max-width: 720px) {

@@ -67,7 +67,7 @@
 import BusyHeatmap from "../components/runners/BusyHeatmap.vue";
 import RunnersNav from "../components/runners/RunnersNav.vue";
 import runnerReport from "../mixins/runnerReport";
-import { busyText, foldHours, percentText, runDuration, WEEKDAY_KEYS } from "../util-runners";
+import { busyText, foldHours, percentText, pluralKey, runDuration, WEEKDAY_KEYS } from "../util-runners";
 
 export default {
     name: "RunnerCapacity",
@@ -98,7 +98,7 @@ export default {
          */
         waitedHint() {
             const { totalRuns, longestWaitSeconds, waitedCount } = this.report;
-            const base = this.$t("of {total} runs", { total: totalRuns });
+            const base = this.$t(pluralKey(totalRuns, "of 1 run", "of {total} runs"), { total: totalRuns });
             return waitedCount > 0 ? `${base}, ${this.$t("longest {time}", { time: runDuration(longestWaitSeconds) })}` : base;
         },
 

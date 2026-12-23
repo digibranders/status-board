@@ -1,7 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert");
 
-const { runState, slowRatio, avgCores, memShare, webhookUrl, lanePosition, progressPercent, runDuration, foldHours, attentionText, RUNNER_PAGES, percentText, parseQuery, toQuery, debounce,
+const { eventLabel, markMatches, MAX_MATCHES, mergeSteps, searchLog, stepState, runState, slowRatio, avgCores, memShare, webhookUrl, lanePosition, progressPercent, runDuration, foldHours, attentionText, RUNNER_PAGES, percentText, parseQuery, toQuery, debounce,
     SLOW_FACTOR, localMidnight, dayLabel, clockText, dayTicks, labelEvery, barCountVisible, perDay, failedFromDays,
     pointKind, timeShare, niceMax, barPercent, growthBar, repoTo, workflowTo, busyText, firstString,
     axisGutter, plotX, barLayout, countScale, pluralKey, markStep, usualShown, axisTop } = require("../../src/util-runners");
@@ -29,14 +29,17 @@ test("any other conclusion is Other with the neutral tone, not Cancelled", () =>
 });
 
 test("parseQuery and toQuery round trip every option", () => {
-    const options = { repo: "a/b", result: "failure", serverId: 3, flag: "slow", job: { workflow: "CI", job: "build" }, sort: "duration", dir: "asc", page: 4 };
+    const options = { repo: "a/b", result: "failure", serverId: 3, flag: "slow", job: { workflow: "CI", job: "build" }, sort: "duration", dir: "asc", page: 4, view: "jobs" };
     assert.deepStrictEqual(parseQuery(toQuery(options)), options);
+    const runs = { ...options, flag: null, job: null, sort: "time", dir: "desc", view: "runs" };
+    assert.deepStrictEqual(parseQuery(toQuery(runs)), runs);
+    assert.deepStrictEqual(parseQuery(toQuery({ ...runs, view: "jobs" })), { ...runs, view: "jobs" });
     assert.deepStrictEqual(toQuery(parseQuery({})), {});
 });
 
 test("parseQuery drops what it does not understand and takes the first of a repeated value", () => {
     const parsed = parseQuery({ repo: [ "a/b", "c/d" ], result: "bogus", server: "-2", flag: "x", sort: "nope", dir: "up", page: "0" });
-    assert.deepStrictEqual(parsed, { repo: "a/b", result: null, serverId: null, flag: null, job: null, sort: "time", dir: "desc", page: 1 });
+    assert.deepStrictEqual(parsed, { repo: "a/b", result: null, serverId: null, flag: null, job: null, sort: "time", dir: "desc", page: 1, view: "runs" });
     // A job needs its repo and a job name
     assert.strictEqual(parseQuery({ workflow: "CI", job: "build" }).job, null);
 });
@@ -413,4 +416,56 @@ test("busyText words one machine, several machines and a long range", () => {
     assert.deepStrictEqual(busyText(3360, 7, 2), [ "busy {min} of 60 min on average per machine", { min: 56 } ]);
     assert.deepStrictEqual(busyText(6000, 30, 1), [ "busy {min} min in total over the weeks shown", { min: 100 } ]);
     assert.deepStrictEqual(busyText(6000, 30, 2), [ "busy {min} min per machine in total over the weeks shown", { min: 100 } ]);
+});
+
+test("links about single jobs open the jobs view", () => {
+    for (const query of [{ flag: "waited" }, { repo: "a/b", workflow: "CI", job: "build" }, { sort: "mem" }, { dir: "asc" }, { view: "jobs" }]) {
+        assert.strictEqual(parseQuery(query).view, "jobs", JSON.stringify(query));
+    }
+    assert.strictEqual(parseQuery({ repo: "a/b", result: "failure", page: "2" }).view, "runs");
+});
+
+test("mergeSteps takes GitHub's steps and keeps the usual times", () => {
+    const stored = [{ number: 2, name: "Test", conclusion: "success", seconds: 9, usualSeconds: 4, slow: true }];
+    assert.deepStrictEqual(mergeSteps(stored, [], 100), [{ ...stored[0], status: "completed" }]);
+    const live = [
+        { number: 1, name: "Set up", status: "completed", conclusion: "success", startedAt: 10, completedAt: 12 },
+        { number: 2, name: "Test", status: "in_progress", conclusion: null, startedAt: 12, completedAt: null },
+        { number: 3, name: "Build", status: "pending", conclusion: null, startedAt: null, completedAt: null },
+    ];
+    assert.deepStrictEqual(mergeSteps(stored, live, 40).map((s) => [ s.seconds, s.usualSeconds, s.slow ]), [[ 2, null, false ], [ 28, 4, true ], [ null, null, false ]]);
+});
+
+test("stepState tells running, waiting and skipped steps apart", () => {
+    assert.strictEqual(stepState({ status: "in_progress" }).label, "Running");
+    assert.strictEqual(stepState({ status: "pending" }).label, "Waiting");
+    assert.strictEqual(stepState({ status: "completed", conclusion: "skipped" }).label, "Skipped");
+    assert.strictEqual(stepState({ status: "completed", conclusion: "failure" }).tone, "down");
+});
+
+test("eventLabel names the common events and never invents one", () => {
+    assert.deepStrictEqual([ "push", "merge_group", null ].map(eventLabel), [ "Push", "merge group", "" ]);
+});
+
+test("searchLog finds lines in every step and caps what it returns", () => {
+    const steps = [
+        { number: 1, lines: [{ n: 1, text: "Error: no" }, { n: 2, text: "fine" }] },
+        { number: 2, lines: [{ n: 1, text: "fine" }] },
+        { number: 3, lines: Array.from({ length: MAX_MATCHES + 5 }, (_, i) => ({ n: i + 1, text: "an ERROR" })) },
+    ];
+    const found = searchLog(steps, " error ");
+    assert.deepStrictEqual([ ...found.keys() ], [ 1, 3 ]);
+    assert.deepStrictEqual([ found.get(3).count, found.get(3).lines.length ], [ MAX_MATCHES + 5, MAX_MATCHES ]);
+    assert.strictEqual(searchLog(steps, "  ").size, 0);
+});
+
+test("markMatches keeps the line whole", () => {
+    assert.deepStrictEqual(markMatches("npm ERR! err", "err"), [
+        { text: "npm ", hit: false },
+        { text: "ERR", hit: true },
+        { text: "! ", hit: false },
+        { text: "err", hit: true },
+    ]);
+    assert.deepStrictEqual(markMatches("\u0130 err", "err"), [{ text: "\u0130 err", hit: false }]);
+    assert.deepStrictEqual(markMatches("(a+b)", "(a+"), [{ text: "(a+", hit: true }, { text: "b)", hit: false }]);
 });

@@ -58,7 +58,7 @@
                     <span class="ui-dashboard__drawer-count">{{ Object.keys($root.monitorList).length }}</span>
                 </AppButton>
             </div>
-            <router-view :key="$route.fullPath" :calculatedHeight="height" />
+            <router-view :key="$route.meta.pageKey ?? $route.fullPath" :calculatedHeight="height" />
         </div>
     </div>
 </template>

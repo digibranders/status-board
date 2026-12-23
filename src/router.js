@@ -200,6 +200,8 @@ const routes = [
                     {
                         path: "/runners/runs/:runId(\\d+)",
                         component: RunnerRun,
+                        // One page for all runs, so a click on another job does not rebuild the list of jobs and lose the focus
+                        meta: { pageKey: "run" },
                     },
                     {
                         path: "/runners/repos",

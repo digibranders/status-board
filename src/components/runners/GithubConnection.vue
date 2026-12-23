@@ -1,109 +1,148 @@
 <template>
     <section v-if="$root.canOpen('/runners/new')" class="ui-ghc" :aria-labelledby="headingId">
-        <h2 :id="headingId" class="ui-ghc__title">{{ $t("GitHub connection") }}</h2>
-
-        <template v-if="loading">
-            <Skeleton height="3rem" />
-            <Skeleton height="8rem" />
-        </template>
-
-        <div v-else-if="loadError" class="ui-ghc__error" role="alert">
-            <span class="ui-ghc__error-text">
-                <font-awesome-icon icon="exclamation-circle" aria-hidden="true" />
-                {{ loadError }}
-            </span>
-            <AppButton size="sm" variant="secondary" @click="load()">
-                {{ $t("Try again") }}
-            </AppButton>
+        <div class="ui-ghc__head">
+            <h2 :id="headingId" class="ui-ghc__title">
+                <button type="button" class="ui-ghc__toggle" :aria-expanded="open ? 'true' : 'false'" :aria-controls="bodyId" @click="open = !open">
+                    <font-awesome-icon icon="chevron-right" class="ui-ghc__chevron" :class="{ 'ui-ghc__chevron--open': open }" aria-hidden="true" />
+                    {{ $t("GitHub connection") }}
+                </button>
+            </h2>
+            <div class="ui-ghc__status" :class="{ 'ui-ghc__status--done': verified }" role="status">
+                <template v-if="saved">
+                    <font-awesome-icon :icon="verified ? 'check-circle' : 'clock'" class="ui-ghc__status-icon" aria-hidden="true" />
+                    {{ verified ? $t("Connected") : $t("Waiting for GitHub") }}
+                </template>
+            </div>
         </div>
 
-        <form v-else-if="!saved || editing" class="ui-ghc__form" novalidate @submit.prevent="save">
-            <p v-if="!saved" class="ui-ghc__note">{{ $t("githubSetupIntro") }}</p>
-            <AppInput
-                v-model="nameInput"
-                :label="$t('Runner name')"
-                :help="$t('githubRunnerNameHelp')"
-                required
-                autocomplete="off"
-                @update:model-value="formError = ''"
-            />
-            <AppInput
-                v-model="labelsInput"
-                :label="$t('Labels')"
-                :help="$t('githubLabelsHelp')"
-                autocomplete="off"
-                @update:model-value="formError = ''"
-            />
-            <p v-if="formError" class="ui-ghc__form-error" role="alert">
-                <font-awesome-icon icon="exclamation-circle" aria-hidden="true" />
-                {{ formError }}
-            </p>
-            <div class="ui-ghc__actions">
-                <AppButton variant="primary" type="submit" :loading="saving">
-                    {{ saved ? $t("Save") : $t("Save runner") }}
-                </AppButton>
-                <AppButton v-if="saved" variant="secondary" :disabled="saving" @click="cancelEdit">
-                    {{ $t("Cancel") }}
+        <div v-show="open" :id="bodyId" class="ui-ghc__body">
+            <template v-if="loading">
+                <Skeleton height="3rem" />
+                <Skeleton height="8rem" />
+            </template>
+
+            <div v-else-if="loadError" class="ui-ghc__error" role="alert">
+                <span class="ui-ghc__error-text">
+                    <font-awesome-icon icon="exclamation-circle" aria-hidden="true" />
+                    {{ loadError }}
+                </span>
+                <AppButton size="sm" variant="secondary" @click="load()">
+                    {{ $t("Try again") }}
                 </AppButton>
             </div>
-        </form>
 
-        <template v-else>
-            <div class="ui-ghc__status" :class="{ 'ui-ghc__status--done': verified }" role="status" aria-live="polite">
-                <font-awesome-icon
-                    :icon="verified ? 'check-circle' : 'clock'"
-                    class="ui-ghc__status-icon"
-                    aria-hidden="true"
+            <form v-else-if="!saved || editing" class="ui-ghc__form" novalidate @submit.prevent="save">
+                <p v-if="!saved" class="ui-ghc__note">{{ $t("githubSetupIntro") }}</p>
+                <AppInput
+                    v-model="nameInput"
+                    :label="$t('Runner name')"
+                    :help="$t('githubRunnerNameHelp')"
+                    required
+                    autocomplete="off"
+                    @update:model-value="formError = ''"
                 />
-                <span>{{ verified ? $t("Connected") : $t("Waiting for GitHub") }}</span>
-            </div>
+                <AppInput
+                    v-model="labelsInput"
+                    :label="$t('Labels')"
+                    :help="$t('githubLabelsHelp')"
+                    autocomplete="off"
+                    @update:model-value="formError = ''"
+                />
+                <p v-if="formError" class="ui-ghc__form-error" role="alert">
+                    <font-awesome-icon icon="exclamation-circle" aria-hidden="true" />
+                    {{ formError }}
+                </p>
+                <div class="ui-ghc__actions">
+                    <AppButton variant="primary" type="submit" :loading="saving">
+                        {{ saved ? $t("Save") : $t("Save runner") }}
+                    </AppButton>
+                    <AppButton v-if="saved" variant="secondary" :disabled="saving" @click="cancelEdit">
+                        {{ $t("Cancel") }}
+                    </AppButton>
+                </div>
+            </form>
 
-            <div class="ui-ghc__saved">
-                <dl class="ui-ghc__meta">
-                    <div>
-                        <dt>{{ $t("Runner name") }}</dt>
-                        <dd class="ui-ghc__mono">{{ savedName }}</dd>
-                    </div>
-                    <div>
-                        <dt>{{ $t("Labels") }}</dt>
-                        <dd class="ui-ghc__mono">{{ savedLabels || "-" }}</dd>
-                    </div>
-                </dl>
-                <AppButton size="sm" variant="secondary" @click="startEdit">
-                    <template #icon><font-awesome-icon icon="edit" /></template>
-                    {{ $t("Edit") }}
-                </AppButton>
-            </div>
+            <template v-else>
+                <div class="ui-ghc__saved">
+                    <dl class="ui-ghc__meta">
+                        <div>
+                            <dt>{{ $t("Runner name") }}</dt>
+                            <dd class="ui-ghc__mono">{{ savedName }}</dd>
+                        </div>
+                        <div>
+                            <dt>{{ $t("Labels") }}</dt>
+                            <dd class="ui-ghc__mono">{{ savedLabels || "-" }}</dd>
+                        </div>
+                    </dl>
+                    <AppButton size="sm" variant="secondary" @click="startEdit">
+                        <template #icon><font-awesome-icon icon="edit" /></template>
+                        {{ $t("Edit") }}
+                    </AppButton>
+                </div>
 
-            <div v-if="setupOpen" :id="setupId" class="ui-ghc__setup">
-                <CodeBlock :code="url" :title="$t('Payload URL')" />
-                <CodeBlock v-if="secret" :code="secret" :title="$t('Secret')" />
-                <p v-else class="ui-ghc__note">{{ $t("githubSecretUnreadable") }}</p>
+                <form class="ui-ghc__token" novalidate @submit.prevent="saveToken(tokenInput)">
+                    <h3 class="ui-ghc__subtitle">{{ $t("Logs and live steps") }}</h3>
+                    <template v-if="hasToken && !replacing">
+                        <p class="ui-ghc__note">{{ $t("A GitHub token is saved. Admins can read job logs.") }}</p>
+                        <div class="ui-ghc__actions">
+                            <AppButton size="sm" variant="secondary" @click="replacing = true">{{ $t("Replace token") }}</AppButton>
+                            <AppButton size="sm" variant="secondary" :loading="savingToken" @click="$refs.tokenConfirm.show()">{{ $t("Remove token") }}</AppButton>
+                        </div>
+                    </template>
+                    <template v-else>
+                        <p class="ui-ghc__note">
+                            {{ $t("githubTokenHelp") }}
+                            <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">{{ $t("Create a token on GitHub") }}</a>
+                        </p>
+                        <AppInput
+                            v-model="tokenInput"
+                            type="password"
+                            :label="$t('GitHub token')"
+                            :error="tokenError"
+                            autocomplete="off"
+                            @update:model-value="tokenError = ''"
+                        />
+                        <div class="ui-ghc__actions">
+                            <AppButton size="sm" variant="primary" type="submit" :loading="savingToken">{{ $t("Save token") }}</AppButton>
+                            <AppButton v-if="replacing" size="sm" variant="secondary" :disabled="savingToken" @click="stopReplacing">{{ $t("Cancel") }}</AppButton>
+                        </div>
+                    </template>
+                    <p v-if="unreadable.length" class="ui-ghc__form-error" role="alert">
+                        <font-awesome-icon icon="exclamation-triangle" aria-hidden="true" />
+                        {{ $t("This token cannot read: {repos}", { repos: unreadable.join(", ") }) }}
+                    </p>
+                </form>
 
-                <ol class="ui-ghc__steps">
-                    <li>{{ $t("githubStepOrg") }}</li>
-                    <li>{{ $t("githubStepAdd") }}</li>
-                    <li>{{ $t("githubStepEvents") }}</li>
-                </ol>
-                <p class="ui-ghc__note">{{ $t("No org access? Add the same URL and secret as a webhook on each repo.") }}</p>
-            </div>
+                <div v-if="setupOpen" :id="setupId" class="ui-ghc__setup">
+                    <CodeBlock :code="url" :title="$t('Payload URL')" />
+                    <CodeBlock v-if="secret" :code="secret" :title="$t('Secret')" />
+                    <p v-else class="ui-ghc__note">{{ $t("githubSecretUnreadable") }}</p>
 
-            <div class="ui-ghc__actions">
-                <AppButton
-                    v-if="verified"
-                    variant="secondary"
-                    :aria-expanded="setupOpen ? 'true' : 'false'"
-                    :aria-controls="setupId"
-                    @click="showSetup = !showSetup"
-                >
-                    {{ setupOpen ? $t("Hide setup") : $t("Show setup") }}
-                </AppButton>
-                <AppButton variant="secondary" :loading="rotating" @click="$refs.rotateConfirm.show()">
-                    <template #icon><font-awesome-icon icon="undo" /></template>
-                    {{ $t("Rotate secret") }}
-                </AppButton>
-            </div>
-        </template>
+                    <ol class="ui-ghc__steps">
+                        <li>{{ $t("githubStepOrg") }}</li>
+                        <li>{{ $t("githubStepAdd") }}</li>
+                        <li>{{ $t("githubStepEvents") }}</li>
+                    </ol>
+                    <p class="ui-ghc__note">{{ $t("No org access? Add the same URL and secret as a webhook on each repo.") }}</p>
+                </div>
+
+                <div class="ui-ghc__actions">
+                    <AppButton
+                        v-if="verified"
+                        variant="secondary"
+                        :aria-expanded="setupOpen ? 'true' : 'false'"
+                        :aria-controls="setupId"
+                        @click="showSetup = !showSetup"
+                    >
+                        {{ setupOpen ? $t("Hide setup") : $t("Show setup") }}
+                    </AppButton>
+                    <AppButton variant="secondary" :loading="rotating" @click="$refs.rotateConfirm.show()">
+                        <template #icon><font-awesome-icon icon="undo" /></template>
+                        {{ $t("Rotate secret") }}
+                    </AppButton>
+                </div>
+            </template>
+        </div>
 
         <Confirm
             ref="rotateConfirm"
@@ -114,6 +153,16 @@
             @yes="rotate"
         >
             {{ $t("githubRotateConfirm") }}
+        </Confirm>
+        <Confirm
+            ref="tokenConfirm"
+            btn-style="btn-danger"
+            :title="$t('Remove the GitHub token?')"
+            :yes-text="$t('Remove token')"
+            :no-text="$t('Cancel')"
+            @yes="saveToken('')"
+        >
+            {{ $t("Job logs and live steps stop working on this machine.") }}
         </Confirm>
     </section>
 </template>
@@ -140,7 +189,10 @@ export default {
     data() {
         return {
             headingId: `ui-ghc-heading-${nextId++}`,
+            bodyId: `ui-ghc-body-${nextId}`,
             setupId: `ui-ghc-setup-${nextId}`,
+            // Closed until the answer says there is something to do here
+            open: false,
             showSetup: false,
             loading: true,
             loadError: "",
@@ -155,6 +207,12 @@ export default {
             labelsInput: "",
             secret: null,
             verified: false,
+            hasToken: false,
+            replacing: false,
+            tokenInput: "",
+            tokenError: "",
+            savingToken: false,
+            unreadable: [],
             pollTimer: null,
             reqId: 0,
         };
@@ -226,7 +284,11 @@ export default {
             this.editing = false;
             this.secret = null;
             this.verified = false;
+            this.hasToken = false;
+            this.unreadable = [];
+            this.stopReplacing();
             this.showSetup = false;
+            this.open = false;
             this.nameInput = "";
             this.labelsInput = "";
             this.formError = "";
@@ -235,17 +297,19 @@ export default {
 
         /**
          * Apply the answer of getRunnerSetup.
-         * @param {{runnerName: string, labels: string[], detectedName: ?string, verified: boolean, webhookSecret: ?string}} res Setup
+         * @param {{runnerName: string, labels: string[], detectedName: ?string, verified: boolean, webhookSecret: ?string, hasToken: boolean}} res Setup
          * @returns {void}
          */
         apply(res) {
             this.secret = res.webhookSecret || null;
             this.verified = Boolean(res.verified);
+            this.hasToken = Boolean(res.hasToken);
             this.saved = Boolean(res.webhookSecret) || res.runnerName !== "";
             this.nameInput = res.runnerName || res.detectedName || "";
             this.labelsInput = (res.labels || []).join(", ");
             this.savedName = res.runnerName || "";
             this.savedLabels = this.labelsInput;
+            this.open ||= !this.verified;
         },
 
         /**
@@ -289,6 +353,7 @@ export default {
                 .catch((err) => {
                     if (reqId === this.reqId) {
                         this.loadError = err?.message || this.$t("Failed to load the GitHub connection");
+                        this.open = true;
                     }
                 })
                 .finally(() => {
@@ -371,6 +436,48 @@ export default {
         },
 
         /**
+         * Leave the token field and forget what was typed.
+         * @returns {void}
+         */
+        stopReplacing() {
+            this.replacing = false;
+            this.tokenInput = "";
+            this.tokenError = "";
+        },
+
+        /**
+         * Save the GitHub token, or remove it with an empty text. The server checks it with GitHub first.
+         * @param {string} token Token
+         * @returns {void}
+         */
+        saveToken(token) {
+            const removing = token === "" && this.hasToken && !this.replacing;
+            if (token.trim() === "" && !removing) {
+                this.tokenError = this.$t("Enter a token");
+                return;
+            }
+            this.savingToken = true;
+            const serverId = this.serverId;
+            this.callServersQuiet("saveRunnerToken", serverId, token)
+                .then((res) => {
+                    if (serverId === this.serverId) {
+                        this.hasToken = res.hasToken;
+                        this.unreadable = res.unreadable;
+                        this.stopReplacing();
+                    }
+                })
+                .catch((err) => {
+                    if (serverId === this.serverId) {
+                        this.replacing = this.hasToken;
+                        this.tokenError = err.message;
+                    }
+                })
+                .finally(() => {
+                    this.savingToken = false;
+                });
+        },
+
+        /**
          * Replace the webhook secret. The old one stops working at once.
          * @returns {void}
          */
@@ -405,11 +512,87 @@ export default {
     background-color: var(--surface-raised);
 }
 
+.ui-ghc__body {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.ui-ghc__head {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+}
+
+.ui-ghc__toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+}
+
+/* The whole row answers to a click, not just the words */
+.ui-ghc__toggle::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--space-3));
+}
+
+.ui-ghc__toggle:focus-visible {
+    outline: 2px solid var(--color-accent-500);
+    outline-offset: 2px;
+}
+
+.ui-ghc__chevron {
+    flex: none;
+    width: 0.75rem;
+    font-size: 0.75rem;
+    color: var(--text-tertiary);
+    transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.ui-ghc__toggle:hover .ui-ghc__chevron {
+    color: var(--text-primary);
+}
+
+.ui-ghc__chevron--open {
+    transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ui-ghc__chevron {
+        transition: none;
+    }
+}
+
 .ui-ghc__title {
     margin: 0;
     font-size: var(--text-size-section);
     font-weight: 600;
     color: var(--text-primary);
+}
+
+.ui-ghc__subtitle {
+    margin: 0;
+    font-size: var(--text-size-body);
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.ui-ghc__token {
+    display: grid;
+    gap: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border-subtle);
 }
 
 .ui-ghc__form {
@@ -458,15 +641,8 @@ export default {
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    padding: var(--space-2) var(--space-3);
-    border: 1px solid color-mix(in srgb, var(--color-pending) 40%, transparent);
-    border-radius: var(--radius-control);
     font-size: var(--text-size-body-sm);
-    color: var(--text-primary);
-}
-
-.ui-ghc__status--done {
-    border-color: color-mix(in srgb, var(--color-up) 45%, transparent);
+    color: var(--text-secondary);
 }
 
 .ui-ghc__status-icon {

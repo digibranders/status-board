@@ -17,7 +17,7 @@
                     v-else-if="item.to"
                     :to="item.to"
                     class="ui-lane__bar"
-                    :class="`ui-lane__bar--${item.tone}`"
+                    :class="[`ui-lane__bar--${item.tone}`, { 'ui-lane__bar--wide': item.wide }]"
                     :style="item.style"
                     :title="item.title"
                     :aria-label="item.title"
@@ -32,7 +32,7 @@
                 <span
                     v-else
                     class="ui-lane__bar"
-                    :class="`ui-lane__bar--${item.tone}`"
+                    :class="[`ui-lane__bar--${item.tone}`, { 'ui-lane__bar--wide': item.wide }]"
                     :style="item.style"
                     :title="item.title"
                     :aria-label="item.title"
@@ -107,11 +107,13 @@ export default {
             for (const item of this.items) {
                 const { left, width } = lanePosition(item.start, item.end, this.from, this.to);
                 if (width > 0) {
+                    const wide = width >= TEXT_MIN_WIDTH;
                     placed.push({
                         ...item,
+                        wide,
                         style: { left: `${left}%`, width: `${width}%` },
-                        text: width >= TEXT_MIN_WIDTH ? item.text || "" : "",
-                        icon: width >= TEXT_MIN_WIDTH ? TONE_ICONS[item.tone] : undefined,
+                        text: wide ? item.text || "" : "",
+                        icon: wide ? TONE_ICONS[item.tone] : undefined,
                     });
                 }
             }
@@ -159,7 +161,6 @@ export default {
     display: flex;
     align-items: center;
     box-sizing: border-box;
-    padding: 0 var(--space-2);
     border-radius: var(--radius-control);
     border: 1px solid transparent;
     background-color: var(--surface-hover);
@@ -169,10 +170,14 @@ export default {
     overflow: hidden;
 }
 
+/* Only a bar with text has padding: it would keep a short bar wider than its time, past the end of the lane */
+.ui-lane__bar--wide {
+    padding: 0 var(--space-2);
+}
+
 .ui-lane__bar--thin {
     top: auto;
     height: 0.25rem;
-    padding: 0;
     border: 0;
     border-radius: var(--radius-pill);
     background-color: var(--color-pending);
