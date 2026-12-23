@@ -76,6 +76,8 @@ export interface ServerDetail {
     monitorId: number | null;
     facts: ServerFacts | null;
     software: SoftwareItem[];
+    /** Null for a server that runs no CI jobs, empty until the runner is set up. Missing on older servers. */
+    runnerName?: string | null;
 }
 
 export interface SeriesPoint {

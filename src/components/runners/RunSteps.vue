@@ -161,12 +161,19 @@ export default {
         },
 
         /**
-         * Why there is no log to open.
+         * Why there is no log to open, or no step to see yet.
          * @returns {?{text: string, to?: string, link?: string}} en.json keys, or null when logs can open or nothing is known yet
          */
         note() {
             if (this.connected === false && this.admin) {
-                return { text: "Logs need a read-only GitHub token.", to: `/runners/machines/${this.serverId}`, link: "Add it to the machine" };
+                return {
+                    text: this.ended ? "Logs need a read-only GitHub token." : "Live steps and logs need a read-only GitHub token.",
+                    to: `/runners/machines/${this.serverId}`,
+                    link: "Add it to the machine",
+                };
+            }
+            if (this.connected === false && !this.ended) {
+                return { text: "Steps show up when the job ends." };
             }
             if (this.connected && !this.ended) {
                 return { text: this.admin ? "Steps update while the job runs. Logs open when it ends." : "Steps update while the job runs." };

@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { CheckCircle, Warning } from "phosphor-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Share, StyleSheet, Switch, View } from "react-native";
@@ -7,6 +7,7 @@ import { messageOf } from "@/core/errors";
 import { addServer, getServer } from "@/core/servers/api";
 import { installCommand, unixAgo } from "@/core/servers/format";
 import { CodeBlock } from "@/features/errors/CodeBlock";
+import { GithubConnection } from "@/features/runners/GithubConnection";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { Field } from "@/ui/Field";
@@ -17,6 +18,7 @@ import { useTheme } from "@/ui/theme";
 import { space } from "@/ui/tokens";
 import { useNow } from "@/ui/useNow";
 
+/** Adds a server, or with `runner` a machine that runs GitHub Actions jobs. */
 export default function NewServerScreen() {
     const { t } = useTheme();
     const router = useRouter();
@@ -25,6 +27,9 @@ export default function NewServerScreen() {
     const request = useApp((s) => s.request);
     const serversVersion = useApp((s) => s.serversVersion);
     const lastChangedServerId = useApp((s) => s.lastChangedServerId);
+
+    const isRunner = useLocalSearchParams<{ runner?: string }>().runner === "1";
+    const kind = isRunner ? "runner" : "server";
 
     const [name, setName] = useState("");
     const [nameError, setNameError] = useState<string | null>(null);
@@ -62,7 +67,7 @@ export default function NewServerScreen() {
     async function create() {
         const trimmed = name.trim();
         if (!trimmed) {
-            setNameError("Enter a server name.");
+            setNameError(`Enter a ${kind} name.`);
             return;
         }
         if (trimmed.length > 100) {
@@ -72,7 +77,7 @@ export default function NewServerScreen() {
         setNameError(null);
         setSaving(true);
         try {
-            const res = await addServer(request, trimmed);
+            const res = await addServer(request, trimmed, isRunner);
             setCreated(res.server);
             setToken(res.token);
         } catch (e) {
@@ -90,14 +95,14 @@ export default function NewServerScreen() {
 
     return (
         <Screen scroll edges={["top", "bottom"]}>
-            <Header title={created ? created.name : "Add server"} close />
+            <Header title={created ? created.name : `Add ${kind}`} close />
 
             {!created ? (
                 <View style={styles.form}>
-                    <Text tone="secondary">Give the server a name, then run one command to connect its agent.</Text>
+                    <Text tone="secondary">Give the {kind} a name, then run one command on it to connect its agent.</Text>
                     <Field
-                        label="Server name"
-                        placeholder="For example prod-web-1"
+                        label={isRunner ? "Runner machine name" : "Server name"}
+                        placeholder={isRunner ? "For example build-laptop" : "For example prod-web-1"}
                         value={name}
                         onChangeText={(text) => {
                             setName(text);
@@ -108,7 +113,7 @@ export default function NewServerScreen() {
                         autoCorrect={false}
                         maxLength={100}
                     />
-                    <Button label="Create server" loading={saving} onPress={() => void create()} />
+                    <Button label={`Create ${kind}`} loading={saving} onPress={() => void create()} />
                 </View>
             ) : (
                 <View style={styles.install}>
@@ -130,7 +135,7 @@ export default function NewServerScreen() {
                         </View>
                         {reportedAt !== null ? (
                             <Button
-                                label="Open server"
+                                label={isRunner ? "Open runner machine" : "Open server"}
                                 onPress={() => router.replace({ pathname: "/server/[id]", params: { id: String(created.id) } })}
                             />
                         ) : null}
@@ -160,9 +165,10 @@ export default function NewServerScreen() {
 
                     <CodeBlock title="Install command (run as sudo)" code={command} />
                     <Button variant="secondary" label="Share install command" onPress={() => void Share.share({ message: command }).catch(() => undefined)} />
+                    {isRunner && reportedAt !== null ? <GithubConnection serverId={created.id} /> : null}
                     <Button
                         variant="ghost"
-                        label="Open server page"
+                        label={isRunner ? "Open runner machine" : "Open server page"}
                         onPress={() => router.replace({ pathname: "/server/[id]", params: { id: String(created.id) } })}
                     />
                 </View>

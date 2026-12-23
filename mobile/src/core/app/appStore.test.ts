@@ -217,6 +217,16 @@ describe("createAppStore()", () => {
         expect(store.getState().lastChangedServerId).toBe(9);
     });
 
+    it("counts each ciRunsChanged event", async () => {
+        const { store, sockets, ready } = setup(session);
+        await ready;
+        await store.getState().bootstrap();
+
+        sockets[0]!.serverSends("ciRunsChanged", 3);
+        sockets[0]!.serverSends("ciRunsChanged", 3);
+        expect(store.getState().runsVersion).toBe(2);
+    });
+
     it("replaces the alarm with setAlarm", () => {
         const { store } = setup();
         const alarm = { session: { id: 8, stage: 2, startedAt: "2026-12-03 09:14:02", nextRingAt: null }, incidents: [] };

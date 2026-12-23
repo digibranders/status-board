@@ -48,6 +48,8 @@ export interface AppState {
     /** Goes up by one on every `serversChanged` event, with the last server id that changed. */
     serversVersion: number;
     lastChangedServerId: number | string | null;
+    /** Goes up by one on every `ciRunsChanged` event. */
+    runsVersion: number;
     /** Replace the alarm after a REST refresh. The socket's `alarmState` event does the same. */
     setAlarm: (alarm: AlarmState) => void;
     /** The server does not re-send `statusPageList` after add or save, so the app keeps its own list current. */
@@ -126,6 +128,7 @@ export function createAppStore(deps: AppDeps): StoreApi<AppState> {
                     onErrorsChanged: () => set((s) => ({ errorsVersion: s.errorsVersion + 1 })),
                     onOutagesChanged: () => set((s) => ({ outagesVersion: s.outagesVersion + 1 })),
                     onServersChanged: (serverId) => set((s) => ({ serversVersion: s.serversVersion + 1, lastChangedServerId: serverId })),
+                    onRunsChanged: () => set((s) => ({ runsVersion: s.runsVersion + 1 })),
                 },
             });
             connection.start();
@@ -139,6 +142,7 @@ export function createAppStore(deps: AppDeps): StoreApi<AppState> {
             outagesVersion: 0,
             serversVersion: 0,
             lastChangedServerId: null,
+            runsVersion: 0,
             ...emptyData(),
 
             setAlarm(alarm) {

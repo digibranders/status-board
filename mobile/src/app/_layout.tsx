@@ -122,6 +122,10 @@ function Navigator() {
                     <Stack.Screen name="reports" />
                     <Stack.Screen name="report/[token]" />
                     <Stack.Screen name="page-speed" />
+                    <Stack.Screen name="runners/index" />
+                    <Stack.Screen name="runners/run/[id]" />
+                    <Stack.Screen name="runners/repo" />
+                    <Stack.Screen name="runners/workflow" />
                     <Stack.Screen name="server/new" options={{ presentation: "modal" }} />
                     <Stack.Screen name="server/[id]" />
                     <Stack.Screen name="server/project" />

@@ -15,8 +15,9 @@ import type {
     TimeRange,
 } from "./types";
 
-export async function getFleet(request: Requester): Promise<FleetReply> {
-    const { servers, totals } = await request<ServerReply & FleetReply>("getFleet");
+/** Every server, or only the machines that run CI jobs. */
+export async function getFleet(request: Requester, kind?: "runners"): Promise<FleetReply> {
+    const { servers, totals } = await request<ServerReply & FleetReply>("getFleet", ...(kind ? [{ kind }] : []));
     return { servers: servers ?? [], totals };
 }
 
@@ -63,8 +64,9 @@ export async function previewServerRules(request: Requester, serverId: number, r
     return { count: count ?? 0, names: names ?? [] };
 }
 
-export async function addServer(request: Requester, name: string): Promise<{ server: { id: number; name: string }; token: string }> {
-    const { server, token } = await request<ServerReply & { server: { id: number; name: string }; token: string }>("addServer", { name });
+/** With `runner` the machine also gets the settings of a GitHub Actions runner. */
+export async function addServer(request: Requester, name: string, runner = false): Promise<{ server: { id: number; name: string }; token: string }> {
+    const { server, token } = await request<ServerReply & { server: { id: number; name: string }; token: string }>("addServer", runner ? { name, runner } : { name });
     return { server, token };
 }
 

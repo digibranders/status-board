@@ -10,6 +10,7 @@ import {
     GearSix,
     Globe,
     HardDrives,
+    PlayCircle,
     Plus,
     Pulse,
     Warning,
@@ -133,6 +134,13 @@ export function SidebarDrawer() {
                         matches: (p) => p === "/servers" || (p.startsWith("/server/") && !p.startsWith("/server/project")),
                     },
                     {
+                        key: "runners",
+                        label: "Runners",
+                        href: "/runners" as Href,
+                        icon: PlayCircle,
+                        matches: (p) => p.startsWith("/runners"),
+                    },
+                    {
                         key: "errors",
                         label: "Errors",
                         href: "/(tabs)/errors" as Href,
@@ -212,7 +220,7 @@ export function SidebarDrawer() {
         [activeMaintCount, alarmActive, channelsCount, downCount, monitorCount, statusPagesCount]
     );
 
-    const hidden = new Set([...(seesErrors ? [] : ["errors", "projects", "page-speed"]), ...(seesAll ? [] : ["servers", "pages", "maintenance", "error-projects", "page-speed", "reports"])]);
+    const hidden = new Set([...(seesErrors ? [] : ["errors", "projects", "page-speed"]), ...(seesAll ? [] : ["servers", "runners", "pages", "maintenance", "error-projects", "page-speed", "reports"])]);
 
     const navigateTo = useCallback(
         (item: NavItemConfig) => {

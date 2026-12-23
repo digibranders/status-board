@@ -30,6 +30,7 @@ import type {
     TimeRange,
 } from "@/core/servers/types";
 import { CodeBlock } from "@/features/errors/CodeBlock";
+import { GithubConnection } from "@/features/runners/GithubConnection";
 import { Findings } from "@/features/servers/Findings";
 import { ProjectCard } from "@/features/servers/ProjectCard";
 import { RangePicker } from "@/features/servers/RangePicker";
@@ -426,6 +427,7 @@ export default function ServerDetailScreen() {
 
                 {tab === "overview" ? (
                     <View style={styles.section}>
+                        {isAdmin && server.runnerName != null ? <GithubConnection serverId={serverId} /> : null}
                         <Findings serverId={serverId} />
                         <RangePicker value={range} onChange={setRange} />
 

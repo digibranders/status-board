@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { messageOf } from "@/core/errors";
 
 interface Result<T> {
@@ -30,14 +30,20 @@ export function useLoad<T>(load: () => Promise<T>, enabled = true) {
         };
     }, [load, enabled, tries]);
 
+    const refresh = useCallback(() => setTries((n) => n + 1), []);
+
     const current = result?.load === load ? result : null;
     return {
         data: current?.data ?? null,
         error: current?.error ?? null,
         refreshing: refreshing && enabled,
+        /** A new object for every answer, null before the first. For timing the next question. */
+        answer: current,
+        /** Asks again without showing that it does, for updates the person did not ask for */
+        refresh,
         reload: () => {
             setRefreshing(true);
-            setTries((n) => n + 1);
+            refresh();
         },
     };
 }
