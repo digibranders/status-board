@@ -280,7 +280,7 @@ export default {
             const reqId = ++this.reqId;
             this.loading = true;
             this.loadError = "";
-            return this.callServers("getRunnerSetup", this.serverId)
+            return this.callServersQuiet("getRunnerSetup", this.serverId)
                 .then((res) => {
                     if (reqId === this.reqId) {
                         this.apply(res);
@@ -304,7 +304,7 @@ export default {
          */
         refresh() {
             const reqId = this.reqId;
-            this.callServersQuiet("getRunnerSetup", this.serverId)
+            this.callServersQuiet("getRunnerStatus", this.serverId)
                 .then((res) => {
                     if (reqId === this.reqId) {
                         this.verified = Boolean(res.verified);
@@ -339,7 +339,7 @@ export default {
             this.saving = true;
             // Taken after the bump so this call keeps its own reply and drops any status refresh sent before it
             const reqId = ++this.reqId;
-            this.callServers("saveRunner", this.serverId, { runnerName, labels: this.labelsInput })
+            this.callServersQuiet("saveRunner", this.serverId, { runnerName, labels: this.labelsInput })
                 .then((res) => {
                     if (reqId !== this.reqId) {
                         return;

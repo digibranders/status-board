@@ -56,19 +56,19 @@
                 <line :x1="left" :x2="right" :y1="heavyY" :y2="heavyY" class="ui-scatter__usual ui-scatter__usual--thin" />
                 <text :x="right - 4" :y="heavyY - 4" text-anchor="end" class="ui-scatter__text">{{ $t("80% of RAM") }}</text>
 
-                <g
+                <a
                     v-for="(mark, index) in marks"
                     :key="mark.id"
                     class="ui-scatter__mark"
                     :tabindex="index === stopIndex ? 0 : -1"
-                    role="link"
+                    :href="$router.resolve(runTo(mark.id)).href"
                     :aria-label="mark.text"
                     @mouseenter="active = mark.id"
                     @mouseleave="active = null"
                     @focus="onFocus(mark.id)"
                     @blur="active = null"
-                    @click="open(mark.id)"
-                    @keydown.enter="open(mark.id)"
+                    @click="open($event, mark.id)"
+                    @keydown.space.prevent="$router.push(runTo(mark.id))"
                     @keydown="onKey($event, index)"
                 >
                     <rect
@@ -110,17 +110,19 @@
                         class="ui-scatter__dot ui-scatter__dot--slow"
                     />
                     <circle v-else :cx="mark.x" :cy="mark.y" r="3.5" class="ui-scatter__dot ui-scatter__dot--passed" />
-                </g>
+                </a>
             </svg>
         </div>
 
-        <p class="ui-scatter__focus" aria-live="polite">{{ focusText }}</p>
+        <!-- Not a live region: each mark already has these words as its name -->
+        <p class="ui-scatter__focus">{{ focusText }}</p>
     </section>
 </template>
 
 <script>
+import { useId } from "vue";
 import chartBox from "../../mixins/chartBox";
-import { axisGutter, axisTop, barPercent, clockText, dayLabel, dayTicks, markStep, memShare, plotX, pointKind, runDuration, runState, timeShare } from "../../util-runners";
+import { axisGutter, axisTop, barPercent, clockText, dayLabel, dayTicks, HEAVY_PERCENT, markStep, memShare, plotX, pointKind, runDuration, runState, timeShare } from "../../util-runners";
 import { formatBytes } from "../../util-servers";
 
 const MIN_WIDTH = 576;
@@ -133,7 +135,6 @@ const CPU_MAX_HEIGHT = 44;
 const MEM_BASE = 300;
 const MEM_MAX_HEIGHT = 50;
 const DAY_Y = 322;
-const HEAVY_SHARE = 80;
 // A window up to this many days names every day, centred under it
 const CENTRED_DAYS = 8;
 
@@ -160,14 +161,17 @@ export default {
             type: Number,
             default: null,
         },
-        /** Minutes the viewer's clock is ahead of UTC */
-        offsetMinutes: {
-            type: Number,
+        /** Minutes the viewer's clock is ahead of UTC at a unix time */
+        clock: {
+            type: Function,
             required: true,
         },
     },
+    setup() {
+        return { headingId: useId() };
+    },
     data() {
-        return { HEIGHT, CPU_BASE, MEM_BASE, DAY_Y, headingId: "runners-scatter-heading", active: null, current: null };
+        return { HEIGHT, CPU_BASE, MEM_BASE, DAY_Y, active: null, current: null };
     },
     computed: {
         /**
@@ -227,7 +231,7 @@ export default {
          * @returns {number} Vertical position of the line where memory gets close to the limit
          */
         heavyY() {
-            return MEM_BASE - (HEAVY_SHARE / 100) * MEM_MAX_HEIGHT;
+            return MEM_BASE - (HEAVY_PERCENT / 100) * MEM_MAX_HEIGHT;
         },
 
         /**
@@ -235,7 +239,7 @@ export default {
          */
         ticks() {
             const centred = this.spanDays <= CENTRED_DAYS;
-            const found = dayTicks(this.from, this.to, this.offsetMinutes, CENTRED_DAYS, this.$i18n?.locale, this.withMonth);
+            const found = dayTicks(this.from, this.to, this.clock, CENTRED_DAYS, this.$i18n?.locale, this.withMonth);
             // A day name that starts near the right edge would run out of the drawing
             return found
                 .filter((t) => centred || t.pos < 92)
@@ -305,6 +309,9 @@ export default {
         },
     },
     methods: {
+        duration: runDuration,
+        bytes: formatBytes,
+
         /**
          * @param {number} percent Position on the time axis, 0 to 100
          * @returns {number} Horizontal position in the drawing
@@ -322,14 +329,6 @@ export default {
         },
 
         /**
-         * @param {?number} seconds Seconds
-         * @returns {string} Compact duration
-         */
-        duration(seconds) {
-            return runDuration(seconds);
-        },
-
-        /**
          * @param {object} p Run of the job
          * @returns {string} Day and time, length, result, CPU time and peak memory
          */
@@ -338,7 +337,7 @@ export default {
             const state = kind === "failed" ? "Failed" : kind === "slow" ? "Slow" : runState({ status: "completed",
                 conclusion: p.conclusion }).label;
             const params = {
-                time: `${dayLabel(p.startedAt, this.offsetMinutes, this.$i18n?.locale, this.withMonth)} ${clockText(p.startedAt, this.offsetMinutes)}`,
+                time: `${dayLabel(p.startedAt, this.clock, this.$i18n?.locale, this.withMonth)} ${clockText(p.startedAt, this.clock)}`,
                 duration: runDuration(p.durationSeconds),
                 state: this.$t(state),
                 cpu: Number.isFinite(p.cpuSeconds) ? runDuration(p.cpuSeconds) : "-",
@@ -348,14 +347,6 @@ export default {
             const line = this.$t(key, params);
             // Drawn on the top line, so the words still give the true length
             return p.durationSeconds > this.axisMax ? `${line}, ${this.$t("above the chart's scale")}` : line;
-        },
-
-        /**
-         * @param {number} value Bytes
-         * @returns {string} Formatted size
-         */
-        bytes(value) {
-            return formatBytes(value);
         },
 
         /**
@@ -374,7 +365,7 @@ export default {
          * @returns {void}
          */
         onKey(event, index) {
-            if (![ "ArrowLeft", "ArrowRight", "Home", "End" ].includes(event.key)) {
+            if (event.altKey || event.ctrlKey || event.metaKey || ![ "ArrowLeft", "ArrowRight", "Home", "End" ].includes(event.key)) {
                 return;
             }
             const next = markStep(this.marks.length, index, event.key);
@@ -386,12 +377,25 @@ export default {
         },
 
         /**
-         * Open a run.
+         * @param {number} id Run id
+         * @returns {string} Address of the run's page
+         */
+        runTo(id) {
+            return `/runners/runs/${id}`;
+        },
+
+        /**
+         * Open a run in this tab. A click with a modifier key is left to the browser, which opens a new tab.
+         * @param {MouseEvent} event Click on a mark
          * @param {number} id Run id
          * @returns {void}
          */
-        open(id) {
-            this.$router.push(`/runners/runs/${id}`);
+        open(event, id) {
+            if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+                return;
+            }
+            event.preventDefault();
+            this.$router.push(this.runTo(id));
         },
     },
 };

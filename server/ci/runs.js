@@ -4,14 +4,29 @@ const { parseLabels, labelsMatch } = require("./runners");
 const STATUS_ORDER = ["queued", "in_progress", "completed"];
 const MAX_STEPS = 100;
 const INT32_MAX = 2147483647;
+const MAX_GONE = 5000;
+// Jobs another runner took, oldest first. GitHub can deliver their queued event last, and nothing would remove that row again.
+// shortcut: kept in memory, so a restart between the two events forgets them; the row then goes stale after 6 hours.
+const goneJobs = new Set();
+
+/**
+ * @param {string} key Server and job of a run that is not on this runner
+ * @returns {void}
+ */
+function rememberGone(key) {
+    goneJobs.add(key);
+    if (goneJobs.size > MAX_GONE) {
+        goneJobs.delete(goneJobs.values().next().value);
+    }
+}
 
 /**
  * @param {unknown} value Any payload field
  * @param {number} max Longest allowed text
- * @returns {?string} The text cut to max, or null when it is not a string
+ * @returns {?string} The text cut to max without splitting a character, or null when it is not a string
  */
 function text(value, max) {
-    return typeof value === "string" ? value.slice(0, max) : null;
+    return typeof value === "string" ? value.slice(0, max).replace(/[\uD800-\uDBFF]$/, "") : null;
 }
 
 /**
@@ -86,17 +101,22 @@ async function applyUnlocked(serverRow, payload) {
         return "ignored";
     }
 
+    const jobRef = `${serverRow.id}:${jobId}`;
     if (action === "queued") {
         if (!labelsMatch(job.labels, runnerLabelsOf(serverRow.runner_labels))) {
             return "ignored";
         }
+        if (goneJobs.has(jobRef)) {
+            return "ignored";
+        }
     } else if (!serverRow.runner_name || job.runner_name !== serverRow.runner_name) {
+        rememberGone(jobRef);
         const removed = await R.knex("ci_run").where({ server_id: serverRow.id, job_id: jobId }).del();
         return removed > 0 ? "deleted" : "ignored";
     }
 
     const incoming = {
-        repo: repo.slice(0, 200),
+        repo: text(repo, 200),
         workflow_name: text(job.workflow_name, 200),
         job_name: text(job.name, 200),
         run_id: toInt(job.run_id),
@@ -133,6 +153,10 @@ async function applyUnlocked(serverRow, payload) {
     row.workflow_name ??= "";
     row.job_name ??= "";
     row.status ??= action;
+    if (action === "queued") {
+        // Without a queue time the row would never go stale or be cleared
+        row.queued_at ??= Math.floor(Date.now() / 1000);
+    }
     await R.knex("ci_run").insert(row).onConflict(["server_id", "job_id"]).merge(Object.keys(merged));
     return "stored";
 }

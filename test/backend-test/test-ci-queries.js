@@ -313,6 +313,23 @@ describe("run queries", () => {
         assert.strictEqual(run.serverName, "laptop");
     });
 
+    test("a step name repeated in a run is compared with the same occurrence of it", async () => {
+        const steps = (first, second) =>
+            JSON.stringify([
+                { name: "Cache", startedAt: 0, completedAt: first },
+                { name: "Cache", startedAt: 100, completedAt: 100 + second },
+            ]);
+        for (let i = 1; i <= 5; i++) {
+            await addRun({ startedAt: 1000 * i, seconds: 60, steps: steps(2, 30) });
+        }
+        const id = await addRun({ startedAt: 6000, seconds: 60, steps: steps(2, 30) });
+        const { run } = await getRun("alice", id, nowSec);
+        assert.deepStrictEqual(
+            run.steps.map((s) => [s.usualSeconds, s.slow]),
+            [[2, false], [30, false]]
+        );
+    });
+
     test("unparseable or missing JSON columns read as empty lists", async () => {
         const broken = await addRun({ startedAt: 1000, seconds: 60, steps: "{nope", samples: "[[" });
         const missing = await addRun({ startedAt: 2000, seconds: 60 });

@@ -1,4 +1,5 @@
 const { R } = require("redbean-node");
+const { zoneOffset } = require("../../src/util-zone");
 const {
     USUAL_WINDOW,
     USUAL_MIN,
@@ -102,12 +103,14 @@ function span(to, from) {
 }
 
 /**
- * @param {?{offsetMinutes?: *}} options Options from a browser
- * @returns {number} Minutes east of UTC, an integer from -720 to 840; anything else is 0
+ * The viewer's clock, from a time zone name or, without a usable one, a fixed offset.
+ * @param {?{timeZone?: *, offsetMinutes?: *}} options Options from a browser
+ * @returns {(ts: number) => number} Minutes east of UTC at a unix time; always 0 when neither option is usable
  */
-function cleanOffset(options) {
+function cleanClock(options) {
     const offset = options?.offsetMinutes;
-    return Number.isInteger(offset) && offset >= -720 && offset <= 840 ? offset : 0;
+    const fixed = Number.isInteger(offset) && offset >= -720 && offset <= 840 ? offset : 0;
+    return zoneOffset(options?.timeZone) ?? (() => fixed);
 }
 
 /**
@@ -117,6 +120,48 @@ function cleanOffset(options) {
  */
 function readSteps(text) {
     return parseList(text).map((step) => ({ name: step?.name ?? "", seconds: span(step?.completedAt, step?.startedAt) }));
+}
+
+/**
+ * One duration for each step name over a group of runs.
+ * @param {Array<{steps?: Array<{name: string, seconds: ?number}>}>} runs Runs with their steps
+ * @param {(seconds: number[]) => ?number} reduce Turns the values of one step into one, median or usualFor
+ * @returns {Map<string, ?number>} Seconds by step name
+ */
+function stepSeconds(runs, reduce) {
+    const seconds = new Map();
+    for (const run of runs) {
+        // One value per run and name: a name repeated inside a run counts as the sum of its occurrences
+        const perName = new Map();
+        for (const step of run.steps ?? []) {
+            if (Number.isFinite(step?.seconds)) {
+                perName.set(step.name, (perName.get(step.name) ?? 0) + step.seconds);
+            }
+        }
+        for (const [name, total] of perName) {
+            const list = seconds.get(name);
+            if (list) {
+                list.push(total);
+            } else {
+                seconds.set(name, [total]);
+            }
+        }
+    }
+    return new Map([...seconds].map(([name, list]) => [name, reduce(list)]));
+}
+
+/**
+ * Tell repeated step names of one run apart, so each occurrence is compared with the same one of other runs.
+ * @param {Array<{name: string, seconds: ?number}>} steps Steps of one run
+ * @returns {Array<{name: string, seconds: ?number}>} Steps whose name carries its occurrence
+ */
+function numberSteps(steps) {
+    const seen = new Map();
+    return steps.map((step) => {
+        const nth = (seen.get(step.name) ?? 0) + 1;
+        seen.set(step.name, nth);
+        return { ...step, name: JSON.stringify([step.name, nth]) };
+    });
 }
 
 /**
@@ -178,11 +223,11 @@ async function loadHistories(userId, rows, withSteps = false) {
 }
 
 /**
- * @param {object} row ci_run row
+ * @param {object} job ci_run row or PublicRun
  * @returns {string} Key of the (repo, workflow, job) triple
  */
-function jobKey(row) {
-    return JSON.stringify([row.repo, row.workflow_name, row.job_name]);
+function jobKey(job) {
+    return JSON.stringify([job.repo, job.workflow_name ?? job.workflowName, job.job_name ?? job.jobName]);
 }
 
 /**
@@ -195,7 +240,17 @@ function runsBefore(history, row) {
     if (row.started_at === null || row.started_at === undefined) {
         return [];
     }
-    return history.filter((h) => h.started_at < row.started_at).slice(-USUAL_WINDOW);
+    let low = 0;
+    let high = history.length;
+    while (low < high) {
+        const mid = (low + high) >> 1;
+        if (history[mid].started_at < row.started_at) {
+            low = mid + 1;
+        } else {
+            high = mid;
+        }
+    }
+    return history.slice(Math.max(0, low - USUAL_WINDOW), low);
 }
 
 /**
@@ -244,10 +299,11 @@ function toPublicRun(row, usualSeconds, nowSec) {
  * @param {string} userId Owner
  * @param {object[]} rows ci_run rows joined with server_name
  * @param {number} nowSec Current unix time
+ * @param {?Map<string, object[]>} loaded Histories of all these jobs, when the caller already has them
  * @returns {Promise<object[]>} PublicRuns in the same order
  */
-async function toPublicRuns(userId, rows, nowSec) {
-    const histories = await loadHistories(userId, rows);
+async function toPublicRuns(userId, rows, nowSec, loaded = null) {
+    const histories = loaded ?? (await loadHistories(userId, rows));
     return rows.map((row) => {
         return toPublicRun(row, usualOfHistory(runsBefore(histories.get(jobKey(row)), row)), nowSec);
     });
@@ -378,18 +434,14 @@ async function getRun(userId, runId, nowSec = Math.floor(Date.now() / 1000)) {
     const before = runsBefore(histories.get(jobKey(row)), row);
     const usualSeconds = usualOfHistory(before);
 
-    const stepUsual = new Map();
-    for (const h of before) {
-        for (const step of parseList(h.steps)) {
-            const seconds = span(step?.completedAt, step?.startedAt);
-            if (seconds !== null) {
-                stepUsual.set(step.name, [...(stepUsual.get(step.name) ?? []), seconds]);
-            }
-        }
-    }
-    const steps = parseList(row.steps).map((step) => {
-        const seconds = span(step?.completedAt, step?.startedAt);
-        const usual = usualFor(stepUsual.get(step?.name) ?? []);
+    const stepUsual = stepSeconds(
+        before.map((h) => ({ steps: numberSteps(readSteps(h.steps)) })),
+        usualFor
+    );
+    const numbered = numberSteps(readSteps(row.steps));
+    const steps = parseList(row.steps).map((step, i) => {
+        const { name, seconds } = numbered[i];
+        const usual = stepUsual.get(name) ?? null;
         return {
             name: step?.name ?? "",
             number: step?.number ?? null,
@@ -504,7 +556,7 @@ async function clearOldCiRuns(keepDays) {
 }
 
 module.exports = {
-    cleanOffset,
+    cleanClock,
     clearOldCiRuns,
     cpuCountOf,
     getRun,
@@ -518,7 +570,7 @@ module.exports = {
     ownRuns,
     parseList,
     readSteps,
-    span,
+    stepSeconds,
     TIME_SQL,
     toPublicRuns,
     usualFor,

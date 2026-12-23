@@ -160,6 +160,17 @@ describe("getOverview", () => {
         assert.strictEqual((await getOverview("alice", { range: "bogus" }, nowSec)).range.from, nowSec - 21600);
     });
 
+    test("a waiting job without a queue time goes last and has no waited time", async () => {
+        const waiting = { status: "queued", conclusion: null, started_at: null, completed_at: null };
+        const unknown = await addRun({ ...waiting, queued_at: null });
+        const known = await addRun({ ...waiting, queued_at: nowSec - 40 });
+        const { queue } = await getOverview("alice", {}, nowSec);
+        assert.deepStrictEqual(
+            queue.map((job) => [job.id, job.waitedSeconds]),
+            [[known, 40], [unknown, null]]
+        );
+    });
+
     test("a user with no runner machine gets the empty overview", async () => {
         await addRun({});
         const o = await getOverview("bob", { range: "24h" }, nowSec);

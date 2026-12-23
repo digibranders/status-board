@@ -13,6 +13,7 @@
 </template>
 
 <script>
+import { useId } from "vue";
 import RunRow from "./RunRow.vue";
 
 export default {
@@ -34,8 +35,8 @@ export default {
             required: true,
         },
     },
-    data() {
-        return { headingId: "runners-recent-heading" };
+    setup() {
+        return { headingId: useId() };
     },
 };
 </script>

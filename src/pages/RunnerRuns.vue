@@ -319,7 +319,7 @@ export default {
     },
     mounted() {
         this.$root.emitter.on("ciRunsChanged", this.scheduleLoad);
-        this.callServers("getFleet", { kind: "runners" })
+        this.callServersQuiet("getFleet", { kind: "runners" })
             .then((fleet) => {
                 this.machines = Array.isArray(fleet.servers) ? fleet.servers : [];
             })
@@ -333,6 +333,11 @@ export default {
         this.scheduleLoad.cancel();
     },
     methods: {
+        stateOf: runState,
+        ratioOf: slowRatio,
+        seconds: runDuration,
+        bytes: formatBytes,
+
         /**
          * Fetch the page the address asks for. Only the newest request may change the screen.
          * @param {object} loadOptions Load options
@@ -356,8 +361,8 @@ export default {
             if (options.job) {
                 request.job = { repo: options.repo, workflowName: options.job.workflow, jobName: options.job.job };
             }
-            const call = silent ? this.callServersQuiet : this.callServers;
-            return call.call(this, "getCiRuns", request)
+            // The page shows the error itself, so no toast
+            return this.callServersQuiet("getCiRuns", request)
                 .then((reply) => {
                     if (seq !== this.requestSeq) {
                         return;
@@ -475,22 +480,6 @@ export default {
 
         /**
          * @param {object} run Run from the server
-         * @returns {{tone: string, icon: string, label: string}} Status look
-         */
-        stateOf(run) {
-            return runState(run);
-        },
-
-        /**
-         * @param {object} run Run from the server
-         * @returns {?string} How many times the usual duration, for a slow run
-         */
-        ratioOf(run) {
-            return slowRatio(run);
-        },
-
-        /**
-         * @param {object} run Run from the server
          * @returns {?number} Peak memory as a whole percent of RAM
          */
         shareOf(run) {
@@ -505,22 +494,6 @@ export default {
          */
         noResources(run) {
             return Boolean(run.metricsFinal) && !Number.isFinite(run.cpuSeconds) && !Number.isFinite(run.memPeak);
-        },
-
-        /**
-         * @param {?number} value Seconds
-         * @returns {string} Compact duration, or a dash when unknown
-         */
-        seconds(value) {
-            return runDuration(value);
-        },
-
-        /**
-         * @param {number} value Bytes
-         * @returns {string} Formatted size
-         */
-        bytes(value) {
-            return formatBytes(value);
         },
 
         /**

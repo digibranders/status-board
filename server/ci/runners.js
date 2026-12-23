@@ -114,6 +114,16 @@ async function getRunnerSetup(userId, serverId) {
 }
 
 /**
+ * @param {string} userId Owner user ID
+ * @param {number} serverId Server ID
+ * @returns {Promise<{verified: boolean}>} Whether GitHub has delivered a signed event since the secret was set
+ * @throws {Error} When the server is not found
+ */
+async function getRunnerStatus(userId, serverId) {
+    return { verified: !!(await requireServer(userId, serverId)).webhook_verified_at };
+}
+
+/**
  * @returns {Promise<{plain: string, encrypted: string}>} A new webhook secret
  */
 async function newSecret() {
@@ -173,6 +183,7 @@ module.exports = {
     parseLabels,
     labelsMatch,
     getRunnerSetup,
+    getRunnerStatus,
     saveRunner,
     rotateWebhookSecret,
     loadWebhookSecret,

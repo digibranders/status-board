@@ -6,11 +6,14 @@ require("../../server/better-auth");
 const TestDB = require("../mock-testdb");
 const servers = require("../../server/servers/servers");
 const { applyWorkflowJob } = require("../../server/ci/runs");
-const { jobEvent } = require("../ci-events");
+const ciEvents = require("../ci-events");
 
 const testDb = new TestDB("./data/test-ci-runs");
 const sec = (iso) => Date.parse(iso) / 1000;
-const run = () => R.knex("ci_run").where({ job_id: 4821 }).first();
+// Each test has its own job, because the server remembers jobs that another runner took
+let jobId = 4821;
+const jobEvent = (action, job, repo) => ciEvents.jobEvent(action, { id: jobId, ...job }, repo);
+const run = () => R.knex("ci_run").where({ job_id: jobId }).first();
 
 describe("workflow_job event rules", () => {
     let server;
@@ -31,6 +34,7 @@ describe("workflow_job event rules", () => {
     });
 
     beforeEach(async () => {
+        jobId++;
         await R.knex("ci_run").del();
     });
 
@@ -113,7 +117,7 @@ describe("workflow_job event rules", () => {
         await applyWorkflowJob(server, done);
         await applyWorkflowJob(server, jobEvent("in_progress", { runner_name: "digi-01", started_at: "2026-12-22T08:32:04Z" }));
         await applyWorkflowJob(server, jobEvent("queued", { head_branch: null }));
-        const rows = await R.knex("ci_run").where({ job_id: 4821 });
+        const rows = await R.knex("ci_run").where({ job_id: jobId });
         assert.strictEqual(rows.length, 1);
         assert.strictEqual(rows[0].status, "completed");
         assert.strictEqual(rows[0].conclusion, "failure");
@@ -136,6 +140,55 @@ describe("workflow_job event rules", () => {
         assert.strictEqual(row.head_branch, "<img src=x onerror=1>");
         assert.strictEqual(row.html_url, null);
         assert.strictEqual(row.workflow_name, "");
+    });
+
+    test("a late queued event does not bring back a job another runner took", async () => {
+        const id = 9001;
+        const row = () => R.knex("ci_run").where({ job_id: id }).first();
+        await applyWorkflowJob(server, jobEvent("queued", { id }));
+        assert.strictEqual(await applyWorkflowJob(server, jobEvent("in_progress", { id, runner_name: "other" })), "deleted");
+        assert.strictEqual(await applyWorkflowJob(server, jobEvent("queued", { id })), "ignored");
+        assert.strictEqual(await row(), undefined);
+
+        // The queued event can also arrive after an in_progress that had nothing to delete
+        const never = 9002;
+        await applyWorkflowJob(server, jobEvent("in_progress", { id: never, runner_name: "other" }));
+        assert.strictEqual(await applyWorkflowJob(server, jobEvent("queued", { id: never })), "ignored");
+        // This runner taking the job still counts
+        assert.strictEqual(await applyWorkflowJob(server, jobEvent("in_progress", { id: never, runner_name: "digi-01" })), "stored");
+    });
+
+    test("every stored text has a cap, and a cut never splits a character", async () => {
+        await applyWorkflowJob(
+            server,
+            jobEvent(
+                "completed",
+                {
+                    runner_name: "digi-01",
+                    name: "x".repeat(199) + "\u{1F680}",
+                    head_sha: "b".repeat(60),
+                    conclusion: "c".repeat(60),
+                    steps: Array.from({ length: 130 }, () => ({ name: "s".repeat(300) })),
+                    html_url: "https://github.com/" + "u".repeat(500),
+                },
+                "o/" + "r".repeat(300)
+            )
+        );
+        const row = await run();
+        assert.strictEqual(row.job_name, "x".repeat(199));
+        assert.strictEqual(row.repo.length, 200);
+        assert.strictEqual(row.head_sha.length, 40);
+        assert.strictEqual(row.conclusion.length, 20);
+        assert.strictEqual(row.html_url, null);
+        const steps = JSON.parse(row.steps);
+        assert.strictEqual(steps.length, 100);
+        assert.strictEqual(steps[0].name.length, 200);
+    });
+
+    test("a GitHub link is kept", async () => {
+        const event = jobEvent("queued");
+        await applyWorkflowJob(server, event);
+        assert.strictEqual((await run()).html_url, event.workflow_job.html_url);
     });
 
     test("a server added as a runner but not named yet matches nothing", async () => {
@@ -166,13 +219,14 @@ describe("workflow_job event rules", () => {
         assert.strictEqual(row.steps, null);
     });
 
-    test("out-of-range times and attempts are stored as null", async () => {
+    test("an out-of-range attempt is stored as null and an out-of-range queue time as now", async () => {
         assert.strictEqual(
             await applyWorkflowJob(server, jobEvent("queued", { created_at: "+275760-09-13T00:00:00Z", run_attempt: 9e15 })),
             "stored"
         );
         const row = await run();
-        assert.strictEqual(row.queued_at, null);
+        // A waiting job without a time could never go stale or be cleared, so it counts from its arrival
+        assert.ok(Math.abs(row.queued_at - Date.now() / 1000) < 10);
         assert.strictEqual(row.run_attempt, null);
         assert.strictEqual(await applyWorkflowJob(server, jobEvent("queued", { created_at: "-000001-01-01T00:00:00Z" })), "stored");
     });

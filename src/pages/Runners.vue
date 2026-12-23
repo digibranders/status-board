@@ -62,6 +62,7 @@
                                 aria-valuemin="0"
                                 aria-valuemax="100"
                                 :aria-valuenow="bar.now"
+                                :aria-valuetext="bar.now === undefined ? $t('Unknown') : undefined"
                                 :aria-label="bar.label"
                             >
                                 <span
@@ -219,9 +220,8 @@ export default {
                 this.loading = true;
                 this.error = "";
             }
-            // The summary is refused for some people, and the error shows on the page, so it never toasts
-            const fleet = silent ? this.callServersQuiet("getFleet", { kind: "runners" }) : this.callServers("getFleet", { kind: "runners" });
-            return Promise.all([ fleet, this.callServersQuiet("getCiSummary") ])
+            // Some people are refused, and the page shows the error itself, so no toast
+            return Promise.all([ this.callServersQuiet("getFleet", { kind: "runners" }), this.callServersQuiet("getCiSummary") ])
                 .then(([ fleetReply, summary ]) => {
                     if (reqId !== this.summaryReq) {
                         return;
@@ -289,8 +289,8 @@ export default {
          */
         loadAttention() {
             const reqId = ++this.attentionReq;
-            // The queue hours are bucketed on the viewer's clock
-            this.callServersQuiet("getCiAttention", { offsetMinutes: -new Date().getTimezoneOffset() })
+            // The queue hours are on the clock of the display time zone
+            this.callServersQuiet("getCiAttention", { timeZone: this.$root.timezone })
                 .then((res) => {
                     if (reqId !== this.attentionReq) {
                         return;
@@ -348,7 +348,7 @@ export default {
                     label,
                     tone: serverTone(value),
                     width: clamped,
-                    now: Math.round(clamped),
+                    now: known ? Math.round(clamped) : undefined,
                     display: known ? formatPercent(clamped) : "-",
                 };
             });

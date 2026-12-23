@@ -26,6 +26,7 @@
                     @focus="$emit('hover', item.id ?? null)"
                     @blur="$emit('hover', null)"
                 >
+                    <font-awesome-icon v-if="item.icon" :icon="item.icon" class="ui-lane__icon" aria-hidden="true" />
                     <span class="ui-lane__text">{{ item.text }}</span>
                 </router-link>
                 <span
@@ -42,6 +43,7 @@
                     @focus="$emit('hover', item.id ?? null)"
                     @blur="$emit('hover', null)"
                 >
+                    <font-awesome-icon v-if="item.icon" :icon="item.icon" class="ui-lane__icon" aria-hidden="true" />
                     <span class="ui-lane__text">{{ item.text }}</span>
                 </span>
             </template>
@@ -54,6 +56,9 @@ import { lanePosition } from "../../util-runners";
 
 // Below this width in percent a bar is too narrow for its text
 const TEXT_MIN_WIDTH = 9;
+// Colour never stands alone: a wide bar carries an icon, and the stripes or the dashed edge show on any width
+const TONE_ICONS = { down: "times-circle",
+    pending: "clock" };
 
 export default {
     name: "LaneRow",
@@ -106,6 +111,7 @@ export default {
                         ...item,
                         style: { left: `${left}%`, width: `${width}%` },
                         text: width >= TEXT_MIN_WIDTH ? item.text || "" : "",
+                        icon: width >= TEXT_MIN_WIDTH ? TONE_ICONS[item.tone] : undefined,
                     });
                 }
             }
@@ -174,11 +180,11 @@ export default {
 
 .ui-lane__bar--pending {
     background-color: color-mix(in srgb, var(--color-pending) 30%, transparent);
-    border-color: var(--color-pending);
+    border: 1px dashed var(--color-pending);
 }
 
 .ui-lane__bar--down {
-    background-color: color-mix(in srgb, var(--color-down) 25%, transparent);
+    background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-down) 40%, transparent) 0 3px, color-mix(in srgb, var(--color-down) 16%, transparent) 3px 7px);
     border-color: var(--color-down);
 }
 
@@ -198,6 +204,19 @@ export default {
     outline: 2px solid var(--color-accent-500);
     outline-offset: 1px;
     z-index: 1;
+}
+
+.ui-lane__icon {
+    flex: none;
+    margin-right: var(--space-1);
+}
+
+.ui-lane__bar--down .ui-lane__icon {
+    color: var(--color-down);
+}
+
+.ui-lane__bar--pending .ui-lane__icon {
+    color: var(--color-pending);
 }
 
 .ui-lane__text {

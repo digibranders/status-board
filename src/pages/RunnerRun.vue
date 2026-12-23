@@ -192,6 +192,13 @@
                                 :aria-label="historyTitle(past)"
                                 :aria-current="past.id === run.id ? 'page' : null"
                             />
+                            <font-awesome-icon
+                                v-if="historyMark(past)"
+                                :icon="historyMark(past).icon"
+                                class="ui-run__history-mark"
+                                :class="`ui-run__tone--${historyMark(past).tone}`"
+                                aria-hidden="true"
+                            />
                         </li>
                     </ul>
                     <p class="ui-run__note">{{ $t("Oldest to newest") }}</p>
@@ -204,7 +211,7 @@
 <script>
 import LaneRow from "../components/runners/LaneRow.vue";
 import RunChart from "../components/runners/RunChart.vue";
-import { avgCores, debounce, memShare, runDuration, runState, slowRatio } from "../util-runners";
+import { avgCores, debounce, memShare, repoTo, runDuration, runState, slowRatio, workflowTo } from "../util-runners";
 import { formatBytes } from "../util-servers";
 import servers from "../mixins/servers";
 
@@ -250,17 +257,14 @@ export default {
          * @returns {string} Address of the repo page
          */
         repoTo() {
-            return `/runners/repos/${this.run.repo.split("/").map(encodeURIComponent).join("/")}`;
+            return repoTo(this.run.repo);
         },
 
         /**
          * @returns {object} Address of the page of this run's job
          */
         jobTo() {
-            return { path: "/runners/workflows/view",
-                query: { repo: this.run.repo,
-                    workflow: this.run.workflowName,
-                    job: this.run.jobName } };
+            return workflowTo(this.run);
         },
 
         /**
@@ -416,6 +420,7 @@ export default {
         "$route.params.runId"(id) {
             // The address also changes when leaving for another page, and that must not load.
             if (id !== undefined) {
+                this.scheduleLoad.cancel();
                 this.run = null;
                 this.loadedOnce = false;
                 this.load();
@@ -434,6 +439,9 @@ export default {
         this.scheduleLoad.cancel();
     },
     methods: {
+        seconds: runDuration,
+        bytes: formatBytes,
+
         /**
          * Fetch the run the address names. Only the newest request may change the screen.
          * @param {object} loadOptions Load options
@@ -452,8 +460,8 @@ export default {
                 this.error = "";
                 this.notFound = false;
             }
-            const call = silent ? this.callServersQuiet : this.callServers;
-            return call.call(this, "getCiRun", this.runId)
+            // The page shows the error itself, so no toast
+            return this.callServersQuiet("getCiRun", this.runId)
                 .then((reply) => {
                     if (seq !== this.requestSeq) {
                         return;
@@ -490,22 +498,6 @@ export default {
                 return Math.max(0, Math.floor(Date.now() / 1000) - run.startedAt);
             }
             return run.durationSeconds;
-        },
-
-        /**
-         * @param {?number} value Seconds
-         * @returns {string} Compact duration, or a dash when unknown
-         */
-        seconds(value) {
-            return runDuration(value);
-        },
-
-        /**
-         * @param {number} value Bytes
-         * @returns {string} Formatted size
-         */
-        bytes(value) {
-            return formatBytes(value);
         },
 
         /**
@@ -560,13 +552,27 @@ export default {
         },
 
         /**
+         * Icon under a bar, so colour never carries the result alone.
+         * @param {{id: number, conclusion: ?string}} past History entry
+         * @returns {?{icon: string, tone: string}} Mark of a failed run or of this run when slow
+         */
+        historyMark(past) {
+            const classes = this.historyClass(past);
+            if (classes["ui-run__history-bar--failed"]) {
+                return { icon: "times-circle", tone: "down" };
+            }
+            return classes["ui-run__history-bar--slow"] ? { icon: "clock", tone: "pending" } : null;
+        },
+
+        /**
          * @param {{id: number, durationSeconds: ?number, conclusion: ?string}} past History entry
          * @returns {string} Duration and result in words, for the title and the accessible name
          */
         historyTitle(past) {
             const status = past.conclusion || Number.isFinite(past.durationSeconds) ? "completed" : "in_progress";
             const label = this.$t(runState({ status, conclusion: past.conclusion }).label);
-            return `#${past.id}, ${this.seconds(past.durationSeconds)}, ${label}`;
+            const slow = past.id === this.run.id && this.run.slow ? `, ${this.$t("Slow")}` : "";
+            return `#${past.id}, ${this.seconds(past.durationSeconds)}, ${label}${slow}`;
         },
     },
 };
@@ -802,13 +808,24 @@ export default {
     align-items: flex-end;
     gap: var(--space-1);
     height: 4rem;
-    margin: 0;
+
+    /* Room for the marks under the bars */
+    margin: 0 0 1rem;
     padding: 0;
     list-style: none;
     border-bottom: 1px solid var(--border-default);
 }
 
+.ui-run__history-mark {
+    position: absolute;
+    top: calc(100% + 0.25rem);
+    left: 50%;
+    font-size: 0.625rem;
+    transform: translateX(-50%);
+}
+
 .ui-run__history-item {
+    position: relative;
     display: flex;
     flex: 1;
     align-items: flex-end;

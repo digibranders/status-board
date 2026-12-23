@@ -1075,7 +1075,7 @@ export default {
                 this.pageNotFound = false;
             }
             let redirecting = false;
-            return this.callServers("getServer", this.serverId)
+            return this.callServersQuiet("getServer", this.serverId)
                 .then((res) => {
                     if (reqId !== this.serverReqId) {
                         return false;
@@ -1157,7 +1157,7 @@ export default {
                 target.loading = true;
                 target.error = "";
             }
-            return this.callServers("getServerStacked", this.serverId, {
+            return this.callServersQuiet("getServerStacked", this.serverId, {
                 range: this.range,
                 metric,
             })
@@ -1204,7 +1204,7 @@ export default {
                 this.hostSeries.loading = true;
                 this.hostSeries.error = "";
             }
-            return this.callServers("getServerSeries", this.serverId, {
+            return this.callServersQuiet("getServerSeries", this.serverId, {
                 scope: 0,
                 range: this.range,
             })
@@ -1242,7 +1242,7 @@ export default {
                 this.projectsState.loading = true;
                 this.projectsState.error = "";
             }
-            return this.callServers("getServerProjects", this.serverId)
+            return this.callServersQuiet("getServerProjects", this.serverId)
                 .then((res) => {
                     if (reqId !== this.projectsState.reqId) {
                         return;

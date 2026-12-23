@@ -78,7 +78,7 @@
                         />
                         <StatTile
                             :label="$t('Worst')"
-                            :value="worst ? duration(worst.durationSeconds) : '-'"
+                            :value="duration(report.worstSeconds)"
                             :hint="worstWhen"
                             :tone="worst && worst.slow ? 'pending' : ''"
                         />
@@ -86,7 +86,7 @@
                         <StatTile
                             :label="$t('Failure rate')"
                             :value="percent(report.failedShare)"
-                            :hint="$t(pluralKey(report.runs, '{failed} of 1 run', '{failed} of {runs} runs'), { failed: failedRuns, runs: report.runs })"
+                            :hint="$t(pluralKey(report.runs, '{failed} of 1 run', '{failed} of {runs} runs'), { failed: report.failed, runs: report.runs })"
                         />
                     </div>
 
@@ -94,22 +94,25 @@
                     <RunScatter
                         v-else
                         :points="report.points"
-                        :from="windowFrom"
-                        :to="windowTo"
+                        :from="report.from"
+                        :to="report.to"
                         :usual-seconds="usual"
-                        :offset-minutes="offsetMinutes"
+                        :clock="clock"
                     />
+                    <p v-if="report.points.length < report.runs" class="ui-rwf__caption">
+                        {{ $t("The chart shows the newest {n} of {runs} runs.", { n: report.points.length, runs: report.runs }) }}
+                    </p>
 
                     <section v-if="report.steps.length" class="ui-rwf__section" aria-labelledby="runners-workflow-steps">
                         <h2 id="runners-workflow-steps" class="ui-rwf__heading">{{ $t("Steps, biggest change first") }}</h2>
-                        <p class="ui-rwf__caption">{{ $t("Usual time over the latest 20 passed runs, compared with the 20 before.") }}</p>
+                        <p class="ui-rwf__caption">{{ $t(report.slower ? "Typical time over the last 4 passed runs, compared with up to 20 runs before them." : "Usual time over the latest 20 passed runs, compared with the 20 before.") }}</p>
                         <div class="ui-rwf__scroll">
                             <table class="ui-rwf__table">
                                 <thead>
                                     <tr>
                                         <th scope="col">{{ $t("Step") }}</th>
-                                        <th scope="col" class="ui-rwf__num">{{ $t("Usual now") }}</th>
-                                        <th scope="col" class="ui-rwf__num">{{ $t("20 runs earlier") }}</th>
+                                        <th scope="col" class="ui-rwf__num">{{ $t(report.slower ? "Last 4 runs" : "Usual now") }}</th>
+                                        <th scope="col" class="ui-rwf__num">{{ $t(report.slower ? "Runs before" : "20 runs earlier") }}</th>
                                         <th scope="col">{{ $t("Change") }}</th>
                                     </tr>
                                 </thead>
@@ -151,18 +154,9 @@ import RecentRuns from "../components/runners/RecentRuns.vue";
 import RunnersNav from "../components/runners/RunnersNav.vue";
 import RunScatter from "../components/runners/RunScatter.vue";
 import runnerReport from "../mixins/runnerReport";
-import { clockText, dayLabel, failedFromPoints, growthBar, percentText, perDay, pluralKey, runDuration, SLOW_FACTOR, toQuery, usualShown, worstPoint } from "../util-runners";
+import { clockText, dayLabel, firstString, growthBar, percentText, perDay, pluralKey, repoTo, runDuration, SLOW_FACTOR, toQuery, usualShown } from "../util-runners";
 
 const NOT_FOUND = "Workflow not found";
-
-/**
- * @param {*} value A query value, which may be repeated in the address
- * @returns {string} The first value when it is a string, else an empty string
- */
-function textOf(value) {
-    const one = Array.isArray(value) ? value[0] : value;
-    return typeof one === "string" ? one : "";
-}
 
 export default {
     name: "RunnerWorkflow",
@@ -174,7 +168,6 @@ export default {
             pageBase: "/runners/workflows/view",
             dayChoices: [ 7, 30, 90 ],
             defaultDays: 30,
-            offsetMinutes: -new Date().getTimezoneOffset(),
         };
     },
     computed: {
@@ -182,21 +175,21 @@ export default {
          * @returns {string} Repository, from the address
          */
         repo() {
-            return textOf(this.$route.query.repo);
+            return firstString(this.$route.query.repo) ?? "";
         },
 
         /**
          * @returns {string} Workflow name from the address; GitHub can send an empty one, which is still a name
          */
         workflow() {
-            return textOf(this.$route.query.workflow);
+            return firstString(this.$route.query.workflow) ?? "";
         },
 
         /**
          * @returns {string} Job name, from the address
          */
         jobName() {
-            return textOf(this.$route.query.job);
+            return firstString(this.$route.query.job) ?? "";
         },
 
         reportKey() {
@@ -221,7 +214,7 @@ export default {
          * @returns {string} The repository page address
          */
         repoTo() {
-            return `/runners/repos/${this.repo.split("/").map(encodeURIComponent).join("/")}`;
+            return repoTo(this.repo);
         },
 
         /**
@@ -238,24 +231,10 @@ export default {
         },
 
         /**
-         * @returns {number} End of the window the points cover, unix seconds
-         */
-        windowTo() {
-            return this.report ? Math.floor(Date.now() / 1000) : 0;
-        },
-
-        /**
-         * @returns {number} Start of the window the points cover, unix seconds
-         */
-        windowFrom() {
-            return this.windowTo - this.reportDays * 86400;
-        },
-
-        /**
-         * @returns {?object} The longest run of the window
+         * @returns {?object} The longest run of the window, or null when the chart does not hold it
          */
         worst() {
-            return worstPoint(this.report.points);
+            return this.report.points.find((p) => p.id === this.report.worstId) ?? null;
         },
 
         /**
@@ -263,7 +242,7 @@ export default {
          */
         worstWhen() {
             return this.worst
-                ? `${dayLabel(this.worst.startedAt, this.offsetMinutes, this.$i18n?.locale, this.reportDays > 7)} ${clockText(this.worst.startedAt, this.offsetMinutes)}`
+                ? `${dayLabel(this.worst.startedAt, this.clock, this.$i18n?.locale, this.reportDays > 7)} ${clockText(this.worst.startedAt, this.clock)}`
                 : "";
         },
 
@@ -273,13 +252,6 @@ export default {
         runsHint() {
             const n = perDay(this.report.runs, this.reportDays);
             return n === null ? "" : this.$t("about {n} a day", { n });
-        },
-
-        /**
-         * @returns {number} Runs that failed or timed out
-         */
-        failedRuns() {
-            return failedFromPoints(this.report.points);
         },
 
         /**
@@ -303,6 +275,9 @@ export default {
         },
     },
     methods: {
+        duration: runDuration,
+        percent: percentText,
+
         pluralKey,
 
         /**
@@ -319,22 +294,6 @@ export default {
             return { repo: this.repo,
                 workflowName: this.workflow,
                 jobName: this.jobName };
-        },
-
-        /**
-         * @param {?number} value Seconds
-         * @returns {string} Compact duration, or a dash when unknown
-         */
-        duration(value) {
-            return runDuration(value);
-        },
-
-        /**
-         * @param {?number} value Percent, not yet rounded
-         * @returns {string} Percent for display
-         */
-        percent(value) {
-            return percentText(value);
         },
 
         /**

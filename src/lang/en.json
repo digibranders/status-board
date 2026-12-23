@@ -3008,5 +3008,13 @@
     "onCallDays": "Days per turn",
     "onCallEveryone": "Minutes until all phones ring",
     "onCallEveryoneHelp": "Critical monitors keep ringing, so this works by itself. For other monitors, add an escalation step after this time.",
-    "onCallCoverOrder": "The end must be after the start."
+    "onCallCoverOrder": "The end must be after the start.",
+    "The chart shows the newest {n} of {runs} runs.": "The chart shows the newest {n} of {runs} runs.",
+    "Typical time over the last 4 passed runs, compared with up to 20 runs before them.": "Typical time over the last 4 passed runs, compared with up to 20 runs before them.",
+    "Last 4 runs": "Last 4 runs",
+    "Runs before": "Runs before",
+    "busy {min} of 60 min on average per machine": "busy {min} of 60 min on average per machine",
+    "busy {min} min per machine in total over the weeks shown": "busy {min} min per machine in total over the weeks shown",
+    "{busy} of {window} on {n} machines": "{busy} of {window} on {n} machines",
+    "The range starts in the middle of the first day, so that bar covers only part of it.": "The range starts in the middle of the first day, so that bar covers only part of it."
 }

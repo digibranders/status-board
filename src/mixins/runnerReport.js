@@ -1,5 +1,6 @@
 import servers from "./servers";
-import { debounce } from "../util-runners";
+import { debounce, wholeNumber } from "../util-runners";
+import { zoneOffset } from "../util-zone";
 
 // Whole strings, so the translation tools can find them
 const DAY_LABELS = { 7: "Last 7 days",
@@ -35,9 +36,16 @@ export default {
          * @returns {number} One of the page's day choices
          */
         days() {
-            const raw = this.$route.query.days;
-            const days = Number.parseInt(Array.isArray(raw) ? raw[0] : raw, 10);
+            const days = wholeNumber(this.$route.query.days);
             return this.dayChoices.includes(days) ? days : this.defaultDays;
+        },
+
+        /**
+         * The clock every other time on screen uses: the display time zone from Settings.
+         * @returns {(ts: number) => number} Minutes east of UTC at a unix time
+         */
+        clock() {
+            return zoneOffset(this.$root.timezone) ?? (() => 0);
         },
 
         /**
@@ -61,12 +69,14 @@ export default {
     watch: {
         days() {
             if (this.pageActive()) {
+                this.scheduleLoad.cancel();
                 this.load();
             }
         },
         reportKey() {
             // The same page shown another repo or job: start over with the skeleton
             if (this.pageActive()) {
+                this.scheduleLoad.cancel();
                 this.report = null;
                 this.load();
             }
@@ -107,14 +117,14 @@ export default {
                 this.loading = this.report === null;
             }
             const request = { days: this.days, ...this.extraOptions() };
-            const call = silent ? this.callServersQuiet : this.callServers;
             const settle = () => {
                 if (seq === this.reportSeq) {
                     this.loading = false;
                     this.busy = false;
                 }
             };
-            return call.call(this, this.reportEvent, request)
+            // The page shows the error itself, so no toast
+            return this.callServersQuiet(this.reportEvent, request)
                 .then((reply) => {
                     if (seq === this.reportSeq) {
                         this.report = reply;

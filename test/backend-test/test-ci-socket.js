@@ -158,6 +158,14 @@ describe("runner and CI socket events", () => {
         assert.notStrictEqual(rotated.webhookSecret, saved.webhookSecret);
     });
 
+    test("getRunnerStatus answers only whether GitHub delivered, never the secret", async () => {
+        await R.knex("server").where({ id: serverId }).update({ webhook_verified_at: null });
+        assert.deepStrictEqual(await socket.call("getRunnerStatus", serverId), { ok: true, verified: false });
+        await R.knex("server").where({ id: serverId }).update({ webhook_verified_at: R.knex.fn.now() });
+        assert.deepStrictEqual(await socket.call("getRunnerStatus", serverId), { ok: true, verified: true });
+        assert.strictEqual((await socket.call("getRunnerStatus", 999999)).ok, false);
+    });
+
     test("untrusted arguments are rejected before they reach the modules", async () => {
         for (const bad of [0, -1, 1.5, "1", null, undefined, {}]) {
             assert.strictEqual((await socket.call("getRunnerSetup", bad)).ok, false, `serverId ${String(bad)}`);
@@ -182,7 +190,7 @@ describe("runner and CI socket events", () => {
             assert.strictEqual(await mayCall({ ...viewer }, event, []), true, event);
             assert.strictEqual(await mayCall({ ...viewer, brands: ["Acme"] }, event, []), false, event);
         }
-        for (const event of ["getRunnerSetup", "saveRunner", "rotateRunnerSecret"]) {
+        for (const event of ["getRunnerSetup", "getRunnerStatus", "saveRunner", "rotateRunnerSecret"]) {
             assert.strictEqual(await mayCall({ ...member }, event, []), false, event);
             assert.strictEqual(await mayCall({ role: "admin", ownerId: "alice", brands: null }, event, []), true, event);
         }

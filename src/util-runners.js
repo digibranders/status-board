@@ -3,6 +3,7 @@
  */
 
 import { formatBytes } from "./util-servers";
+import { localDay, localDayStart } from "./util-zone";
 
 export const RUNNER_PAGES = [
     { to: "/runners", label: "Overview" },
@@ -24,6 +25,39 @@ const STATES = {
 };
 
 export const RELOAD_DEBOUNCE_MS = 500;
+
+// en.json keys, Monday first like the grid of foldHours
+export const WEEKDAY_KEYS = [
+    "weekdayShortMon",
+    "weekdayShortTue",
+    "weekdayShortWed",
+    "weekdayShortThu",
+    "weekdayShortFri",
+    "weekdayShortSat",
+    "weekdayShortSun",
+];
+
+// Memory above this percent of the machine is heavy; the server uses the same share
+export const HEAVY_PERCENT = 80;
+
+/**
+ * @param {string} repo Full name, owner/name
+ * @returns {string} Address of the repo's page
+ */
+export function repoTo(repo) {
+    return `/runners/repos/${repo.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+/**
+ * @param {{repo: string, workflowName: string, jobName: string}} job A job, or a run of it
+ * @returns {{path: string, query: object}} Address of the job's page
+ */
+export function workflowTo({ repo, workflowName, jobName }) {
+    return { path: "/runners/workflows/view",
+        query: { repo,
+            workflow: workflowName,
+            job: jobName } };
+}
 
 /**
  * Run a function once after a quiet period; each call restarts the wait.
@@ -172,17 +206,48 @@ export function runDuration(seconds) {
 }
 
 /**
+ * @param {number|((ts: number) => number)} clock Minutes ahead of UTC, fixed or for a unix time
+ * @returns {(ts: number) => number} Minutes ahead of UTC at a unix time
+ */
+function offsetOf(clock) {
+    return typeof clock === "function" ? clock : () => clock;
+}
+
+/**
+ * @param {number} ts Unix seconds
+ * @param {number|((ts: number) => number)} clock Minutes the viewer's clock is ahead of UTC, fixed or for a unix time
+ * @returns {Date} A date whose UTC fields read as the viewer's wall clock
+ */
+function wallClock(ts, clock) {
+    return new Date((ts + offsetOf(clock)(ts) * 60) * 1000);
+}
+
+/**
+ * Words for the busy time of one heatmap cell.
+ * @param {number} seconds Busy seconds of the average machine
+ * @param {number} days Days in the window, 7 or 30
+ * @param {number} machines Runner machines the time is averaged over
+ * @returns {[string, {min: number}]} En.json key and its params
+ */
+export function busyText(seconds, days, machines) {
+    const params = { min: Math.round(seconds / 60) };
+    if (days > 7) {
+        return [ machines > 1 ? "busy {min} min per machine in total over the weeks shown" : "busy {min} min in total over the weeks shown", params ];
+    }
+    return [ machines > 1 ? "busy {min} of 60 min on average per machine" : "busy {min} of 60 min", params ];
+}
+
+/**
  * Fold hourly busy time into a Monday-first week of the viewer's local hours.
  * @param {Array<[number, number, number]>} hours Hour start (unix seconds), busy seconds, waited count
- * @param {number} offsetMinutes Minutes the viewer's clock is ahead of UTC
+ * @param {number|((ts: number) => number)} clock Minutes the viewer's clock is ahead of UTC, fixed or for a unix time
  * @returns {{grid: number[][], waited: boolean[][], peak: ?{day: number, hour: number, busySeconds: number}}} Busy seconds and waited flag per day and hour
  */
-export function foldHours(hours, offsetMinutes) {
+export function foldHours(hours, clock) {
     const grid = Array.from({ length: 7 }, () => new Array(24).fill(0));
     const waited = Array.from({ length: 7 }, () => new Array(24).fill(false));
     for (const [ ts, busy, waitedCount ] of hours) {
-        // Shifting the timestamp and reading it as UTC gives the viewer's wall clock
-        const local = new Date((ts + offsetMinutes * 60) * 1000);
+        const local = wallClock(ts, clock);
         const day = (local.getUTCDay() + 6) % 7;
         const hour = local.getUTCHours();
         grid[day][hour] += busy;
@@ -296,9 +361,19 @@ export const RESULTS = [ "success", "failure", "cancelled", "running", "queued" 
  * @param {*} value A query value, which may be repeated in the address
  * @returns {?string} The first value when it is a string
  */
-function firstString(value) {
+export function firstString(value) {
     const one = Array.isArray(value) ? value[0] : value;
     return typeof one === "string" ? one : null;
+}
+
+/**
+ * @param {*} value A query value, which may be repeated in the address
+ * @returns {?number} A positive whole number, or null for anything else
+ */
+export function wholeNumber(value) {
+    const text = firstString(value);
+    const number = /^\d+$/.test(text) ? Number(text) : 0;
+    return Number.isSafeInteger(number) && number > 0 ? number : null;
 }
 
 /**
@@ -313,18 +388,16 @@ export function parseQuery(query) {
     const flag = firstString(query.flag);
     const workflow = firstString(query.workflow);
     const jobName = firstString(query.job);
-    const serverId = Number.parseInt(firstString(query.server), 10);
-    const page = Number.parseInt(firstString(query.page), 10);
     return {
         repo: repo || null,
         result: RESULTS.includes(result) ? result : null,
-        serverId: Number.isInteger(serverId) && serverId > 0 ? serverId : null,
+        serverId: wholeNumber(query.server),
         flag: FLAGS.includes(flag) ? flag : null,
         // A job needs all three names; GitHub can send an empty workflow name, which is still a name
         job: repo && workflow !== null && jobName ? { workflow, job: jobName } : null,
         sort: SORTS.includes(sort) ? sort : "time",
         dir: firstString(query.dir) === "asc" ? "asc" : "desc",
-        page: Number.isInteger(page) && page > 0 ? page : 1,
+        page: wholeNumber(query.page) ?? 1,
     };
 }
 
@@ -376,23 +449,23 @@ const FAILED_CONCLUSIONS = [ "failure", "timed_out" ];
 
 /**
  * @param {number} ts Unix seconds
- * @param {number} offsetMinutes Minutes the viewer's clock is ahead of UTC
+ * @param {number|((ts: number) => number)} clock Minutes the viewer's clock is ahead of UTC, fixed or for a unix time
  * @returns {number} Unix seconds of the viewer's midnight at or before ts
  */
-export function localMidnight(ts, offsetMinutes) {
-    return Math.floor((ts + offsetMinutes * 60) / DAY_SECONDS) * DAY_SECONDS - offsetMinutes * 60;
+export function localMidnight(ts, clock) {
+    const offset = offsetOf(clock);
+    return localDayStart(localDay(ts, offset), offset);
 }
 
 /**
  * @param {number} ts Unix seconds
- * @param {number} offsetMinutes Minutes the viewer's clock is ahead of UTC
+ * @param {number|((ts: number) => number)} clock Minutes the viewer's clock is ahead of UTC, fixed or for a unix time
  * @param {string} locale Language tag for the weekday and month names; English when it is not valid
  * @param {boolean} withMonth Day and short month ("23 Sep") for a long range, weekday and day ("Thu 17") otherwise
  * @returns {string} Label for the day
  */
-export function dayLabel(ts, offsetMinutes, locale = "en-US", withMonth = false) {
-    // Shifting the timestamp and reading it as UTC gives the viewer's wall clock
-    const local = new Date((ts + offsetMinutes * 60) * 1000);
+export function dayLabel(ts, clock, locale = "en-US", withMonth = false) {
+    const local = wallClock(ts, clock);
     const name = (tag) => {
         const part = withMonth ? { month: "short" } : { weekday: "short" };
         return local.toLocaleDateString(tag, { ...part,
@@ -409,11 +482,11 @@ export function dayLabel(ts, offsetMinutes, locale = "en-US", withMonth = false)
 
 /**
  * @param {number} ts Unix seconds
- * @param {number} offsetMinutes Minutes the viewer's clock is ahead of UTC
+ * @param {number|((ts: number) => number)} clock Minutes the viewer's clock is ahead of UTC, fixed or for a unix time
  * @returns {string} "HH:mm" on the viewer's clock
  */
-export function clockText(ts, offsetMinutes) {
-    const local = new Date((ts + offsetMinutes * 60) * 1000);
+export function clockText(ts, clock) {
+    const local = wallClock(ts, clock);
     return `${String(local.getUTCHours()).padStart(2, "0")}:${String(local.getUTCMinutes()).padStart(2, "0")}`;
 }
 
@@ -432,31 +505,30 @@ export function timeShare(ts, from, to) {
  * Day marks for a time axis: one per local day the window touches, thinned to fit.
  * @param {number} from Window start, unix seconds
  * @param {number} to Window end, unix seconds
- * @param {number} offsetMinutes Minutes the viewer's clock is ahead of UTC
+ * @param {number|((ts: number) => number)} clock Minutes the viewer's clock is ahead of UTC, fixed or for a unix time
  * @param {number} maxLabels Most marks the axis can hold
  * @param {string} locale Language tag for the weekday and month names
  * @param {boolean} withMonth Label days with their short month
  * @returns {Array<{ts: number, pos: number, mid: number, label: string}>} pos is where the day starts and mid the middle of its part inside the window, both in percent
  */
-export function dayTicks(from, to, offsetMinutes, maxLabels, locale = "en-US", withMonth = false) {
+export function dayTicks(from, to, clock, maxLabels, locale = "en-US", withMonth = false) {
     if (!(to - from > 0)) {
         return [];
     }
-    const days = [];
-    for (let t = localMidnight(from, offsetMinutes); t < to; t += DAY_SECONDS) {
-        days.push(t);
-    }
-    const step = Math.max(1, Math.ceil(days.length / Math.max(1, maxLabels)));
+    const offset = offsetOf(clock);
+    const first = localDay(from, offset);
+    const last = localDay(to - 1, offset);
+    const step = Math.max(1, Math.ceil((last - first + 1) / Math.max(1, maxLabels)));
     const ticks = [];
-    for (let i = 0; i < days.length; i += step) {
-        const t = days[i];
+    for (let day = first; day <= last; day += step) {
+        const t = localDayStart(day, offset);
         const start = Math.max(t, from);
-        const end = Math.min(t + DAY_SECONDS, to);
+        const end = Math.min(localDayStart(day + 1, offset), to);
         ticks.push({
             ts: t,
             pos: timeShare(t, from, to),
             mid: timeShare((start + end) / 2, from, to),
-            label: dayLabel(start, offsetMinutes, locale, withMonth),
+            label: dayLabel(start, clock, locale, withMonth),
         });
     }
     return ticks;
@@ -499,14 +571,6 @@ export function perDay(runs, days) {
  */
 export function failedFromDays(days) {
     return days.reduce((sum, day) => sum + day[2], 0);
-}
-
-/**
- * @param {Array<{conclusion: ?string}>} points Runs of one job
- * @returns {number} Runs that failed or timed out
- */
-export function failedFromPoints(points) {
-    return points.filter((p) => FAILED_CONCLUSIONS.includes(p.conclusion)).length;
 }
 
 /**
@@ -591,20 +655,6 @@ export function barPercent(value, max) {
         return null;
     }
     return Math.max(0, Math.min(100, (value / max) * 100));
-}
-
-/**
- * @param {Array<{durationSeconds: number}>} points Runs of one job
- * @returns {?object} The longest run, or null without runs
- */
-export function worstPoint(points) {
-    let worst = null;
-    for (const point of points) {
-        if (worst === null || point.durationSeconds > worst.durationSeconds) {
-            worst = point;
-        }
-    }
-    return worst;
 }
 
 /**

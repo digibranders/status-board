@@ -79,7 +79,7 @@ async function getOverview(userId, options, nowSec) {
         .sort((a, b) => b.started_at - a.started_at || b.id - a.id)[0];
     const queueRows = live
         .filter((row) => row.status === "queued")
-        .sort((a, b) => a.queued_at - b.queued_at || a.id - b.id);
+        .sort((a, b) => (a.queued_at ?? Infinity) - (b.queued_at ?? Infinity) || a.id - b.id);
 
     const overlapping = await ownRuns(userId)
         .where("ci_run.server_id", machine.id)
@@ -117,7 +117,7 @@ async function getOverview(userId, options, nowSec) {
     );
     const queue = publicQueue.map((run, i) => ({
         ...run,
-        waitedSeconds: Math.max(0, nowSec - run.queuedAt),
+        waitedSeconds: run.queuedAt === null ? null : Math.max(0, nowSec - run.queuedAt),
         startsInSeconds: estimates[i].startsInSeconds,
     }));
 

@@ -33,12 +33,14 @@
             </div>
             <p v-if="lanes.length === 0" class="ui-timeline__none">{{ $t("No runs in this range") }}</p>
 
-            <p class="ui-timeline__focus" aria-live="polite">{{ focusText }}</p>
+            <!-- Not a live region: each bar already has these words as its name -->
+            <p class="ui-timeline__focus">{{ focusText }}</p>
         </div>
     </section>
 </template>
 
 <script>
+import { useId } from "vue";
 import { runDuration, runState } from "../../util-runners";
 import LaneRow from "./LaneRow.vue";
 import RunChart from "./RunChart.vue";
@@ -59,10 +61,12 @@ export default {
         },
     },
     emits: [ "update:range" ],
+    setup() {
+        return { headingId: useId() };
+    },
     data() {
         return {
             RANGES: [ "1h", "6h", "24h" ],
-            headingId: "runners-timeline-heading",
             // Pixels between the chart canvas and its plot area, set by the chart
             inset: { left: 40,
                 right: 0 },

@@ -40,10 +40,9 @@ import {
 } from "chart.js";
 import "chartjs-adapter-dayjs-4";
 import { Line } from "vue-chartjs";
+import { HEAVY_PERCENT } from "../../util-runners";
 
 Chart.register(LineController, LineElement, PointElement, TimeScale, LinearScale, Tooltip, Filler);
-
-const HEAVY_PERCENT = 80;
 
 /**
  * Convert a CSS hex color into an rgba string with the given alpha.

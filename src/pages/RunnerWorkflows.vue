@@ -65,8 +65,9 @@
                                 <td class="ui-rflows__num" :class="{ 'ui-rflows__tone--down': job.failedShare >= 10 }">
                                     {{ percent(job.failedShare) }}
                                 </td>
-                                <td class="ui-rflows__num">
+                                <td class="ui-rflows__num" :class="{ 'ui-rflows__tone--down': job.heavy > 0 }">
                                     {{ Number.isFinite(job.memPeak) ? bytes(job.memPeak) : "-" }}
+                                    <span v-if="job.heavy > 0">{{ $t("Heavy") }}</span>
                                 </td>
                                 <td class="ui-rflows__trend">
                                     <Sparkline
@@ -90,7 +91,7 @@
 import RunnersNav from "../components/runners/RunnersNav.vue";
 import Sparkline from "../components/servers/Sparkline.vue";
 import runnerReport from "../mixins/runnerReport";
-import { percentText, runDuration } from "../util-runners";
+import { percentText, runDuration, workflowTo } from "../util-runners";
 import { formatBytes } from "../util-servers";
 
 export default {
@@ -112,38 +113,15 @@ export default {
                     ...job,
                     key: JSON.stringify([ job.repo, job.workflowName, job.jobName ]),
                     trend: Array.isArray(job.trend) ? job.trend.filter((v) => Number.isFinite(v)) : [],
-                    to: { path: "/runners/workflows/view",
-                        query: { repo: job.repo,
-                            workflow: job.workflowName,
-                            job: job.jobName } },
+                    to: workflowTo(job),
                 }))
                 .sort((a, b) => worst(b) - worst(a));
         },
     },
     methods: {
-        /**
-         * @param {?number} value Seconds
-         * @returns {string} Compact duration, or a dash when unknown
-         */
-        duration(value) {
-            return runDuration(value);
-        },
-
-        /**
-         * @param {?number} value Percent, not yet rounded
-         * @returns {string} Percent for display
-         */
-        percent(value) {
-            return percentText(value);
-        },
-
-        /**
-         * @param {number} bytes Bytes
-         * @returns {string} Formatted size
-         */
-        bytes(bytes) {
-            return formatBytes(bytes);
-        },
+        duration: runDuration,
+        percent: percentText,
+        bytes: formatBytes,
 
         /**
          * Text alternative for a sparkline.

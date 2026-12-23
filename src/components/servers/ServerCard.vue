@@ -60,6 +60,7 @@
                     aria-valuemin="0"
                     aria-valuemax="100"
                     :aria-valuenow="bar.valueNow"
+                    :aria-valuetext="bar.valueNow === undefined ? $t('Unknown') : undefined"
                     :aria-label="bar.label"
                 >
                     <span
@@ -289,7 +290,7 @@ export default {
                     label,
                     tone: "ok",
                     width: 0,
-                    valueNow: 0,
+                    valueNow: undefined,
                     displayValue: "-",
                 };
             }

@@ -2,9 +2,10 @@ const { test } = require("node:test");
 const assert = require("node:assert");
 
 const { runState, slowRatio, avgCores, memShare, webhookUrl, lanePosition, progressPercent, runDuration, foldHours, attentionText, RUNNER_PAGES, percentText, parseQuery, toQuery, debounce,
-    SLOW_FACTOR, localMidnight, dayLabel, clockText, dayTicks, labelEvery, barCountVisible, perDay, failedFromDays, failedFromPoints,
-    pointKind, timeShare, niceMax, barPercent, worstPoint, growthBar,
+    SLOW_FACTOR, localMidnight, dayLabel, clockText, dayTicks, labelEvery, barCountVisible, perDay, failedFromDays,
+    pointKind, timeShare, niceMax, barPercent, growthBar, repoTo, workflowTo, busyText, firstString,
     axisGutter, plotX, barLayout, countScale, pluralKey, markStep, usualShown, axisTop } = require("../../src/util-runners");
+const { zoneOffset } = require("../../src/util-zone");
 
 test("runState covers every status", () => {
     assert.strictEqual(runState({ status: "queued" }).key, "queued");
@@ -243,11 +244,9 @@ test("perDay rounds runs over days and stays quiet below one a day", () => {
     assert.strictEqual(perDay(null, 7), null);
 });
 
-test("failed counts come from the day buckets and from the points", () => {
+test("failed counts come from the day buckets", () => {
     assert.strictEqual(failedFromDays([ [ 1, 7, 0 ], [ 2, 8, 1 ], [ 3, 9, 2 ] ]), 3);
     assert.strictEqual(failedFromDays([]), 0);
-    const points = [ { conclusion: "failure" }, { conclusion: "timed_out" }, { conclusion: "success" }, { conclusion: "cancelled" } ];
-    assert.strictEqual(failedFromPoints(points), 2);
 });
 
 test("pointKind: a failed run is failed even when it was also slow", () => {
@@ -281,12 +280,6 @@ test("barPercent scales against the largest value and says null for a missing on
     assert.strictEqual(barPercent(0, 10), 0);
     assert.strictEqual(barPercent(null, 10), null);
     assert.strictEqual(barPercent(5, 0), null);
-});
-
-test("worstPoint is the longest run, and null without one", () => {
-    const points = [ { id: 1, durationSeconds: 100 }, { id: 2, durationSeconds: 538 }, { id: 3, durationSeconds: 90 } ];
-    assert.strictEqual(worstPoint(points).id, 2);
-    assert.strictEqual(worstPoint([]), null);
 });
 
 test("growthBar fills a short bar for a small change and caps a big one", () => {
@@ -378,4 +371,46 @@ test("axisTop keeps a normal spread, caps one huge run at 4 times the usual, and
     assert.strictEqual(axisTop(6 * 3600, 0), niceMax(6 * 3600));
     // The usual line always fits under the top
     assert.ok(axisTop(100, 235) >= 235);
+});
+
+test("the time helpers follow a clock change inside the window", () => {
+    const newYork = zoneOffset("America/New_York");
+    // Clocks go back on 1 Nov 2026, so that day has 25 hours
+    const from = Date.UTC(2026, 9, 31, 16) / 1000;
+    const ticks = dayTicks(from, from + 3 * DAY, newYork, 8, "en-US");
+    assert.deepStrictEqual(ticks.map((t) => t.label), [ "Sat 31", "Sun 1", "Mon 2", "Tue 3" ]);
+    assert.strictEqual(ticks[1].ts, Date.UTC(2026, 10, 1, 4) / 1000);
+    assert.strictEqual(ticks[2].ts, Date.UTC(2026, 10, 2, 5) / 1000);
+    assert.strictEqual(clockText(from, newYork), "12:00");
+    assert.strictEqual(clockText(from + 2 * DAY, newYork), "11:00");
+    assert.strictEqual(localMidnight(from + 2 * DAY, newYork), ticks[2].ts);
+    // Monday 11:00 in winter time
+    assert.strictEqual(foldHours([ [ from + 2 * DAY, 60, 0 ] ], newYork).grid[0][11], 60);
+});
+
+test("parseQuery takes only whole numbers for the machine and the page", () => {
+    for (const bad of [ "30abc", "1.5", "1e3", " 3", "", "99999999999999999999" ]) {
+        const parsed = parseQuery({ server: bad, page: bad });
+        assert.deepStrictEqual([ parsed.serverId, parsed.page ], [ null, 1 ], JSON.stringify(bad));
+    }
+});
+
+test("firstString reads the first of a repeated value", () => {
+    assert.strictEqual(firstString([ "a", "b" ]), "a");
+    assert.strictEqual(firstString(undefined), null);
+});
+
+test("links to a repo and to a job keep names with special characters", () => {
+    assert.strictEqual(repoTo("a/b c#d"), "/runners/repos/a/b%20c%23d");
+    assert.deepStrictEqual(workflowTo({ repo: "a/b", workflowName: "", jobName: "build", runs: 3 }), {
+        path: "/runners/workflows/view",
+        query: { repo: "a/b", workflow: "", job: "build" },
+    });
+});
+
+test("busyText words one machine, several machines and a long range", () => {
+    assert.deepStrictEqual(busyText(3360, 7, 1), [ "busy {min} of 60 min", { min: 56 } ]);
+    assert.deepStrictEqual(busyText(3360, 7, 2), [ "busy {min} of 60 min on average per machine", { min: 56 } ]);
+    assert.deepStrictEqual(busyText(6000, 30, 1), [ "busy {min} min in total over the weeks shown", { min: 100 } ]);
+    assert.deepStrictEqual(busyText(6000, 30, 2), [ "busy {min} min per machine in total over the weeks shown", { min: 100 } ]);
 });

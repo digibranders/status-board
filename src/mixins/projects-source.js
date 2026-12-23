@@ -177,6 +177,7 @@ export default {
                 });
                 this.serverDetailsById = nextMap;
                 this.failedServerNames = failedNames;
+                this.fleetError = "";
             } catch (err) {
                 this.fleetError = err.message || "Failed to load servers";
             } finally {
@@ -198,6 +199,7 @@ export default {
             try {
                 const res = await this.emitRequest("getErrorProjects");
                 this.errorProjects = Array.isArray(res.projects) ? res.projects : [];
+                this.errorsError = "";
             } catch (err) {
                 this.errorsError = err.message || "Failed to load error projects";
             } finally {

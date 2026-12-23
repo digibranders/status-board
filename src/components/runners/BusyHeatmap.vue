@@ -1,5 +1,17 @@
 <template>
     <figure class="ui-heat">
+        <figcaption class="ui-heat__legend">
+            <span>{{ $t("Idle") }}</span>
+            <span class="ui-heat__swatches" aria-hidden="true">
+                <span v-for="step in STEPS" :key="step" class="ui-heat__swatch" :style="{ '--share': step }" />
+            </span>
+            <span>{{ $t("Busy all hour") }}</span>
+            <span class="ui-heat__key">
+                <span class="ui-heat__swatch ui-heat__swatch--waited" aria-hidden="true" />
+                {{ $t("Jobs waited over 2 min") }}
+            </span>
+        </figcaption>
+
         <p class="ui-heat__sr">{{ summary }}</p>
 
         <div class="ui-heat__scroll">
@@ -12,7 +24,7 @@
                 >{{ hour % 3 === 0 ? pad(hour) : "" }}</span>
 
                 <template v-for="(row, day) in folded.grid" :key="`d-${day}`">
-                    <span class="ui-heat__day">{{ $t(DAY_KEYS[day]) }}</span>
+                    <span class="ui-heat__day">{{ $t(WEEKDAY_KEYS[day]) }}</span>
                     <span
                         v-for="(busy, hour) in row"
                         :key="`c-${day}-${hour}`"
@@ -24,32 +36,13 @@
                 </template>
             </div>
         </div>
-
-        <figcaption class="ui-heat__legend">
-            <span>{{ $t("Idle") }}</span>
-            <span class="ui-heat__swatches" aria-hidden="true">
-                <span v-for="step in STEPS" :key="step" class="ui-heat__swatch" :style="{ '--share': step }" />
-            </span>
-            <span>{{ $t("Busy all hour") }}</span>
-            <span class="ui-heat__key">
-                <span class="ui-heat__swatch ui-heat__swatch--waited" aria-hidden="true" />
-                {{ $t("Jobs waited over 2 min") }}
-            </span>
-        </figcaption>
     </figure>
 </template>
 
 <script>
+import { busyText, WEEKDAY_KEYS } from "../../util-runners";
+
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
-const DAY_KEYS = [
-    "weekdayShortMon",
-    "weekdayShortTue",
-    "weekdayShortWed",
-    "weekdayShortThu",
-    "weekdayShortFri",
-    "weekdayShortSat",
-    "weekdayShortSun",
-];
 const STEPS = [ 0.1, 0.35, 0.65, 0.95 ];
 
 export default {
@@ -65,9 +58,14 @@ export default {
             type: Number,
             default: 7,
         },
+        /** Runner machines the busy time is averaged over */
+        machines: {
+            type: Number,
+            default: 1,
+        },
     },
     data() {
-        return { HOURS, DAY_KEYS, STEPS };
+        return { HOURS, WEEKDAY_KEYS, STEPS };
     },
     computed: {
         /**
@@ -108,7 +106,7 @@ export default {
          * @returns {string} For example "Tue 10:00"
          */
         when(day, hour) {
-            return `${this.$t(DAY_KEYS[day])} ${this.pad(hour)}:00`;
+            return `${this.$t(WEEKDAY_KEYS[day])} ${this.pad(hour)}:00`;
         },
 
         /**
@@ -116,10 +114,7 @@ export default {
          * @returns {string} Minutes as "busy 56 of 60 min", or a total when the window holds several weeks
          */
         busyText(seconds) {
-            const min = Math.round(seconds / 60);
-            return this.days > 7
-                ? this.$t("busy {min} min in total over the weeks shown", { min })
-                : this.$t("busy {min} of 60 min", { min });
+            return this.$t(...busyText(seconds, this.days, this.machines));
         },
 
         /**
@@ -207,7 +202,7 @@ export default {
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
-    margin-top: var(--space-3);
+    margin-bottom: var(--space-3);
     font-size: var(--text-size-caption);
     color: var(--text-secondary);
 }
