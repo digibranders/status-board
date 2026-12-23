@@ -23,7 +23,7 @@
             <template v-else-if="report">
                 <div class="ui-rrepos__bar">
                     <p class="ui-rrepos__meta">
-                        {{ $t("{time} of runner time across {runs} runs", { time: duration(report.totalSeconds), runs: report.totalRuns }) }}
+                        {{ $t(pluralKey(report.totalRuns, "{time} of runner time across 1 run", "{time} of runner time across {runs} runs"), { time: duration(report.totalSeconds), runs: report.totalRuns }) }}
                     </p>
                     <SegmentedControl
                         :model-value="days"
@@ -92,7 +92,7 @@
 <script>
 import RunnersNav from "../components/runners/RunnersNav.vue";
 import runnerReport from "../mixins/runnerReport";
-import { percentText, repoTo, runDuration } from "../util-runners";
+import { percentText, pluralKey, repoTo, runDuration } from "../util-runners";
 import { formatBytes } from "../util-servers";
 
 export default {
@@ -105,6 +105,7 @@ export default {
     methods: {
         duration: runDuration,
         percent: percentText,
+        pluralKey,
         repoTo,
 
         /**

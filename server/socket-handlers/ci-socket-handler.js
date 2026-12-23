@@ -5,6 +5,8 @@ const runners = require("../ci/runners");
 const overview = require("../ci/overview");
 const attention = require("../ci/attention");
 const aggregates = require("../ci/aggregates");
+const workflowRuns = require("../ci/workflow-runs");
+const github = require("../ci/github");
 
 /**
  * @param {unknown} value Socket argument
@@ -114,12 +116,21 @@ function ciSocketHandler(socket) {
     });
     handle("getCiCapacity", (options) => aggregates.getCapacity(socket.userID, options, Math.floor(Date.now() / 1000)));
     handle("getCiRuns", (options) => queries.listRuns(socket.userID, options));
-    handle("getCiRun", (runId) => queries.getRun(socket.userID, requireId(runId, "run")));
+    handle("getCiWorkflowRuns", (options) => workflowRuns.listWorkflowRuns(socket.userID, options));
+    handle("getCiRun", (runId) => workflowRuns.getRunPage(socket.userID, requireId(runId, "run")));
+    handle("getCiRunLive", (runId) => github.getLiveRun(socket.userID, requireId(runId, "run")));
+    handle("getCiJobLog", (runId) => github.getJobLog(socket.userID, requireId(runId, "run")));
     handle("getRunnerSetup", (serverId) => runners.getRunnerSetup(socket.userID, requireId(serverId, "server")));
     handle("getRunnerStatus", (serverId) => runners.getRunnerStatus(socket.userID, requireId(serverId, "server")));
     handle("saveRunner", (serverId, input) =>
         runners.saveRunner(socket.userID, requireId(serverId, "server"), requireRunnerInput(input))
     );
+    handle("saveRunnerToken", (serverId, token) => {
+        if (typeof token !== "string") {
+            throw new Error("Invalid token");
+        }
+        return github.saveGithubToken(socket.userID, requireId(serverId, "server"), token);
+    });
     handle("rotateRunnerSecret", (serverId) => runners.rotateWebhookSecret(socket.userID, requireId(serverId, "server")));
 }
 

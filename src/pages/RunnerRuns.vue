@@ -29,6 +29,9 @@
 
             <template v-else>
                 <div class="ui-runs__filters">
+                    <div class="ui-runs__view">
+                        <SegmentedControl :model-value="options.view" :options="viewOptions" :label="$t('Show')" @update:model-value="setView" />
+                    </div>
                     <AppSelect
                         :model-value="options.repo || ALL"
                         :label="$t('Repository')"
@@ -78,7 +81,8 @@
                 </EmptyState>
 
                 <template v-else>
-                    <div class="ui-runs__scroll" :aria-busy="busy">
+                    <WorkflowRunList v-if="shownView === 'runs'" :runs="runs" :aria-busy="busy" />
+                    <div v-else class="ui-runs__scroll" :aria-busy="busy">
                         <table class="ui-runs__table" :aria-label="$t('Runs list')">
                             <thead>
                                 <tr>
@@ -192,6 +196,7 @@
 
 <script>
 import RunnersNav from "../components/runners/RunnersNav.vue";
+import WorkflowRunList from "../components/runners/WorkflowRunList.vue";
 import { debounce, memShare, parseQuery, RESULTS, runDuration, runState, slowRatio, toQuery } from "../util-runners";
 import { formatBytes } from "../util-servers";
 import servers from "../mixins/servers";
@@ -213,7 +218,7 @@ const RESULT_LABELS = {
 
 export default {
     name: "RunnerRuns",
-    components: { RunnersNav },
+    components: { RunnersNav, WorkflowRunList },
     mixins: [ servers ],
     data() {
         return {
@@ -223,6 +228,8 @@ export default {
             loadedOnce: false,
             error: "",
             runs: [],
+            // The view the loaded rows belong to; the address can already name the other one
+            shownView: "runs",
             total: 0,
             repos: [],
             machines: [],
@@ -246,6 +253,13 @@ export default {
          */
         options() {
             return parseQuery(this.$route.query);
+        },
+
+        /**
+         * @returns {Array<{value: string, label: string}>} Whole workflow runs, or every job on its own
+         */
+        viewOptions() {
+            return [ { value: "runs", label: this.$t("Runs") }, { value: "jobs", label: this.$t("Jobs") } ];
         },
 
         /**
@@ -352,6 +366,8 @@ export default {
                 this.loading = !this.loadedOnce;
                 this.error = "";
             }
+            // The list of whole runs reads only the options it knows
+            const event = options.view === "runs" ? "getCiWorkflowRuns" : "getCiRuns";
             const request = { sort: options.sort, dir: options.dir, page: options.page };
             for (const key of [ "repo", "result", "serverId", "flag" ]) {
                 if (options[key]) {
@@ -362,11 +378,12 @@ export default {
                 request.job = { repo: options.repo, workflowName: options.job.workflow, jobName: options.job.job };
             }
             // The page shows the error itself, so no toast
-            return this.callServersQuiet("getCiRuns", request)
+            return this.callServersQuiet(event, request)
                 .then((reply) => {
                     if (seq !== this.requestSeq) {
                         return;
                     }
+                    this.shownView = options.view;
                     this.runs = Array.isArray(reply.runs) ? reply.runs : [];
                     this.total = Number.isFinite(reply.total) ? reply.total : 0;
                     this.repos = Array.isArray(reply.repos) ? reply.repos : [];
@@ -403,6 +420,15 @@ export default {
             } else {
                 this.$router.push(target);
             }
+        },
+
+        /**
+         * Switch between whole runs and single jobs. What only makes sense for jobs goes away with them.
+         * @param {string} view runs or jobs
+         * @returns {void}
+         */
+        setView(view) {
+            this.navigate({ ...this.options, view, flag: null, job: null, sort: "time", dir: "desc", page: 1 });
         },
 
         /**
@@ -560,9 +586,24 @@ export default {
 }
 
 .ui-runs__filters {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 14rem));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
     gap: var(--space-3);
+}
+
+.ui-runs__filters > :not(.ui-runs__view) {
+    flex: 0 1 14rem;
+}
+
+@media (max-width: 720px) {
+    .ui-runs__view {
+        flex: 1 1 100%;
+    }
+
+    .ui-runs__filters > :not(.ui-runs__view) {
+        flex: 1 1 100%;
+    }
 }
 
 .ui-runs__chips {

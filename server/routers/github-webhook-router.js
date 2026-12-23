@@ -3,10 +3,14 @@ const express = require("express");
 const { R } = require("redbean-node");
 const { log } = require("../../src/util");
 const { MAX_WEBHOOK_BYTES } = require("../ci/constants");
-const { applyWorkflowJob } = require("../ci/runs");
+const { applyWorkflowJob, applyWorkflowRun } = require("../ci/runs");
 const { loadWebhookSecret, markVerified } = require("../ci/runners");
 const { BodyTooLargeError, createFailedAuthLimiter, readRawBody } = require("./server-agent-router");
 
+const HANDLERS = new Map([
+    ["workflow_job", applyWorkflowJob],
+    ["workflow_run", applyWorkflowRun],
+]);
 const SIGNATURE_PATTERN = /^sha256=[0-9a-f]{64}$/;
 
 /**
@@ -26,7 +30,7 @@ function signatureValid(secret, raw, header) {
 }
 
 /**
- * Create the router for GitHub workflow_job webhooks.
+ * Create the router for GitHub workflow_job and workflow_run webhooks.
  * Must be mounted before express.json(): the signature covers the raw bytes.
  * @param {object} options Router configuration
  * @param {(userId: string, serverId: number) => void} options.onChange Called after a run is stored or deleted
@@ -82,7 +86,8 @@ function createGithubWebhookRouter({ onChange = () => undefined, now = Date.now 
                 res.status(200).json({ ok: true });
                 return;
             }
-            if (event !== "workflow_job") {
+            const apply = HANDLERS.get(event);
+            if (!apply) {
                 res.status(204).end();
                 return;
             }
@@ -99,9 +104,9 @@ function createGithubWebhookRouter({ onChange = () => undefined, now = Date.now 
             }
             let result;
             try {
-                result = await applyWorkflowJob(serverRow, payload);
+                result = await apply(serverRow, payload);
             } catch (err) {
-                log.debug("ci", `Rejected workflow_job for server ${serverRow.id}: ${err.message}`);
+                log.debug("ci", `Rejected ${event} for server ${serverRow.id}: ${err.message}`);
                 res.status(400).json({ ok: false });
                 return;
             }

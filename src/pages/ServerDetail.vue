@@ -472,7 +472,7 @@
                     <template #description>
                         {{ $t("serverDeleteConfirmText", { name: server.name }) }}
                         <template v-if="server.ciRunCount > 0">
-                            {{ $t("deleteRunsNote", { count: server.ciRunCount }) }}
+                            {{ $t(pluralKey(server.ciRunCount, "deleteRunsNoteOne", "deleteRunsNote"), { count: server.ciRunCount }) }}
                         </template>
                     </template>
 
@@ -527,6 +527,7 @@ import MarkerList from "../components/MarkerList.vue";
 import ServerFindings from "../components/servers/ServerFindings.vue";
 import servers from "../mixins/servers";
 import { loadMarkers } from "../util-chart-markers";
+import { pluralKey } from "../util-runners";
 import {
     formatBytes,
     formatDuration,
@@ -992,6 +993,7 @@ export default {
     methods: {
         formatBytes,
         formatDuration,
+        pluralKey,
 
         /**
          * Format CPU millicores as a compact core count label.

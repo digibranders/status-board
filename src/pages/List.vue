@@ -1,6 +1,14 @@
 <template>
     <transition name="slide-fade" appear>
-        <MonitorList :scrollbar="true" />
+        <div>
+            <AppButton v-if="$root.canOpen('/add')" variant="primary" to="/add" class="ui-list__add">
+                <template #icon>
+                    <font-awesome-icon icon="plus" />
+                </template>
+                {{ $t("Add New Monitor") }}
+            </AppButton>
+            <MonitorList :scrollbar="true" />
+        </div>
     </transition>
 </template>
 
@@ -26,3 +34,10 @@ export default {
 };
 </script>
 
+
+<style scoped>
+.ui-list__add {
+    width: 100%;
+    margin-bottom: 0.875rem;
+}
+</style>

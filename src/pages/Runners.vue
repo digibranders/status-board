@@ -3,7 +3,7 @@
         <div class="ui-runners">
             <PageHeader :title="$t('Runners')">
                 <template v-if="summary" #meta>
-                    {{ $t("runnersTodayMeta", { runs: summary.today.runs, failed: summary.today.failed }) }}
+                    {{ $t(pluralKey(summary.today.runs, "runnersTodayMetaOne", "runnersTodayMeta"), { runs: summary.today.runs, failed: summary.today.failed }) }}
                 </template>
             </PageHeader>
 
@@ -124,7 +124,7 @@ import RunnersNav from "../components/runners/RunnersNav.vue";
 import RunTimeline from "../components/runners/RunTimeline.vue";
 import StatusPill from "../components/servers/StatusPill.vue";
 import servers from "../mixins/servers";
-import { debounce } from "../util-runners";
+import { debounce, pluralKey } from "../util-runners";
 import { formatPercent, serverTone } from "../util-servers";
 
 const OVERVIEW_REFRESH_MS = 30000;
@@ -208,6 +208,8 @@ export default {
         this.scheduleFleet.cancel();
     },
     methods: {
+        pluralKey,
+
         /**
          * Fetch the runner machines and the run summary.
          * @param {object} options Load options

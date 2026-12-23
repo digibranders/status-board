@@ -44,7 +44,7 @@ The owner's reason, as stated: track the laptop's load and resource use in Statu
 ## Anti-goals
 
 - Nothing is installed into or changed in the runner itself. A monitoring fault must never fail or slow a CI job.
-- No GitHub token is stored in Statusboard.
+- No GitHub token is stored in Statusboard. Changed since: an optional read-only token, for logs and live steps, is described in `2026-12-23-runners-github-view-design.md`.
 - Repo names, branch names and job names never appear on public status pages.
 - No agent changes, no summary tables and no new background jobs unless measured need appears. Volume is about 27 jobs a day.
 
@@ -270,7 +270,7 @@ One flow in four steps. The first two are the existing add-server page (`ServerN
 1. Name the machine and get the agent install command.
 2. Wait until the agent's first report arrives.
 3. Confirm the runner name and labels (both prefilled).
-4. Add the webhook in GitHub: the page shows the URL and secret with three steps (org Settings, Webhooks, add a webhook with content type `application/json`, the secret, and only the "Workflow jobs" event). The URL uses the same base address as the agent install command. The page shows "Waiting for GitHub" until the `ping` arrives, then "Connected".
+4. Add the webhook in GitHub: the page shows the URL and secret with three steps (org Settings, Webhooks, add a webhook with content type `application/json`, the secret, and only the "Workflow jobs" and "Workflow runs" events). The URL uses the same base address as the agent install command. The page shows "Waiting for GitHub" until the `ping` arrives, then "Connected".
 
 If an org-level webhook cannot be added, the same URL and secret work as a webhook on each repo, with no change on the Statusboard side.
 

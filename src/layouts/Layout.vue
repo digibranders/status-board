@@ -31,152 +31,7 @@
                 </button>
             </div>
 
-            <nav class="ui-sidebar__nav">
-                <button
-                    type="button"
-                    class="ui-sidebar__search"
-                    :title="sidebarCollapsed ? $t('Search') : null"
-                    @click="paletteOpen = true"
-                >
-                    <font-awesome-icon icon="search" />
-                    <span class="ui-sidebar__link-text ui-sidebar__search-text">{{ $t("Search") }}</span>
-                    <Kbd class="ui-sidebar__link-text">{{ shortcutHint }}</Kbd>
-                </button>
-                <router-link
-                    to="/dashboard"
-                    class="ui-sidebar__link"
-                    active-class="ui-sidebar__link--active"
-                    :title="sidebarCollapsed ? $t('Overview') : null"
-                >
-                    <font-awesome-icon icon="tachometer-alt" />
-                    <span class="ui-sidebar__link-text">{{ $t("Overview") }}</span>
-                </router-link>
-                <router-link
-                    to="/incidents"
-                    class="ui-sidebar__link"
-                    active-class="ui-sidebar__link--active"
-                    :title="sidebarCollapsed ? $t('Incidents') : null"
-                >
-                    <font-awesome-icon icon="exclamation-triangle" />
-                    <span class="ui-sidebar__link-text">{{ $t("Incidents") }}</span>
-                    <span v-if="$root.stats.down > 0" class="ui-sidebar__count ui-sidebar__link-text">{{ $root.stats.down }}</span>
-                </router-link>
-                <router-link
-                    v-if="$root.canOpen('/projects')"
-                    to="/projects"
-                    class="ui-sidebar__link"
-                    active-class="ui-sidebar__link--active"
-                    :title="sidebarCollapsed ? $t('Projects') : null"
-                >
-                    <font-awesome-icon icon="folder" />
-                    <span class="ui-sidebar__link-text">{{ $t("Projects") }}</span>
-                </router-link>
-                <router-link
-                    v-if="$root.canOpen('/errors')"
-                    to="/errors"
-                    class="ui-sidebar__link"
-                    active-class="ui-sidebar__link--active"
-                    :title="sidebarCollapsed ? $t('Errors') : null"
-                >
-                    <font-awesome-icon icon="bug" />
-                    <span class="ui-sidebar__link-text">{{ $t("Errors") }}</span>
-                </router-link>
-                <router-link
-                    v-if="$root.canOpen('/servers')"
-                    to="/servers"
-                    class="ui-sidebar__link"
-                    active-class="ui-sidebar__link--active"
-                    :title="sidebarCollapsed ? $t('Servers') : null"
-                >
-                    <font-awesome-icon icon="server" />
-                    <span class="ui-sidebar__link-text">{{ $t("Servers") }}</span>
-                    <span v-if="$root.serversDown > 0" class="ui-sidebar__count ui-sidebar__link-text">{{ $root.serversDown }}</span>
-                </router-link>
-                <router-link
-                    v-if="$root.canOpen('/runners')"
-                    to="/runners"
-                    class="ui-sidebar__link"
-                    :class="{ 'ui-sidebar__link--active': $route.path.startsWith('/runners/') }"
-                    active-class="ui-sidebar__link--active"
-                    :title="sidebarCollapsed ? $t('Runners') : null"
-                >
-                    <font-awesome-icon icon="play" />
-                    <span class="ui-sidebar__link-text">{{ $t("Runners") }}</span>
-                    <span v-if="$root.ciRunning > 0" class="ui-sidebar__count ui-sidebar__link-text">{{ $root.ciRunning }}</span>
-                </router-link>
-                <router-link
-                    v-if="$root.canOpen('/manage-status-page')"
-                    to="/manage-status-page"
-                    class="ui-sidebar__link"
-                    active-class="ui-sidebar__link--active"
-                    :title="sidebarCollapsed ? $t('Status Pages') : null"
-                >
-                    <font-awesome-icon icon="stream" />
-                    <span class="ui-sidebar__link-text">{{ $t("Status Pages") }}</span>
-                </router-link>
-                <router-link
-                    v-if="$root.canOpen('/reports')"
-                    to="/reports"
-                    class="ui-sidebar__link"
-                    active-class="ui-sidebar__link--active"
-                    :title="sidebarCollapsed ? $t('Reports') : null"
-                >
-                    <font-awesome-icon icon="file" />
-                    <span class="ui-sidebar__link-text">{{ $t("Reports") }}</span>
-                </router-link>
-                <router-link
-                    v-if="$root.canOpen('/maintenance')"
-                    to="/maintenance"
-                    class="ui-sidebar__link"
-                    active-class="ui-sidebar__link--active"
-                    :title="sidebarCollapsed ? $t('Maintenance') : null"
-                >
-                    <font-awesome-icon icon="wrench" />
-                    <span class="ui-sidebar__link-text">{{ $t("Maintenance") }}</span>
-                </router-link>
-                <router-link
-                    :to="$root.isAdmin ? '/settings/general' : '/settings/appearance'"
-                    class="ui-sidebar__link"
-                    active-class="ui-sidebar__link--active"
-                    :title="sidebarCollapsed ? $t('Settings') : null"
-                >
-                    <font-awesome-icon icon="cog" />
-                    <span class="ui-sidebar__link-text">{{ $t("Settings") }}</span>
-                </router-link>
-            </nav>
-
-            <div class="ui-sidebar__footer">
-                <a
-                    v-if="hasNewVersion"
-                    target="_blank"
-                    href="https://github.com/digibranders/statusboard/releases"
-                    class="ui-sidebar__update"
-                    :title="sidebarCollapsed ? $t('New Update') : null"
-                >
-                    <font-awesome-icon icon="arrow-alt-circle-up" />
-                    <span class="ui-sidebar__link-text">{{ $t("New Update") }}</span>
-                </a>
-
-                <AppDropdownMenu align="end">
-                    <template #trigger>
-                        <button class="ui-sidebar__user">
-                            <span class="ui-sidebar__avatar">{{ $root.usernameFirstChar }}</span>
-                            <span class="ui-sidebar__username ui-sidebar__link-text">{{ $root.username ?? $t("signedInDispDisabled") }}</span>
-                            <font-awesome-icon icon="angle-down" class="ui-sidebar__user-chevron ui-sidebar__link-text" />
-                        </button>
-                    </template>
-
-                    <AppMenuItem :icon="$root.isDark ? 'sun' : 'moon'" @select="toggleTheme">
-                        {{ $root.isDark ? $t("Light mode") : $t("Dark mode") }}
-                    </AppMenuItem>
-                    <AppMenuItem icon="info-circle" @select="openHelp">
-                        {{ $t("Help") }}
-                    </AppMenuItem>
-                    <AppMenuItem icon="sign-out-alt" danger @select="$root.logout">
-                        {{ $t("Logout") }}
-                    </AppMenuItem>
-                </AppDropdownMenu>
-            </div>
+            <SidebarMenu :collapsed="sidebarCollapsed" @search="paletteOpen = true" />
 
             <ResizeHandle
                 v-if="!sidebarCollapsed"
@@ -195,15 +50,35 @@
 
         <!-- Mobile header -->
         <header v-else-if="$root.isMobile" class="ui-mobile-header">
+            <DialogRoot v-if="$root.loggedIn" v-model:open="menuOpen">
+                <DialogTrigger class="ui-mobile-header__menu" :aria-label="$t('Open menu')">
+                    <font-awesome-icon icon="bars" aria-hidden="true" />
+                </DialogTrigger>
+                <DialogPortal>
+                    <DialogOverlay as-child>
+                        <div class="ui-drawer__overlay" />
+                    </DialogOverlay>
+                    <DialogContent as-child :aria-describedby="undefined" @close-auto-focus="onMenuClosed">
+                        <div class="ui-drawer" @click="onMenuClick">
+                            <div class="ui-drawer__head">
+                                <DialogTitle as-child>
+                                    <span class="ui-sidebar__brand">
+                                        <img class="ui-sidebar__logo" width="26" height="26" src="/icon.svg" alt="" />
+                                        {{ $t("Statusboard") }}
+                                    </span>
+                                </DialogTitle>
+                                <DialogClose class="ui-mobile-header__menu" :aria-label="$t('Close')">
+                                    <font-awesome-icon icon="times" aria-hidden="true" />
+                                </DialogClose>
+                            </div>
+                            <SidebarMenu @search="openSearchFromMenu" />
+                        </div>
+                    </DialogContent>
+                </DialogPortal>
+            </DialogRoot>
             <router-link to="/dashboard" class="ui-sidebar__brand">
                 <img class="ui-sidebar__logo" width="24" height="24" src="/icon.svg" alt="" />
                 <span>{{ $t("Statusboard") }}</span>
-            </router-link>
-            <!-- The bottom bar is full at phone width -->
-            <router-link v-if="$root.canOpen('/runners')" to="/runners" class="ui-mobile-header__link">
-                <font-awesome-icon icon="play" aria-hidden="true" />
-                {{ $t("Runners") }}
-                <span v-if="$root.ciRunning > 0">({{ $root.ciRunning }})</span>
             </router-link>
         </header>
 
@@ -221,17 +96,9 @@
                 <font-awesome-icon icon="tachometer-alt" />
                 <span>{{ $t("Home") }}</span>
             </router-link>
-            <router-link to="/list" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
-                <font-awesome-icon icon="list" />
-                <span>{{ $t("List") }}</span>
-            </router-link>
             <router-link to="/incidents" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
                 <font-awesome-icon icon="exclamation-triangle" />
                 <span>{{ $t("Incidents") }}</span>
-            </router-link>
-            <router-link v-if="$root.canOpen('/projects')" to="/projects" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
-                <font-awesome-icon icon="folder" />
-                <span>{{ $t("Projects") }}</span>
             </router-link>
             <router-link v-if="$root.canOpen('/errors')" to="/errors" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
                 <font-awesome-icon icon="bug" />
@@ -240,14 +107,6 @@
             <router-link v-if="$root.canOpen('/servers')" to="/servers" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
                 <font-awesome-icon icon="server" />
                 <span>{{ $t("Servers") }}</span>
-            </router-link>
-            <router-link v-if="$root.canOpen('/add')" to="/add" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
-                <font-awesome-icon icon="plus" />
-                <span>{{ $t("Add") }}</span>
-            </router-link>
-            <router-link to="/settings" class="ui-bottom-nav__link" active-class="ui-bottom-nav__link--active">
-                <font-awesome-icon icon="cog" />
-                <span>{{ $t("Settings") }}</span>
             </router-link>
         </nav>
 
@@ -271,7 +130,8 @@
 <script>
 import Login from "../components/Login.vue";
 import CommandPalette from "../components/CommandPalette.vue";
-import compareVersions from "compare-versions";
+import SidebarMenu from "../components/SidebarMenu.vue";
+import { DialogClose, DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle, DialogTrigger } from "reka-ui";
 import { useToast } from "vue-toastification";
 import { readStoredSidebarWidth, writeStoredSidebarWidth } from "../util-frontend";
 import { debounce } from "../util-runners";
@@ -288,6 +148,14 @@ export default {
     components: {
         Login,
         CommandPalette,
+        SidebarMenu,
+        DialogClose,
+        DialogContent,
+        DialogOverlay,
+        DialogPortal,
+        DialogRoot,
+        DialogTitle,
+        DialogTrigger,
     },
 
     data() {
@@ -306,6 +174,7 @@ export default {
             ),
             sidebarResizing: false,
             paletteOpen: false,
+            menuOpen: false,
         };
     },
 
@@ -326,18 +195,6 @@ export default {
                 width: `${this.sidebarWidth}px`,
             };
         },
-
-        shortcutHint() {
-            return /Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318K" : "Ctrl K";
-        },
-
-        hasNewVersion() {
-            if (this.$root.info.latestVersion && this.$root.info.version) {
-                return compareVersions(this.$root.info.latestVersion, this.$root.info.version) >= 1;
-            } else {
-                return false;
-            }
-        },
     },
 
     watch: {
@@ -348,6 +205,10 @@ export default {
                     this.loadCiRunning();
                 }
             },
+        },
+
+        "$root.isMobile"() {
+            this.menuOpen = false;
         },
 
         "$root.windowWidth"(width) {
@@ -433,6 +294,37 @@ export default {
         },
 
         /**
+         * Close the phone menu once a link in it was followed, also when it leads to the page already open.
+         * @param {MouseEvent} event Click in the menu
+         * @returns {void}
+         */
+        onMenuClick(event) {
+            if (event.target.closest("a")) {
+                this.menuOpen = false;
+            }
+        },
+
+        /**
+         * Swap the phone menu for the search.
+         * @returns {void}
+         */
+        openSearchFromMenu() {
+            this.menuOpen = false;
+            this.paletteOpen = true;
+        },
+
+        /**
+         * The closing menu hands focus back to its button, unless the search has it now.
+         * @param {Event} event Focus event of the dialog
+         * @returns {void}
+         */
+        onMenuClosed(event) {
+            if (this.paletteOpen) {
+                event.preventDefault();
+            }
+        },
+
+        /**
          * Toggle the desktop sidebar between expanded and icon-only, persisting the choice.
          * @returns {void}
          */
@@ -446,14 +338,6 @@ export default {
                     // localStorage may be unavailable; the toggle still works for this session.
                 }
             }
-        },
-
-        /**
-         * Switch between light and dark themes.
-         * @returns {void}
-         */
-        toggleTheme() {
-            this.$root.userTheme = this.$root.isDark ? "light" : "dark";
         },
 
         /**
@@ -479,14 +363,6 @@ export default {
          */
         clearToasts() {
             toast.clear();
-        },
-
-        /**
-         * Open the project wiki in a new tab.
-         * @returns {void}
-         */
-        openHelp() {
-            window.open("https://github.com/digibranders/statusboard/tree/master/docs", "_blank");
         },
     },
 };
@@ -602,170 +478,8 @@ export default {
     color: var(--text-primary);
 }
 
-.ui-sidebar--collapsed .ui-sidebar__link-text,
 .ui-sidebar--collapsed .ui-sidebar__brand-text {
     display: none;
-}
-
-.ui-sidebar--collapsed .ui-sidebar__link,
-.ui-sidebar--collapsed .ui-sidebar__update,
-.ui-sidebar--collapsed .ui-sidebar__user {
-    justify-content: center;
-}
-
-.ui-sidebar__nav {
-    display: flex;
-    flex-direction: column;
-    gap: 0.125rem;
-    padding: 0.5rem 0.625rem;
-}
-
-.ui-sidebar__link {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.5rem 0.75rem;
-    border-radius: var(--radius-control);
-    font-size: 0.875rem;
-    font-weight: 500;
-    color: var(--text-secondary);
-    text-decoration: none;
-    transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.ui-sidebar__search {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 0.375rem;
-    padding: 0.4375rem 0.625rem 0.4375rem 0.75rem;
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-control);
-    background-color: var(--surface-base);
-    font-size: 0.875rem;
-    color: var(--text-tertiary);
-    cursor: pointer;
-    transition: border-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
-}
-
-.ui-sidebar__search:hover {
-    border-color: var(--border-strong);
-    color: var(--text-primary);
-}
-
-.ui-sidebar__search svg {
-    width: 0.9375rem;
-}
-
-.ui-sidebar__count {
-    margin-left: auto;
-    min-width: 1.25rem;
-    padding: 0 0.375rem;
-    border-radius: var(--radius-pill);
-    background-color: color-mix(in srgb, var(--color-down) 18%, transparent);
-    font-size: var(--text-size-caption);
-    font-weight: 600;
-    line-height: 1.25rem;
-    text-align: center;
-    color: var(--color-down);
-}
-
-.ui-sidebar__search-text {
-    flex: 1;
-    text-align: left;
-}
-
-.ui-sidebar--collapsed .ui-sidebar__search {
-    justify-content: center;
-    padding: 0.5rem;
-}
-
-.ui-sidebar__link svg {
-    width: 0.9375rem;
-    color: var(--text-tertiary);
-}
-
-.ui-sidebar__link:hover {
-    background-color: var(--surface-hover);
-    color: var(--text-primary);
-}
-
-.ui-sidebar__link--active {
-    background-color: color-mix(in srgb, var(--color-accent-500) 14%, transparent);
-    color: var(--color-accent-400);
-}
-
-.ui-sidebar__link--active svg {
-    color: var(--color-accent-400);
-}
-
-.ui-sidebar__footer {
-    margin-top: auto;
-    padding: 0.625rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    border-top: 1px solid var(--border-subtle);
-}
-
-.ui-sidebar__update {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0.75rem;
-    border-radius: var(--radius-control);
-    background-color: color-mix(in srgb, var(--color-accent-500) 14%, transparent);
-    color: var(--color-accent-400);
-    font-size: 0.8125rem;
-    font-weight: 500;
-    text-decoration: none;
-}
-
-.ui-sidebar__user {
-    display: flex;
-    align-items: center;
-    gap: 0.625rem;
-    width: 100%;
-    padding: 0.5rem;
-    border-radius: var(--radius-control);
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    text-align: left;
-    transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.ui-sidebar__user:hover {
-    background-color: var(--surface-hover);
-}
-
-.ui-sidebar__avatar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.75rem;
-    height: 1.75rem;
-    border-radius: 999px;
-    background-color: var(--color-accent-500);
-    color: white;
-    font-size: 0.75rem;
-    font-weight: 600;
-    flex-shrink: 0;
-}
-
-.ui-sidebar__username {
-    flex: 1;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: var(--text-primary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.ui-sidebar__user-chevron {
-    font-size: 0.6875rem;
-    color: var(--text-tertiary);
 }
 
 /* Mobile header */
@@ -778,30 +492,87 @@ export default {
     background-color: var(--surface-raised);
 }
 
-.ui-mobile-header:has(.ui-mobile-header__link) {
-    justify-content: space-between;
+.ui-mobile-header:has(.ui-mobile-header__menu) {
+    justify-content: flex-start;
+    gap: 0.5rem;
 }
 
-.ui-mobile-header__link {
+.ui-mobile-header__menu {
     display: inline-flex;
     align-items: center;
-    gap: 0.375rem;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
 
     /* A full 44px target without a taller header */
-    margin: -0.75rem -0.5rem;
-    padding: 0.75rem 0.5rem;
-    font-size: var(--text-size-body-sm);
+    margin: -0.75rem 0 -0.75rem -0.75rem;
+    border: none;
+    border-radius: var(--radius-control);
+    background: transparent;
+    font-size: 1.125rem;
     color: var(--text-secondary);
-    text-decoration: none;
+    cursor: pointer;
 }
 
-.ui-mobile-header__link:focus-visible {
+.ui-mobile-header__menu:focus-visible {
     outline: 2px solid var(--color-accent-500);
     outline-offset: -2px;
 }
 
-.ui-mobile-header__link.router-link-active {
-    color: var(--color-accent-400);
+/* Phone menu */
+.ui-drawer__overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    background-color: rgba(0, 0, 0, 0.55);
+}
+
+.ui-drawer {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 71;
+    display: flex;
+    flex-direction: column;
+    width: min(18rem, 85vw);
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    border-right: 1px solid var(--border-subtle);
+    background-color: var(--surface-raised);
+    outline: none;
+}
+
+.ui-drawer__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.125rem 1rem 0.875rem;
+}
+
+.ui-drawer__head .ui-mobile-header__menu {
+    margin: -0.75rem -0.75rem -0.75rem 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .ui-drawer {
+        animation: ui-drawer-in 200ms var(--ease-out);
+    }
+
+    .ui-drawer__overlay {
+        animation: ui-drawer-fade 200ms var(--ease-out);
+    }
+}
+
+@keyframes ui-drawer-in {
+    from {
+        transform: translateX(-100%);
+    }
+}
+
+@keyframes ui-drawer-fade {
+    from {
+        opacity: 0;
+    }
 }
 
 /* Main */
@@ -817,7 +588,8 @@ export default {
 
 /* Mobile bottom nav */
 .ui-bottom-nav {
-    z-index: 1000;
+    /* Above the page, below dialogs, menus and the phone menu (70 and up) */
+    z-index: 50;
     position: fixed;
     bottom: 0;
     left: 0;

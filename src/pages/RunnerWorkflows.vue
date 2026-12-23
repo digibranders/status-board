@@ -22,7 +22,7 @@
 
             <template v-else-if="report">
                 <div class="ui-rflows__bar">
-                    <p class="ui-rflows__meta">{{ $t("{n} jobs, longest first", { n: jobs.length }) }}</p>
+                    <p class="ui-rflows__meta">{{ $t(pluralKey(jobs.length, "1 job", "{n} jobs, longest first"), { n: jobs.length }) }}</p>
                     <SegmentedControl
                         :model-value="days"
                         :options="dayOptions"
@@ -91,7 +91,7 @@
 import RunnersNav from "../components/runners/RunnersNav.vue";
 import Sparkline from "../components/servers/Sparkline.vue";
 import runnerReport from "../mixins/runnerReport";
-import { percentText, runDuration, workflowTo } from "../util-runners";
+import { percentText, pluralKey, runDuration, workflowTo } from "../util-runners";
 import { formatBytes } from "../util-servers";
 
 export default {
@@ -121,6 +121,7 @@ export default {
     methods: {
         duration: runDuration,
         percent: percentText,
+        pluralKey,
         bytes: formatBytes,
 
         /**

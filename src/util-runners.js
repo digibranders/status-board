@@ -388,7 +388,7 @@ export function parseQuery(query) {
     const flag = firstString(query.flag);
     const workflow = firstString(query.workflow);
     const jobName = firstString(query.job);
-    return {
+    const options = {
         repo: repo || null,
         result: RESULTS.includes(result) ? result : null,
         serverId: wholeNumber(query.server),
@@ -399,6 +399,16 @@ export function parseQuery(query) {
         dir: firstString(query.dir) === "asc" ? "asc" : "desc",
         page: wholeNumber(query.page) ?? 1,
     };
+    // Flags, a chosen job and sorting are about single jobs, so an address with one of them shows the jobs
+    return { ...options, view: firstString(query.view) === "jobs" || aboutJobs(options) ? "jobs" : "runs" };
+}
+
+/**
+ * @param {object} options Options of the runs screen
+ * @returns {boolean} True when one of them only makes sense for single jobs
+ */
+function aboutJobs(options) {
+    return Boolean(options.flag || options.job) || options.sort !== "time" || options.dir !== "desc";
 }
 
 /**
@@ -408,6 +418,9 @@ export function parseQuery(query) {
  */
 export function toQuery(options) {
     const query = {};
+    if (options.view === "jobs" && !aboutJobs(options)) {
+        query.view = "jobs";
+    }
     if (options.repo) {
         query.repo = options.repo;
     }
@@ -723,4 +736,118 @@ export function countScale(most) {
  */
 export function pluralKey(count, one, many) {
     return count === 1 ? one : many;
+}
+
+const EVENT_LABELS = {
+    push: "Push",
+    pull_request: "Pull request",
+    workflow_dispatch: "Manual run",
+    schedule: "Schedule",
+};
+
+/**
+ * What started a workflow run.
+ * @param {?string} event Event name from GitHub
+ * @returns {string} en.json key for the common events, the name in words for the rest, empty when unknown
+ */
+export function eventLabel(event) {
+    return EVENT_LABELS[event] ?? (event || "").replaceAll("_", " ");
+}
+
+/**
+ * Steps for the run page: what GitHub says now when it can be asked, with the usual times from the stored steps.
+ * @param {object[]} stored Steps of the stored job, empty until it ends
+ * @param {object[]} live Steps from GitHub, empty without a token
+ * @param {number} nowSec Current unix time
+ * @returns {object[]} Steps with status, seconds, usualSeconds and slow
+ */
+export function mergeSteps(stored, live, nowSec) {
+    if (live.length === 0) {
+        return stored.map((step) => ({ ...step, status: "completed" }));
+    }
+    const byNumber = new Map(stored.map((step) => [ step.number, step ]));
+    return live.map((step) => {
+        const known = byNumber.get(step.number);
+        const end = step.status === "in_progress" ? nowSec : step.completedAt;
+        return {
+            ...step,
+            seconds: Number.isFinite(step.startedAt) && Number.isFinite(end) ? Math.max(0, end - step.startedAt) : null,
+            usualSeconds: known?.usualSeconds ?? null,
+            slow: known?.slow ?? false,
+        };
+    });
+}
+
+/**
+ * How a step, or a job in the list of a run, should look.
+ * @param {{status: string, conclusion: ?string, stale?: boolean}} step Step from mergeSteps, or a job
+ * @returns {{icon: string, tone: string, label: string}} Icon, tone and en.json key
+ */
+export function stepState(step) {
+    if (step.stale) {
+        const { icon, tone, label } = runState(step);
+        return { icon, tone, label };
+    }
+    if (step.status === "in_progress") {
+        return { icon: "spinner", tone: "accent", label: "Running" };
+    }
+    if (step.status !== "completed") {
+        return { icon: "clock", tone: "neutral", label: "Waiting" };
+    }
+    if (step.conclusion === "skipped") {
+        return { icon: "ban", tone: "neutral", label: "Skipped" };
+    }
+    const { icon, tone, label } = runState(step);
+    return { icon, tone, label };
+}
+
+export const MAX_MATCHES = 200;
+
+/**
+ * Find a text in every step of a log, ignoring case.
+ * @param {Array<{number: number, lines: Array<{text: string}>}>} steps Steps of the log
+ * @param {string} query What to look for
+ * @returns {Map<number, {count: number, lines: object[]}>} For each step with a match, how many lines match and the first MAX_MATCHES
+ */
+export function searchLog(steps, query) {
+    const wanted = query.trim().toLowerCase();
+    const found = new Map();
+    if (wanted === "") {
+        return found;
+    }
+    for (const step of steps) {
+        const lines = step.lines.filter((line) => line.text.toLowerCase().includes(wanted));
+        if (lines.length > 0) {
+            found.set(step.number, { count: lines.length, lines: lines.slice(0, MAX_MATCHES) });
+        }
+    }
+    return found;
+}
+
+/**
+ * Cut a line around the matches of a search, so they can be marked.
+ * @param {string} text Line
+ * @param {string} query What was searched
+ * @returns {Array<{text: string, hit: boolean}>} Pieces that together are the line
+ */
+export function markMatches(text, query) {
+    const wanted = query.trim().toLowerCase();
+    const lower = text.toLowerCase();
+    // A few letters change length in lower case, and the pieces would be cut in the wrong place
+    if (wanted === "" || lower.length !== text.length) {
+        return [{ text, hit: false }];
+    }
+    const pieces = [];
+    let from = 0;
+    for (let at = lower.indexOf(wanted); at !== -1; at = lower.indexOf(wanted, from)) {
+        if (at > from) {
+            pieces.push({ text: text.slice(from, at), hit: false });
+        }
+        from = at + wanted.length;
+        pieces.push({ text: text.slice(at, from), hit: true });
+    }
+    if (from < text.length) {
+        pieces.push({ text: text.slice(from), hit: false });
+    }
+    return pieces;
 }

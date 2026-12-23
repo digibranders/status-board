@@ -1,20 +1,5 @@
 <template>
     <div class="ui-settings">
-        <AppCard v-if="$root.isMobile" class="ui-settings__mobile-links">
-            <router-link v-if="$root.canOpen('/manage-status-page')" to="/manage-status-page" class="ui-settings__mobile-link">
-                <font-awesome-icon icon="stream" />
-                {{ $t("Status Pages") }}
-            </router-link>
-            <router-link v-if="$root.canOpen('/reports')" to="/reports" class="ui-settings__mobile-link">
-                <font-awesome-icon icon="file" />
-                {{ $t("Reports") }}
-            </router-link>
-            <router-link v-if="$root.canOpen('/maintenance')" to="/maintenance" class="ui-settings__mobile-link">
-                <font-awesome-icon icon="wrench" />
-                {{ $t("Maintenance") }}
-            </router-link>
-        </AppCard>
-
         <PageHeader v-show="show" :title="$t('Settings')" />
 
         <AppCard class="ui-settings__shell">
@@ -296,22 +281,6 @@ export default {
 </script>
 
 <style scoped>
-.ui-settings__mobile-links {
-    display: flex;
-    flex-direction: column;
-    margin-bottom: 1rem;
-}
-
-.ui-settings__mobile-link {
-    display: flex;
-    align-items: center;
-    gap: 0.625rem;
-    padding: 0.625rem 0;
-    color: var(--text-primary);
-    text-decoration: none;
-    font-size: 0.875rem;
-}
-
 /* Only the shell's own card body, so cards nested in a settings page keep their padding */
 .ui-settings__shell > :deep(.ui-card__body) {
     padding: 0;

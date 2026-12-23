@@ -169,13 +169,18 @@ describe("runner and CI socket events", () => {
     test("untrusted arguments are rejected before they reach the modules", async () => {
         for (const bad of [0, -1, 1.5, "1", null, undefined, {}]) {
             assert.strictEqual((await socket.call("getRunnerSetup", bad)).ok, false, `serverId ${String(bad)}`);
-            assert.strictEqual((await socket.call("getCiRun", bad)).ok, false, `runId ${String(bad)}`);
+            for (const event of ["getCiRun", "getCiRunLive", "getCiJobLog"]) {
+                assert.strictEqual((await socket.call(event, bad)).ok, false, `${event} ${String(bad)}`);
+            }
         }
         for (const input of [null, "x", 5, [], { runnerName: 5, labels: "a" }, { runnerName: "a", labels: 5 }, { runnerName: "a", labels: [1] }, { runnerName: "a", labels: { a: 1 } }]) {
             const answer = await socket.call("saveRunner", serverId, input);
             assert.strictEqual(answer.ok, false, JSON.stringify(input));
         }
-        assert.strictEqual((await socket.call("getCiRun", 999999)).msg, "Run not found");
+        for (const event of ["getCiRun", "getCiRunLive", "getCiJobLog"]) {
+            assert.strictEqual((await socket.call(event, 999999)).msg, "Run not found");
+        }
+        assert.strictEqual((await socket.call("saveRunnerToken", serverId, 5)).ok, false);
     });
 
     test("a missing callback does not throw", async () => {
@@ -186,11 +191,11 @@ describe("runner and CI socket events", () => {
     test("the gate lets viewers read, admins configure, and refuses brand-limited people", async () => {
         const viewer = { role: "viewer", ownerId: "alice", brands: null };
         const member = { role: "member", ownerId: "alice", brands: null };
-        for (const event of ["getCiSummary", "getCiRuns", "getCiRun", "getCiAttention", "getCiRepos", "getCiWorkflows", "getCiCapacity", "getCiRepo", "getCiWorkflow"]) {
+        for (const event of ["getCiSummary", "getCiRuns", "getCiWorkflowRuns", "getCiRun", "getCiRunLive", "getCiAttention", "getCiRepos", "getCiWorkflows", "getCiCapacity", "getCiRepo", "getCiWorkflow"]) {
             assert.strictEqual(await mayCall({ ...viewer }, event, []), true, event);
             assert.strictEqual(await mayCall({ ...viewer, brands: ["Acme"] }, event, []), false, event);
         }
-        for (const event of ["getRunnerSetup", "getRunnerStatus", "saveRunner", "rotateRunnerSecret"]) {
+        for (const event of ["getRunnerSetup", "getRunnerStatus", "saveRunner", "saveRunnerToken", "rotateRunnerSecret", "getCiJobLog"]) {
             assert.strictEqual(await mayCall({ ...member }, event, []), false, event);
             assert.strictEqual(await mayCall({ role: "admin", ownerId: "alice", brands: null }, event, []), true, event);
         }

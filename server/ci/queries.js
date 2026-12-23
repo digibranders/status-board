@@ -552,11 +552,13 @@ async function clearOldCiRuns(keepDays) {
     if (keepDays >= 1) {
         const limit = Math.floor(Date.now() / 1000) - keepDays * DAY_SEC;
         await R.knex("ci_run").whereRaw("coalesce(completed_at, started_at, queued_at) < ?", [limit]).delete();
+        await R.knex("ci_workflow_run").where("created_at", "<", limit).delete();
     }
 }
 
 module.exports = {
     cleanClock,
+    cleanOptions,
     clearOldCiRuns,
     cpuCountOf,
     getRun,

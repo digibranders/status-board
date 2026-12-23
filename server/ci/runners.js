@@ -87,7 +87,7 @@ async function markVerified(serverId) {
  * Read the runner settings of a server, with the runner name the agent detected.
  * @param {string} userId Owner user ID
  * @param {number} serverId Server ID
- * @returns {Promise<{runnerName: string, labels: string[], detectedName: ?string, verified: boolean, webhookSecret: ?string}>} Settings, with a null secret when the stored one cannot be read
+ * @returns {Promise<{runnerName: string, labels: string[], detectedName: ?string, verified: boolean, webhookSecret: ?string, hasToken: boolean}>} Settings, with a null secret when the stored one cannot be read
  * @throws {Error} When the server is not found
  */
 async function getRunnerSetup(userId, serverId) {
@@ -110,6 +110,8 @@ async function getRunnerSetup(userId, serverId) {
         detectedName: detectRunnerName(snapshot),
         verified: !!row.webhook_verified_at,
         webhookSecret,
+        // The token itself never leaves the server
+        hasToken: !!row.github_token,
     };
 }
 

@@ -9,7 +9,7 @@ const TestDB = require("../mock-testdb");
 const servers = require("../../server/servers/servers");
 const { saveRunner, rotateWebhookSecret, getRunnerSetup } = require("../../server/ci/runners");
 const { createGithubWebhookRouter } = require("../../server/routers/github-webhook-router");
-const { jobEvent } = require("../ci-events");
+const { jobEvent, runEvent } = require("../ci-events");
 
 const testDb = new TestDB("./data/test-ci-webhook");
 
@@ -110,6 +110,15 @@ describe("github webhook endpoint", () => {
         const rows = await R.knex("ci_run").where({ server_id: serverId });
         assert.strictEqual(rows.length, 1);
         assert.deepStrictEqual(changes.at(-1), { userId: "alice", serverId });
+    });
+
+    test("a signed workflow_run is stored and announced", async () => {
+        const before = changes.length;
+        assert.strictEqual((await post(runEvent("requested"), { event: "workflow_run" })).status, 202);
+        const rows = await R.knex("ci_workflow_run").where({ server_id: serverId });
+        assert.deepStrictEqual([rows.length, rows[0].title], [1, "Fix cart totals"]);
+        assert.strictEqual(changes.length, before + 1);
+        assert.strictEqual((await post(runEvent("requested"), { event: "workflow_run", secret: "nope" })).status, 401);
     });
 
     test("a wrong, missing or malformed signature is refused", async () => {
