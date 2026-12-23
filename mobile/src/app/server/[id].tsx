@@ -68,9 +68,12 @@ export default function ServerDetailScreen() {
     const serverId = Number(id);
     const validId = Number.isInteger(serverId) && serverId > 0;
 
-    const [tab, setTab] = useState<TabKey>(paramTab === "projects" ? "projects" : "overview");
+    const [pickedTab, setTab] = useState<TabKey>(paramTab === "projects" ? "projects" : "overview");
     const [range, setRange] = useState<TimeRange>("24h");
     const [server, setServer] = useState<ServerDetail | null>(null);
+    // A runner machine runs jobs for repos, it hosts no projects to group
+    const isRunner = server?.runnerName != null;
+    const tab = isRunner && pickedTab === "projects" ? "overview" : pickedTab;
     const [pageLoading, setPageLoading] = useState(true);
     const [pageError, setPageError] = useState<string | null>(null);
     const [refreshing, setRefreshing] = useState(false);
@@ -417,7 +420,7 @@ export default function ServerDetailScreen() {
                     label="Server section"
                     options={[
                         { value: "overview", label: "Overview" },
-                        { value: "projects", label: "Projects" },
+                        ...(isRunner ? [] : [{ value: "projects" as const, label: "Projects" }]),
                         { value: "software", label: "Software" },
                         ...(isAdmin ? [{ value: "settings" as const, label: "Settings" }] : []),
                     ]}
@@ -427,7 +430,7 @@ export default function ServerDetailScreen() {
 
                 {tab === "overview" ? (
                     <View style={styles.section}>
-                        {isAdmin && server.runnerName != null ? <GithubConnection serverId={serverId} /> : null}
+                        {isAdmin && isRunner ? <GithubConnection serverId={serverId} /> : null}
                         <Findings serverId={serverId} />
                         <RangePicker value={range} onChange={setRange} />
 
