@@ -10,7 +10,8 @@ servers: [{ id, name, status, lastSeen, agentVersion,
             cpuPercent, memPercent, diskPercent,        // 0 to 100, null when never reported
             cpuSpark: number[48], memSpark: number[48], // last 24h, percent
             projects: [{ id, name, iconUrl, status, reason, appCount, appsNeedingAttention }] }]
-totals:  { online, total, projectsDown, hottest: { serverId, serverName, projectId, projectName, cpuPercent } | null }
+totals:  { online, total, projectsDown, hottest: { serverId, serverName, projectId, projectName, cpuPercent } | null, quiet }
+         // hottest: highest average CPU over the last hour, null below 10%; quiet: true when there are readings but none reach 10%
 ```
 
 `getServer(serverId)` replies:

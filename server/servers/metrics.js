@@ -17,6 +17,9 @@ const RANGES = {
     "1y": 31536000,
 };
 
+// The text of "serversQuietHint" in src/lang/en.json names this number.
+const HOT_PROJECT_MIN_PERCENT = 10;
+
 const SPARK_BUCKETS = 48;
 const SPARK_BUCKET_SEC = 1800; // 24h / 48 = 30m
 
@@ -283,7 +286,7 @@ async function getFleet(userId, nowSec = Math.floor(Date.now() / 1000), options 
     const resultServers = [];
     let online = 0;
     let projectsDown = 0;
-    let hottest = null;
+    let busiest = null;
 
     for (const s of serverRows) {
         const facts = parseJson(s.facts, null);
@@ -336,21 +339,20 @@ async function getFleet(userId, nowSec = Math.floor(Date.now() / 1000), options 
             });
 
             if (cpuCount > 0) {
-                const latestProj = await R.knex("server_metric")
+                const lastHour = await R.knex("server_metric")
                     .where({ server_id: s.id, scope: p.id, res: 0 })
-                    .orderBy("ts", "desc")
-                    .first("cpu");
-                if (latestProj) {
-                    const pCpuPct = toPercent(latestProj.cpu, cpuCount * 1000);
-                    if (pCpuPct !== null && (!hottest || pCpuPct > hottest.cpuPercent)) {
-                        hottest = {
-                            serverId: s.id,
-                            serverName: s.name,
-                            projectId: p.id,
-                            projectName: p.name,
-                            cpuPercent: pCpuPct,
-                        };
-                    }
+                    .andWhere("ts", ">=", nowSec - RANGES["1h"])
+                    .avg({ cpu: "cpu" })
+                    .first();
+                const pCpuPct = toPercent(lastHour?.cpu, cpuCount * 1000);
+                if (pCpuPct !== null && (!busiest || pCpuPct > busiest.cpuPercent)) {
+                    busiest = {
+                        serverId: s.id,
+                        serverName: s.name,
+                        projectId: p.id,
+                        projectName: p.name,
+                        cpuPercent: pCpuPct,
+                    };
                 }
             }
         }
@@ -371,13 +373,16 @@ async function getFleet(userId, nowSec = Math.floor(Date.now() / 1000), options 
         });
     }
 
+    const isHot = busiest !== null && busiest.cpuPercent >= HOT_PROJECT_MIN_PERCENT;
+
     return {
         servers: resultServers,
         totals: {
             online,
             total: serverRows.length,
             projectsDown,
-            hottest,
+            hottest: isHot ? busiest : null,
+            quiet: busiest !== null && !isHot,
         },
     };
 }

@@ -167,7 +167,8 @@
                     <StatTile
                         v-else
                         :label="$t('Hottest project')"
-                        :value="$t('None yet')"
+                        :value="fleet.totals.quiet ? $t('All quiet') : $t('None yet')"
+                        :hint="fleet.totals.quiet ? $t('serversQuietHint') : ''"
                         class="ui-servers__tile-hottest"
                     />
                     <!-- Phase 2: Pending security StatTile is hidden until posture checks land. -->
@@ -230,6 +231,7 @@ export default {
                     total: 0,
                     projectsDown: 0,
                     hottest: null,
+                    quiet: false,
                 },
             },
             search: "",
@@ -400,6 +402,7 @@ export default {
                             total: Number.isFinite(totals.total) ? totals.total : list.length,
                             projectsDown: Number.isFinite(totals.projectsDown) ? totals.projectsDown : 0,
                             hottest: totals.hottest || null,
+                            quiet: totals.quiet === true,
                         },
                     };
                     this.error = "";
