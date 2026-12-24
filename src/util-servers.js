@@ -260,6 +260,37 @@ export function serverTone(percent) {
 }
 
 /**
+ * The 1-minute load as a share of the cores, for chart points. Mirrors the server's loadPercent.
+ * @param {number|null|undefined} load1 1-minute load average
+ * @param {number|null|undefined} cpuCount Number of host CPUs
+ * @returns {number|null} Percent, not capped at 100; null when either input is missing
+ */
+export function loadPercent(load1, cpuCount) {
+    if (!Number.isFinite(load1) || !Number.isFinite(cpuCount) || cpuCount <= 0) {
+        return null;
+    }
+    return Math.round(Math.max(0, load1 / cpuCount) * 1000) / 10;
+}
+
+/**
+ * Map a load percentage to a tone: "down" at 100 or above (work is waiting), "warn" at 70 or above.
+ * @param {number|null|undefined} percent Load percentage, may pass 100
+ * @returns {"ok"|"warn"|"down"} Tone name
+ */
+export function loadTone(percent) {
+    if (!Number.isFinite(percent)) {
+        return "ok";
+    }
+    if (percent >= 100) {
+        return "down";
+    }
+    if (percent >= 70) {
+        return "warn";
+    }
+    return "ok";
+}
+
+/**
  * Build the ordered attention list for the Fleet overview page.
  * Servers down come first, then projects down, then projects degraded.
  * Projects belonging to a server that is itself down are omitted.

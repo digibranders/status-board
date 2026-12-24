@@ -174,6 +174,27 @@ export function serverTone(percent: number | null | undefined): "ok" | "warn" | 
     return "ok";
 }
 
+/** The 1-minute load as a share of the cores, for chart points. Over 100 means work is waiting for a free core. */
+export function loadPercent(load1: number | null | undefined, cpuCount: number | null | undefined): number | null {
+    if (load1 === null || load1 === undefined || !Number.isFinite(load1) || !cpuCount || cpuCount <= 0) {
+        return null;
+    }
+    return Math.round(Math.max(0, load1 / cpuCount) * 1000) / 10;
+}
+
+export function loadTone(percent: number | null | undefined): "ok" | "warn" | "down" {
+    if (percent === null || percent === undefined || !Number.isFinite(percent)) {
+        return "ok";
+    }
+    if (percent >= 100) {
+        return "down";
+    }
+    if (percent >= 70) {
+        return "warn";
+    }
+    return "ok";
+}
+
 export function statusLabel(status: ServerStatus | string | null | undefined): string {
     switch (status) {
         case "up":

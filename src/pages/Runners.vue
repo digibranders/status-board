@@ -62,7 +62,7 @@
                                 aria-valuemin="0"
                                 aria-valuemax="100"
                                 :aria-valuenow="bar.now"
-                                :aria-valuetext="bar.now === undefined ? $t('Unknown') : undefined"
+                                :aria-valuetext="bar.now === undefined ? $t('Unknown') : bar.display"
                                 :aria-label="bar.label"
                             >
                                 <span
@@ -73,9 +73,9 @@
                             </span>
                         </div>
                         <div v-if="showLoad" class="ui-runners__meter">
-                            <span class="ui-runners__meter-top">
-                                <span class="ui-runners__meter-label">{{ $t("Load") }}</span>
-                                <span class="ui-runners__meter-value">{{ overview.load1.toFixed(2) }}</span>
+                            <span class="ui-runners__meter-top ui-runners__meter-top--stack">
+                                <span class="ui-runners__meter-label">{{ $t("Load average") }}</span>
+                                <span class="ui-runners__meter-value">{{ loadRaw }}</span>
                             </span>
                         </div>
                     </router-link>
@@ -125,7 +125,7 @@ import RunTimeline from "../components/runners/RunTimeline.vue";
 import StatusPill from "../components/servers/StatusPill.vue";
 import servers from "../mixins/servers";
 import { debounce, pluralKey } from "../util-runners";
-import { formatPercent, serverTone } from "../util-servers";
+import { formatPercent, loadTone, serverTone } from "../util-servers";
 
 const OVERVIEW_REFRESH_MS = 30000;
 
@@ -168,6 +168,19 @@ export default {
          */
         showLoad() {
             return this.machines.length === 1 && Number.isFinite(this.overview?.load1);
+        },
+
+        /**
+         * The raw 1-minute load beside the cores it is spread over, such as "6.00 / 4 cores".
+         * @returns {string} Load figure, with the core count when the machine reported one
+         */
+        loadRaw() {
+            const load = this.overview.load1.toFixed(2);
+            const count = this.overview.cpuCount;
+            if (!Number.isFinite(count) || count <= 0) {
+                return load;
+            }
+            return `${load} / ${this.$t(count === 1 ? "serverCoresOne" : "serverCores", { count: String(count) })}`;
         },
     },
     created() {
@@ -333,25 +346,28 @@ export default {
         },
 
         /**
-         * Meter data for a machine's CPU, memory and disk.
+         * Meter data for a machine's load, CPU, memory and disk.
          * @param {object} machine Fleet entry
          * @returns {Array<object>} One entry per meter
          */
         bars(machine) {
             return [
+                [ "load", this.$t("Load"), machine.loadPercent ],
                 [ "cpu", this.$t("CPU"), machine.cpuPercent ],
                 [ "mem", this.$t("Memory"), machine.memPercent ],
                 [ "disk", this.$t("Disk"), machine.diskPercent ],
             ].map(([ key, label, value ]) => {
+                // Load may pass 100: the bar stops at full and the text keeps the real value
+                const isLoad = key === "load";
                 const known = Number.isFinite(value);
                 const clamped = known ? Math.max(0, Math.min(100, value)) : 0;
                 return {
                     key,
                     label,
-                    tone: serverTone(value),
+                    tone: isLoad ? loadTone(value) : serverTone(value),
                     width: clamped,
                     now: known ? Math.round(clamped) : undefined,
-                    display: known ? formatPercent(clamped) : "-",
+                    display: known ? formatPercent(isLoad ? Math.max(0, value) : clamped) : "-",
                 };
             });
         },
@@ -404,7 +420,7 @@ export default {
 
 .ui-runners__machine {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) repeat(3, minmax(5.5rem, 8rem));
+    grid-template-columns: auto minmax(0, 1fr) repeat(4, minmax(5.5rem, 8rem));
     align-items: center;
     gap: var(--space-3);
     padding: var(--space-3);
@@ -448,6 +464,12 @@ export default {
     justify-content: space-between;
     gap: var(--space-2);
     font-size: var(--text-size-caption);
+}
+
+/* The raw load is two short lines, so its column stays as narrow as a bar's */
+.ui-runners__meter-top--stack {
+    flex-direction: column;
+    gap: 0;
 }
 
 .ui-runners__meter-label {
@@ -526,7 +548,7 @@ export default {
 }
 
 .ui-runners__machine--load {
-    grid-template-columns: auto minmax(0, 1fr) repeat(3, minmax(5.5rem, 8rem)) minmax(3rem, 4rem);
+    grid-template-columns: auto minmax(0, 1fr) repeat(4, minmax(5.5rem, 8rem)) max-content;
 }
 
 @media (max-width: 720px) {
