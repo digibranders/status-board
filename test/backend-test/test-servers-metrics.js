@@ -232,6 +232,60 @@ describe("server metrics queries and socket contract", () => {
         }
     });
 
+    test("getFleet names the hottest project by its average over the last hour, or reports quiet", async () => {
+        await R.knex("better_auth_user").insert({
+            id: "carol",
+            name: "carol",
+            email: "carol@example.com",
+            emailVerified: false,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        });
+        const { server } = await servers.createServer("carol", { name: "carol-box" }, hooks);
+        await R.knex("server")
+            .where({ id: server.id })
+            .update({ facts: JSON.stringify({ cpu_count: 1 }) });
+        const steady = await projects.createProject(
+            "carol",
+            server.id,
+            { name: "steady", rules: [{ type: "unit", pattern: "steady-*" }] },
+            hooks
+        );
+        const spiky = await projects.createProject(
+            "carol",
+            server.id,
+            { name: "spiky", rules: [{ type: "unit", pattern: "spiky-*" }] },
+            hooks
+        );
+        const nowSec = Math.floor(Date.now() / 1000);
+        const addCpu = (scope, secondsAgo, cpu) =>
+            R.knex("server_metric").insert({ server_id: server.id, scope, res: 0, ts: nowSec - secondsAgo, cpu, mem: 0 });
+
+        let { totals } = await metrics.getFleet("carol", nowSec);
+        assert.strictEqual(totals.hottest, null);
+        assert.strictEqual(totals.quiet, false, "no readings is not the same as quiet");
+
+        await addCpu(steady.id, 7200, 900);
+        ({ totals } = await metrics.getFleet("carol", nowSec));
+        assert.strictEqual(totals.hottest, null);
+        assert.strictEqual(totals.quiet, false, "readings older than an hour do not count");
+
+        await addCpu(steady.id, 1800, 90);
+        await addCpu(steady.id, 60, 90);
+        ({ totals } = await metrics.getFleet("carol", nowSec));
+        assert.strictEqual(totals.hottest, null);
+        assert.strictEqual(totals.quiet, true);
+
+        await addCpu(steady.id, 30, 420);
+        await addCpu(spiky.id, 1800, 0);
+        await addCpu(spiky.id, 1700, 0);
+        await addCpu(spiky.id, 30, 450);
+        ({ totals } = await metrics.getFleet("carol", nowSec));
+        assert.strictEqual(totals.hottest.projectId, steady.id, "the latest reading alone would pick spiky");
+        assert.strictEqual(totals.hottest.cpuPercent, 20);
+        assert.strictEqual(totals.quiet, false);
+    });
+
     test("getFleet marks a server down when silent and handles never-reported servers", async () => {
         const { server: neverReported } = await servers.createServer("alice", { name: "never-box" }, hooks);
         const { server: silentSrv } = await servers.createServer("alice", { name: "silent-box" }, hooks);
