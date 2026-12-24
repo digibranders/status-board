@@ -152,6 +152,8 @@ async function sendInfo(socket, hideVersion = false) {
     };
     if (!hideVersion) {
         info.version = checkVersion.version;
+        // When this server process started, in unix seconds, for the About page
+        info.startedAt = Math.floor(Date.now() / 1000 - process.uptime());
         info.latestVersion = checkVersion.latestVersion;
         info.isContainer = process.env.STATUSBOARD_IS_CONTAINER === "1";
         info.dbType = Database.dbConfig.type;
