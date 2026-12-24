@@ -74,7 +74,6 @@
         "chroma-js": "~2.4.2",
         "command-exists": "~1.2.9",
         "compare-versions": "~3.6.0",
-        "country-flag-emoji-polyfill": "~0.1.8",
         "croner": "~8.1.2",
         "dayjs": "~1.11.19",
         "dev-null": "~0.1.1",
