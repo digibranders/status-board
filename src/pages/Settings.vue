@@ -304,7 +304,15 @@ export default {
     width: 15rem;
     flex-shrink: 0;
     padding: 1rem 0.75rem;
-    border-right: 1px solid var(--border-subtle);
+
+    /* Stays in view while a long settings page scrolls; scrolls by itself on a short window */
+    position: sticky;
+    top: 0;
+    align-self: flex-start;
+    max-height: 100dvh;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-default) transparent;
 }
 
 .ui-settings__group {
@@ -361,6 +369,9 @@ export default {
 .ui-settings__content {
     flex: 1;
     min-width: 0;
+
+    /* The divider sits here so it runs the full height, now that the menu is only as tall as its links */
+    border-left: 1px solid var(--border-subtle);
 }
 
 .ui-settings__content-header {
@@ -397,8 +408,13 @@ export default {
     }
 
     .ui-settings__nav {
+        position: static;
         width: 100%;
-        border-right: none;
+        max-height: none;
+    }
+
+    .ui-settings__content {
+        border-left: none;
     }
 
     .ui-settings__content-header {
