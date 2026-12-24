@@ -14,6 +14,8 @@ const {
     summarise,
     fleetAttention,
     serverTone,
+    loadTone,
+    loadPercent,
     installCommand,
     shareOfHost,
     sortProjects,
@@ -263,6 +265,24 @@ describe("servers utilities", () => {
         }), []);
         assert.deepStrictEqual(fleetAttention(null), []);
         assert.deepStrictEqual(fleetAttention({}), []);
+    });
+
+    test("loadTone warns from 70 and is down from 100", () => {
+        assert.strictEqual(loadTone(null), "ok");
+        assert.strictEqual(loadTone(69.9), "ok");
+        assert.strictEqual(loadTone(70), "warn");
+        assert.strictEqual(loadTone(99.9), "warn");
+        assert.strictEqual(loadTone(100), "down");
+        assert.strictEqual(loadTone(250), "down");
+    });
+
+    test("loadPercent divides the load by the cores and may pass 100", () => {
+        assert.strictEqual(loadPercent(2, 4), 50);
+        assert.strictEqual(loadPercent(6, 4), 150);
+        assert.strictEqual(loadPercent(0, 4), 0);
+        assert.strictEqual(loadPercent(null, 4), null);
+        assert.strictEqual(loadPercent(1, 0), null);
+        assert.strictEqual(loadPercent(1, undefined), null);
     });
 
     test("serverTone maps thresholds inclusively at 80 and 95", () => {

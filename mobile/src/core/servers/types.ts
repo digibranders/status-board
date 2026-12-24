@@ -26,6 +26,8 @@ export interface FleetServer {
     cpuPercent: number | null;
     memPercent: number | null;
     diskPercent: number | null;
+    /** Load as a share of the cores, may pass 100. Missing on older servers. */
+    loadPercent?: number | null;
     cpuSpark: number[];
     memSpark: number[];
     projects: FleetProjectSummary[];

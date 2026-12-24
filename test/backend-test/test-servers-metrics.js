@@ -338,7 +338,7 @@ describe("server metrics queries and socket contract", () => {
                     samples: [
                         {
                             ts: nowSec - 10,
-                            host: { cpu_millicores: 2000, mem_used: 5000, disk: [{ mount: "/", used: 250, total: 1000 }] },
+                            host: { cpu_millicores: 2000, load1: 6, mem_used: 5000, disk: [{ mount: "/", used: 250, total: 1000 }] },
                             workloads: [
                                 { kind: "systemd", name: "hot-api.service", state: "running", cpu_millicores: 1600, mem_bytes: 3000 },
                                 { kind: "systemd", name: "down-api.service", state: "failed", cpu_millicores: 0, mem_bytes: 0 },
@@ -359,16 +359,21 @@ describe("server metrics queries and socket contract", () => {
         assert.strictEqual(neverItem.cpuPercent, null);
         assert.strictEqual(neverItem.memPercent, null);
         assert.strictEqual(neverItem.diskPercent, null);
+        assert.strictEqual(neverItem.loadPercent, null);
         assert.strictEqual(neverItem.cpuSpark.length, 48);
         assert.strictEqual(neverItem.memSpark.length, 48);
 
         const silentItem = fleet.servers.find((s) => s.id === silentSrv.id);
         assert.strictEqual(silentItem.status, "down");
         assert.strictEqual(typeof silentItem.lastSeen, "number");
+        // A silent agent leaves an old sample, which is not the load now
+        assert.strictEqual(silentItem.loadPercent, null);
 
         const liveItem = fleet.servers.find((s) => s.id === liveSrv.id);
         assert.strictEqual(liveItem.status, "up");
         assert.strictEqual(liveItem.cpuPercent, 50);
+        // 6 on 4 cores: over 100 means work is waiting
+        assert.strictEqual(liveItem.loadPercent, 150);
         assert.strictEqual(liveItem.memPercent, 50);
         assert.strictEqual(liveItem.diskPercent, 25);
         assert.strictEqual(liveItem.projects.find((p) => p.id === pDown.id).status, "down");

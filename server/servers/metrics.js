@@ -269,6 +269,19 @@ async function loadServerProjectsState(serverRow, nowSec) {
 }
 
 /**
+ * The 1-minute load as a share of the cores. Over 100 means work is waiting for a free core.
+ * @param {?number} load1 1-minute load average
+ * @param {?number} cpuCount Number of host CPUs
+ * @returns {?number} Percent with one decimal, not capped at 100; null when either input is missing
+ */
+function loadPercent(load1, cpuCount) {
+    if (load1 === null || load1 === undefined || !(cpuCount > 0)) {
+        return null;
+    }
+    return Math.round(Math.max(0, Number(load1) / cpuCount) * 1000) / 10;
+}
+
+/**
  * Fetch the fleet overview for a user.
  * @param {string} userId Owner user ID
  * @param {number} nowSec Current unix seconds
@@ -366,6 +379,8 @@ async function getFleet(userId, nowSec = Math.floor(Date.now() / 1000), options 
             cpuPercent,
             memPercent,
             diskPercent,
+            // A silent agent leaves an old sample, which must not read as the live load
+            loadPercent: status === "down" ? null : loadPercent(latestHost?.load1, cpuCount),
             cpuSpark,
             memSpark,
             projects: projChips,
@@ -1170,6 +1185,7 @@ module.exports = {
     RANGES,
     pickResolution,
     getFleet,
+    loadPercent,
     getServerDetail,
     getSeries,
     getStacked,

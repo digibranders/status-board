@@ -19,6 +19,7 @@ import {
     formatCores,
     formatServerDuration,
     groupSoftware,
+    loadPercent,
     sortProjects,
     unixAgo,
 } from "@/core/servers/format";
@@ -230,8 +231,8 @@ export default function ServerDetailScreen() {
     );
 
     const loadPoints = useMemo(
-        () => hostSeries.points.map((pt) => ({ ts: pt.ts, value: Number.isFinite(pt.load1) ? pt.load1 : null })),
-        [hostSeries.points]
+        () => hostSeries.points.map((pt) => ({ ts: pt.ts, value: loadPercent(pt.load1, server?.facts?.cpu_count) })),
+        [hostSeries.points, server?.facts?.cpu_count]
     );
 
     const sortedProjects = useMemo(
@@ -326,11 +327,7 @@ export default function ServerDetailScreen() {
     const facts = server.facts ?? {};
     const hasUpdate = Boolean(server.agentVersion && server.latestAgentVersion && server.agentVersion !== server.latestAgentVersion);
     const unassigned = projectsState.reply?.unassigned;
-    const cpuCount = facts.cpu_count;
-    const loadCaption =
-        typeof cpuCount === "number" && cpuCount > 0
-            ? `1.0 equals one fully busy core (${cpuCount} ${cpuCount === 1 ? "core" : "cores"} on this server).`
-            : "1.0 equals one fully busy processor core.";
+    const loadCaption = "The 1-minute load as a share of the processor cores. Over 100% means work is waiting for a free core.";
 
     const systemRows: { label: string; value: string; badge?: string }[] = [];
     if (facts.os) {
@@ -486,7 +483,7 @@ export default function ServerDetailScreen() {
                             title="Load (1m)"
                             caption={loadCaption}
                             points={loadPoints}
-                            unit="number"
+                            unit="percent"
                             loading={hostSeries.loading}
                             error={hostSeries.error}
                             onRetry={() => void loadOverview()}

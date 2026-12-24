@@ -16,6 +16,8 @@ import {
     groupSoftware,
     iconInitial,
     installCommand,
+    loadPercent,
+    loadTone,
     isAppScope,
     looksLikeIconUrl,
     pctBarWidth,
@@ -60,6 +62,18 @@ describe("server formatting & helpers", () => {
         expect(serverTone(79)).toBe("ok");
         expect(serverTone(80)).toBe("warn");
         expect(serverTone(95)).toBe("down");
+    });
+
+    it("maps load thresholds to tones and turns a load into a share of the cores", () => {
+        expect(loadTone(null)).toBe("ok");
+        expect(loadTone(69.9)).toBe("ok");
+        expect(loadTone(70)).toBe("warn");
+        expect(loadTone(100)).toBe("down");
+        expect(loadPercent(2, 4)).toBe(50);
+        expect(loadPercent(6, 4)).toBe(150);
+        expect(loadPercent(null, 4)).toBeNull();
+        expect(loadPercent(1, 0)).toBeNull();
+        expect(loadPercent(1, null)).toBeNull();
     });
 
     it("orders fleet attention: down servers first, then down projects, then degraded projects, omitting projects on down servers", () => {

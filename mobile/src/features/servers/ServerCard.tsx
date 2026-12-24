@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { CaretRight, Clock, Warning } from "phosphor-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
-import { formatPercent, pctBarWidth, serverTone, unixAgo } from "@/core/servers/format";
+import { formatPercent, loadTone, pctBarWidth, serverTone, unixAgo } from "@/core/servers/format";
 import type { FleetServer } from "@/core/servers/types";
 import { Card } from "@/ui/Card";
 import { Text } from "@/ui/Text";
@@ -25,7 +25,9 @@ export function ServerCard({ server }: { server: FleetServer }) {
     const cpuTone = serverTone(server.cpuPercent);
     const sparkTone = cpuTone === "ok" ? "neutral" : cpuTone;
 
+    // Load may pass 100: the bar stops at full and the text keeps the real value
     const bars = [
+        { key: "load", label: "Load", value: server.loadPercent ?? null },
         { key: "cpu", label: "CPU", value: server.cpuPercent },
         { key: "mem", label: "Memory", value: server.memPercent },
         { key: "disk", label: "Disk", value: server.diskPercent },
@@ -63,7 +65,8 @@ export function ServerCard({ server }: { server: FleetServer }) {
             {hasReport ? (
                 <View style={styles.metrics}>
                     {bars.map((bar) => {
-                        const tone = serverTone(bar.value);
+                        const isLoad = bar.key === "load";
+                        const tone = isLoad ? loadTone(bar.value) : serverTone(bar.value);
                         const fillColor = tone === "down" ? t.down : tone === "warn" ? t.warn : t.accent;
                         return (
                             <View key={bar.key} style={styles.meter}>
@@ -76,7 +79,7 @@ export function ServerCard({ server }: { server: FleetServer }) {
                                             <View style={styles.flag}>
                                                 <Warning size={12} color={tone === "down" ? t.downText : t.warnText} weight="fill" />
                                                 <Text variant="micro" weight="medium" tone={tone === "down" ? "down" : "warn"}>
-                                                    {tone === "down" ? "Critical" : "High"}
+                                                    {isLoad ? (tone === "down" ? "Overloaded" : "Busy") : tone === "down" ? "Critical" : "High"}
                                                 </Text>
                                             </View>
                                         ) : null}

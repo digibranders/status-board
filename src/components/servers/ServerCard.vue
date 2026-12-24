@@ -42,14 +42,14 @@
                             class="ui-server-card__flag ui-server-card__flag--warn"
                         >
                             <font-awesome-icon icon="exclamation-triangle" aria-hidden="true" />
-                            {{ $t("High") }}
+                            {{ bar.flag }}
                         </span>
                         <span
                             v-else-if="bar.tone === 'down'"
                             class="ui-server-card__flag ui-server-card__flag--down"
                         >
                             <font-awesome-icon icon="exclamation-triangle" aria-hidden="true" />
-                            {{ $t("Critical") }}
+                            {{ bar.flag }}
                         </span>
                     </span>
                     <span class="ui-server-card__meter-value">{{ bar.displayValue }}</span>
@@ -60,7 +60,7 @@
                     aria-valuemin="0"
                     aria-valuemax="100"
                     :aria-valuenow="bar.valueNow"
-                    :aria-valuetext="bar.valueNow === undefined ? $t('Unknown') : undefined"
+                    :aria-valuetext="bar.valueNow === undefined ? $t('Unknown') : bar.displayValue"
                     :aria-label="bar.label"
                 >
                     <span
@@ -133,7 +133,7 @@ import ProjectIcon from "./ProjectIcon.vue";
 import Sparkline from "./Sparkline.vue";
 import StatusPill from "./StatusPill.vue";
 import servers from "../../mixins/servers";
-import { formatPercent, serverTone } from "../../util-servers";
+import { formatPercent, loadTone, serverTone } from "../../util-servers";
 
 const MAX_PROJECT_CHIPS = 4;
 
@@ -230,11 +230,12 @@ export default {
         },
 
         /**
-         * Meter definitions for CPU, Memory and Disk.
+         * Meter definitions for Load, CPU, Memory and Disk.
          * @returns {Array<object>} Bar metadata list
          */
         bars() {
             return [
+                this.buildBar("load", this.$t("Load"), this.server.loadPercent),
                 this.buildBar("cpu", this.$t("CPU"), this.server.cpuPercent),
                 this.buildBar("mem", this.$t("Memory"), this.server.memPercent),
                 this.buildBar("disk", this.$t("Disk"), this.server.diskPercent),
@@ -294,14 +295,21 @@ export default {
                     displayValue: "-",
                 };
             }
+            // Load may pass 100: the bar stops at full and the text keeps the real value
+            const isLoad = key === "load";
             const clamped = Math.max(0, Math.min(100, rawValue));
+            const tone = isLoad ? loadTone(rawValue) : serverTone(rawValue);
+            const flags = isLoad
+                ? { warn: this.$t("Busy"), down: this.$t("Overloaded") }
+                : { warn: this.$t("High"), down: this.$t("Critical") };
             return {
                 key,
                 label,
-                tone: serverTone(rawValue),
+                tone,
+                flag: flags[tone] ?? "",
                 width: clamped,
                 valueNow: Math.round(clamped),
-                displayValue: formatPercent(clamped),
+                displayValue: formatPercent(isLoad ? Math.max(0, rawValue) : clamped),
             };
         },
 

@@ -172,7 +172,7 @@
                                         :caption="loadCaption"
                                         reserve-caption
                                         :points="loadPoints"
-                                        unit="number"
+                                        unit="percent"
                                         :loading="hostSeries.loading"
                                         :error="hostSeries.error"
                                         @retry="loadHostSeries()"
@@ -532,6 +532,7 @@ import {
     formatBytes,
     formatDuration,
     groupSoftware,
+    loadPercent,
     seriesColor,
     sortProjects,
 } from "../util-servers";
@@ -789,13 +790,14 @@ export default {
         },
 
         /**
-         * Host 1-minute load average points.
+         * Host 1-minute load points, as a share of the cores.
          * @returns {Array<{ts: number, value: number|null}>} Load chart points
          */
         loadPoints() {
+            const count = this.facts.cpu_count;
             return this.hostSeries.points.map((point) => ({
                 ts: point.ts,
-                value: Number.isFinite(point?.load1) ? point.load1 : null,
+                value: loadPercent(point?.load1, count),
             }));
         },
 
@@ -804,13 +806,6 @@ export default {
          * @returns {string} Localized load caption
          */
         loadCaption() {
-            const count = this.facts.cpu_count;
-            if (Number.isFinite(count) && count > 0) {
-                if (count === 1) {
-                    return this.$t("serverLoadCaptionOneCore");
-                }
-                return this.$t("serverLoadCaptionWithCores", { n: count });
-            }
             return this.$t("serverLoadCaption");
         },
 
