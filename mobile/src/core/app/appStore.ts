@@ -1,4 +1,5 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
+import type { ServerInfo } from "../about/about";
 import type { Access } from "../access";
 import { createConnection, type Connection, type ConnectionState, type SocketLike, type StatusPageSummary } from "../api/connection";
 import type { Requester } from "../api/socketClient";
@@ -32,6 +33,8 @@ export interface AppState {
     connectionState: ConnectionState;
     /** Null until the server has said who is signed in */
     access: Access | null;
+    /** Null until the server has said what it is */
+    serverInfo: ServerInfo | null;
     monitorState: MonitorState;
     channels: Channel[];
     statusPages: StatusPageSummary[];
@@ -67,6 +70,7 @@ export interface AppState {
 
 const emptyData = () => ({
     access: null as Access | null,
+    serverInfo: null as ServerInfo | null,
     monitorState: emptyMonitorState(),
     channels: [] as Channel[],
     statusPages: [] as StatusPageSummary[],
@@ -99,6 +103,7 @@ export function createAppStore(deps: AppDeps): StoreApi<AppState> {
                         }
                     },
                     onAccess: (access) => set({ access }),
+                    onInfo: (serverInfo) => set({ serverInfo }),
                     onMonitorList: (list) => set((s) => ({ monitorState: applyMonitorList(s.monitorState, list) })),
                     onMonitorUpdate: (list) => set((s) => ({ monitorState: applyMonitorUpdate(s.monitorState, list) })),
                     onMonitorRemoved: (id) => set((s) => ({ monitorState: removeMonitor(s.monitorState, id) })),

@@ -89,6 +89,22 @@ describe("createAppStore()", () => {
         expect(store.getState().access).toBeNull();
     });
 
+    it("keeps what the server says about itself and forgets it at sign-out", async () => {
+        const { store, sockets, ready } = setup(session);
+        await ready;
+        await store.getState().bootstrap();
+
+        sockets[0]?.serverSends("info", { version: "3.0.0", startedAt: 1_798_000_000 });
+        expect(store.getState().serverInfo).toMatchObject({ version: "3.0.0", startedAt: 1_798_000_000 });
+
+        // A reconnect starts with a message that hides the version. It must not blank the screen.
+        sockets[0]?.serverSends("info", { serverTimezone: "Asia/Kolkata" });
+        expect(store.getState().serverInfo?.version).toBe("3.0.0");
+
+        await store.getState().signOut();
+        expect(store.getState().serverInfo).toBeNull();
+    });
+
     it("restores a stored session and connects", async () => {
         const { store, sockets, ready } = setup(session);
         await ready;

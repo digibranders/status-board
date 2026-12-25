@@ -14,7 +14,7 @@ import { StatusPill } from "./StatusPill";
 
 const MAX_PROJECT_CHIPS = 4;
 
-export function ServerCard({ server }: { server: FleetServer }) {
+export function ServerCard({ server, loadDetail }: { server: FleetServer; loadDetail?: string | null }) {
     const { t } = useTheme();
     const router = useRouter();
     const now = useNow();
@@ -91,6 +91,11 @@ export function ServerCard({ server }: { server: FleetServer }) {
                                 <View style={[styles.track, { backgroundColor: t.line }]}>
                                     <View style={[styles.fill, { width: `${pctBarWidth(bar.value)}%`, backgroundColor: fillColor }]} />
                                 </View>
+                                {isLoad && loadDetail ? (
+                                    <Text variant="micro" mono tone="tertiary">
+                                        {loadDetail}
+                                    </Text>
+                                ) : null}
                             </View>
                         );
                     })}

@@ -114,6 +114,7 @@ function Navigator() {
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg } }}>
                 <Stack.Protected guard={signedIn}>
                     <Stack.Screen name="(tabs)" />
+                    <Stack.Screen name="about" />
                     <Stack.Screen name="alerts" />
                     <Stack.Screen name="pages" />
                     <Stack.Screen name="projects" />

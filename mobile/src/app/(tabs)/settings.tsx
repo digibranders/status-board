@@ -1,10 +1,9 @@
-import Constants from "expo-constants";
 import { useRouter, type Href } from "expo-router";
 import { CaretRight } from "phosphor-react-native";
 import { useEffect } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { appStore, useApp, usePermissions } from "@/core/app/useApp";
-import { checkForUpdates } from "@/core/update/updateStore";
+import { checkForUpdates, installedVersion } from "@/core/update/updateStore";
 import { DrawerMenuButton } from "@/features/navigation/DrawerMenuButton";
 import { UpdateRow } from "@/features/update/UpdateRow";
 import { Button } from "@/ui/Button";
@@ -84,7 +83,7 @@ export default function SettingsScreen() {
                 <UpdateRow />
             </Group>
             <Group title="About">
-                <Item label="Version" value={Constants.expoConfig?.version ?? ""} mono />
+                <NavItem label="About Statusboard" value={`Version ${installedVersion()}`} onPress={() => router.push("/about" as Href)} />
             </Group>
 
             <View style={styles.signOut}>

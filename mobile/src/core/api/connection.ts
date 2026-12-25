@@ -1,3 +1,4 @@
+import { parseServerInfo, type ServerInfo } from "../about/about";
 import { parseAccess, type Access } from "../access";
 import type { AlarmState } from "../alarm/alarmState";
 import type { Heartbeat, Monitor } from "../store/monitorState";
@@ -28,6 +29,8 @@ export interface ConnectionSink {
     onState: (state: ConnectionState) => void;
     /** Who is signed in, sent on every connect. A changed role disconnects first. */
     onAccess?: (access: Access) => void;
+    /** What the server says about itself, after every accepted sign-in */
+    onInfo?: (info: ServerInfo) => void;
     onMonitorList: (list: Record<string, Monitor>) => void;
     onMonitorUpdate: (list: Record<string, Monitor>) => void;
     onMonitorRemoved: (monitorId: number) => void;
@@ -104,6 +107,12 @@ export function createConnection({
             }
         });
 
+        target.on("info", (input: unknown) => {
+            const info = parseServerInfo(input);
+            if (info) {
+                sink.onInfo?.(info);
+            }
+        });
         target.on("monitorList", (list: Record<string, Monitor>) => sink.onMonitorList(list));
         target.on("updateMonitorIntoList", (list: Record<string, Monitor>) => sink.onMonitorUpdate(list));
         target.on("deleteMonitorFromList", (id: number) => sink.onMonitorRemoved(id));

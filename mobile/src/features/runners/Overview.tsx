@@ -7,6 +7,7 @@ import { getAttention, getOverview, getSummary } from "@/core/runners/api";
 import { attentionText, plural } from "@/core/runners/format";
 import type { AttentionItem, OverviewRange, RunFilters } from "@/core/runners/types";
 import { getFleet } from "@/core/servers/api";
+import { loadAverageText } from "@/core/servers/format";
 import { ServerCard } from "@/features/servers/ServerCard";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
@@ -128,7 +129,12 @@ export function Overview({ top, onShowRuns }: { top: ReactNode; onShowRuns: (fil
 
                     <Section title="Machines">
                         {machines.data.map((machine) => (
-                            <ServerCard key={machine.id} server={machine} />
+                            <ServerCard
+                                key={machine.id}
+                                server={machine}
+                                // The overview reads one machine, so its figure belongs to a card only when there is one
+                                loadDetail={machines.data?.length === 1 ? loadAverageText(overview.data?.load1, overview.data?.cpuCount) : null}
+                            />
                         ))}
                     </Section>
 

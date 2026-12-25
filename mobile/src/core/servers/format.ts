@@ -182,6 +182,15 @@ export function loadPercent(load1: number | null | undefined, cpuCount: number |
     return Math.round(Math.max(0, load1 / cpuCount) * 1000) / 10;
 }
 
+/** The raw load beside the cores it is spread over. Null when the server has no fresh reading. */
+export function loadAverageText(load1: number | null | undefined, cpuCount: number | null | undefined): string | null {
+    if (load1 === null || load1 === undefined || !Number.isFinite(load1)) {
+        return null;
+    }
+    const cores = cpuCount && cpuCount > 0 ? ` on ${cpuCount} ${cpuCount === 1 ? "core" : "cores"}` : "";
+    return `Load average ${load1.toFixed(2)}${cores}`;
+}
+
 export function loadTone(percent: number | null | undefined): "ok" | "warn" | "down" {
     if (percent === null || percent === undefined || !Number.isFinite(percent)) {
         return "ok";

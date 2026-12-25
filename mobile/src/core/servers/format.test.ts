@@ -16,6 +16,7 @@ import {
     groupSoftware,
     iconInitial,
     installCommand,
+    loadAverageText,
     loadPercent,
     loadTone,
     isAppScope,
@@ -74,6 +75,13 @@ describe("server formatting & helpers", () => {
         expect(loadPercent(null, 4)).toBeNull();
         expect(loadPercent(1, 0)).toBeNull();
         expect(loadPercent(1, null)).toBeNull();
+    });
+
+    it("writes the raw load beside the cores it is spread over", () => {
+        expect(loadAverageText(6, 4)).toBe("Load average 6.00 on 4 cores");
+        expect(loadAverageText(0.5, 1)).toBe("Load average 0.50 on 1 core");
+        expect(loadAverageText(1.234, null)).toBe("Load average 1.23");
+        expect(loadAverageText(null, 4)).toBeNull();
     });
 
     it("orders fleet attention: down servers first, then down projects, then degraded projects, omitting projects on down servers", () => {
